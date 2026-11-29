@@ -2,7 +2,7 @@
 
 ## ponytail
 
-`codebase_map/build.py` is ported from ponytail's `hooks/ponytail-map.js` (commit 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846), under this license:
+`codebase_map/build.py` is ported from ponytail's `hooks/ponytail-map.js` (commit 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846), and `rules/coding.md`'s opening persona paragraph is quoted from ponytail, under this license:
 
 ```text
 MIT License
