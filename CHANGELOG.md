@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.3.0] — 2026-11-29
+
+### Added
+
+- The coding rule opens on a persona, quoted from ponytail: "You are a lazy senior developer. The best code is the code never written. You solve the whole problem with the least new code." In one test pair on a Go module whose gate checks formatting, the Opus foreman given these lines at the top of its brief ran the formatter's fix (`gofumpt -w .`) on its own, and the one without them ran only the formatter's check and re-spaced 12 existing lines by hand; the Sonnet foreman ran the fix either way. One run per side. `THIRD_PARTY_NOTICES.md` credits the quote.
+
 ## [2.2.0] — 2026-11-28
 
 ### Added
