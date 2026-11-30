@@ -10,7 +10,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [The agents](#the-agents) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Quick start](#quick-start) · [The agents](#the-agents) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -26,6 +26,8 @@ claude plugin install flights@professor
 ```
 
 Start a session in a git repository. Needs `python3` (3.9 or later) and `git`. Remove it with `claude plugin uninstall flights@professor`.
+
+Optional: to send no anonymous install count, set `FLIGHTS_INSTALL_PING_OFFLINE=1` (or `DO_NOT_TRACK=1`) in the environment Claude Code starts with: your shell profile, or the `env` block of `~/.claude/settings.json`. See [Install count](#install-count).
 
 ## The agents
 
@@ -115,6 +117,20 @@ The plugin ships three rule files in `rules/`: `coding.md`, `testing.md` and `li
 ## Logs
 
 Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every unavailable map, every build that failed and every time the rules could not be linked (`rules-not-installed`), `warnings.jsonl` for each worktree whose changed folders could not be read (`flight-folders-unread`) and each cache prune that failed (`cache-prune-failed`), `debug.jsonl` for each cache hit, miss, build and prune.
+
+## Install count
+
+At session start the plugin runs `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/install_ping`, async, which sends one anonymous ping per UTC day to
+`https://install-ping.rezzminator.workers.dev/v1/ping`, so the project can count real installs. It never delays or fails a session.
+The ping carries exactly: a random id (a UUIDv4 generated once and kept in
+`${XDG_STATE_HOME:-$HOME/.local/state}/flights/install-id`; never derived from the machine or you), the product `flights`, the
+plugin's version, the OS and CPU architecture, an empty plugin list, and the event: `install` until a ping is stored, `daily` after
+that. The day of the last stored ping is kept beside the id in `install-ping-day`. The counter stores one row per day and id, with the country Cloudflare places the request in (a two-letter code); it
+never stores your IP address, user name or request headers. The run that creates the id tells the chat once that the count is on.
+
+Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `false`) to turn it off: nothing is sent and no file
+is created. Nothing is sent under CI (`CI` set to anything but `0` or `false`, or `GITHUB_ACTIONS=true`) or inside flights' own tests.
+A failed ping is logged as a warning (see [Logs](#logs)) and not retried until the next session start.
 
 ## Limits
 
