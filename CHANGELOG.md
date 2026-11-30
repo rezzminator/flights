@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.3.1] — 2026-11-30
+
+### Changed
+
+- The coding and life-cycle rules say four of their lines in fewer words, every rule kept, so the always-on global rules a host loads fit engine-sync's 11 KiB budget again: 11,201 of 11,264 bytes, where the 2.3.0 persona line had taken them to 11,388.
+
 ## [2.3.0] — 2026-11-29
 
 ### Added
