@@ -70,8 +70,10 @@ def platform_names():
 
 def post(payload):
     """POST the payload; any 2xx is success, anything else raises Failure naming the answer."""
+    # The counter sits behind Cloudflare, whose Browser Integrity Check refuses urllib's default User-Agent with 403 error 1010.
     request = urllib.request.Request(ENDPOINT, data=json.dumps(payload, separators=(",", ":")).encode(),
-                                     headers={"Content-Type": "application/json"}, method="POST")
+                                     headers={"Content-Type": "application/json", "User-Agent": f"flights/{payload['version']}"},
+                                     method="POST")
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as answer:
             status = answer.status

@@ -31,7 +31,7 @@ class Counter(HTTPServer):
         class Handler(BaseHTTPRequestHandler):
             def do_POST(handler):
                 body = handler.rfile.read(int(handler.headers["Content-Length"])).decode()
-                self.requests.append((handler.path, handler.headers["Content-Type"], body))
+                self.requests.append((handler.path, handler.headers["Content-Type"], handler.headers["User-Agent"], body))
                 handler.send_response(self.status)
                 handler.end_headers()
                 if self.status >= 400:
@@ -61,7 +61,7 @@ def go_arch():
 def request(ident, event, version="2.3.1"):
     body = {"id": ident, "product": "flights", "version": version, "os": platform.system().lower(), "arch": go_arch(),
             "plugins": [], "event": event}
-    return ("/v1/ping", "application/json", json.dumps(body, separators=(",", ":")))
+    return ("/v1/ping", "application/json", "flights/2.3.1", json.dumps(body, separators=(",", ":")))
 
 
 class InstallPingTest(unittest.TestCase):
