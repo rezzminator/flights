@@ -2,6 +2,16 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.4.0] — 2026-12-01
+
+### Added
+
+- An anonymous install count: at session start an async hook sends one ping per UTC day to `https://install-ping.rezzminator.workers.dev/v1/ping`, carrying a random id (a UUIDv4 generated once and kept in `${XDG_STATE_HOME:-$HOME/.local/state}/flights/install-id`, never derived from the machine or you), the product `flights`, the plugin's version, the OS and CPU architecture, an empty plugin list and the event (`install` until a ping is stored, `daily` after). The counter stores one row per day and id with the request's two-letter country, never your IP address, user name or request headers. It never delays or fails a session; a failed ping is logged as a warning and not retried until the next session start, and the run that creates the id tells the chat once that the count is on. Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `false`) to turn it off: nothing is sent and no file is created. Nothing is sent under CI (`CI` set to anything but `0` or `false`, or `GITHUB_ACTIONS=true`).
+
+### Changed
+
+- The coding, testing and life-cycle rules drop from 9,772 to 9,376 bytes by merging bullets that said the same thing and cutting repeated words; every rule and number is kept.
+
 ## [2.3.1] — 2026-11-30
 
 ### Changed
