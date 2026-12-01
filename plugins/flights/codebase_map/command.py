@@ -1,5 +1,5 @@
-"""The one door for running a command: bounded by a timeout, every failure an Unavailable that says why; and the one
-door for starting this package as a detached background process."""
+"""The one door for running a command: bounded by a timeout, every failure an Unavailable that says why (Late for a
+timeout); and the one door for starting this package as a detached background process."""
 
 from __future__ import annotations
 
@@ -21,6 +21,11 @@ class Unavailable(Exception):
     """The map cannot be built; the message is the reason the injected line names."""
 
 
+class Late(Unavailable):
+    """The map did not arrive in the hook's time, a normal state rather than a fault: a build still running, or a
+    command slower than its bound on a loaded host; the next start tries again."""
+
+
 @dataclass
 class Result:
     code: int
@@ -33,7 +38,7 @@ class Result:
 
 
 def run(argv: list[str], cwd: str, env: dict[str, str], timeout: float) -> Result:
-    """Run argv in cwd with env; a missing directory, a missing program or the timeout raise Unavailable."""
+    """Run argv in cwd with env; a missing directory or a missing program raise Unavailable, the timeout Late."""
     if not os.path.isdir(cwd):
         raise Unavailable(f"the directory {cwd} does not exist")
     try:
@@ -41,7 +46,7 @@ def run(argv: list[str], cwd: str, env: dict[str, str], timeout: float) -> Resul
     except FileNotFoundError:
         raise Unavailable(f"{argv[0]} is not on PATH") from None
     except subprocess.TimeoutExpired:
-        raise Unavailable(f"`{' '.join(argv[:2])}` took longer than {timeout:g}s") from None
+        raise Late(f"`{' '.join(argv[:2])}` took longer than {timeout:g}s") from None
     except OSError as error:
         raise Unavailable(f"`{' '.join(argv[:2])}` could not start: {error}") from None
     return Result(done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace"))

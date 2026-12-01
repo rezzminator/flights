@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-from .command import STARTED, Unavailable, start_background
+from .command import STARTED, Late, Unavailable, start_background
 from .plugin_log import PluginLog
 
 # Bumped when the entry format changes, so an older cache is never read: 1 was 0.2.0's (folder, synopsis) pairs, 2 the
@@ -166,7 +166,7 @@ def map_for(top: str, head: str, env: dict[str, str], deadline: float, log: Plug
             _reap(build_process, deadline)
             raise Unavailable(reason)
         if time.monotonic() >= deadline:
-            raise Unavailable(
+            raise Late(
                 f"the map for commit {head[:12]} is still building; it goes on in the background and is ready at the next start"
             )
         time.sleep(POLL_SECONDS)

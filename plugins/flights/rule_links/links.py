@@ -60,6 +60,11 @@ def shipped_stems(plugin_root: str) -> list[str]:
     return stems
 
 
+def target(plugin_root: str, stem: str) -> str:
+    """The path the link of stem points at: the plugin's own rule file."""
+    return os.path.join(plugin_root, "rules", stem + ".md")
+
+
 def link(target: str, path: str) -> None:
     """path made a symlink to target by a temporary link renamed over it, so a concurrent reader never sees a gap."""
     temporary = os.path.join(os.path.dirname(path), f".{os.path.basename(path)}.{os.getpid()}.tmp")
@@ -85,14 +90,14 @@ def sync(plugin_root: str, rules: str) -> Outcome:
         raise NotInstalled(f"could not create the rules folder {rules}: {error.strerror}") from None
     for stem in stems:
         name = f"{PREFIX}{stem}.md"
-        path, target = os.path.join(rules, name), os.path.join(plugin_root, "rules", stem + ".md")
+        path, want = os.path.join(rules, name), target(plugin_root, stem)
         if os.path.islink(path):
-            if os.readlink(path) == target:
+            if os.readlink(path) == want:
                 continue
         elif os.path.lexists(path):
             outcome.kept.append(path)
             continue
-        link(target, path)
+        link(want, path)
         outcome.linked.append(name)
     try:
         names = sorted(os.listdir(rules))
