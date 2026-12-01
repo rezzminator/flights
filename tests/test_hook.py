@@ -213,7 +213,8 @@ class HookTest(unittest.TestCase):
             row.pop("ts")
         self.assertEqual(rows, [{
             "plugin": "flights", "level": "error", "event": "payload-unreadable",
-            "msg": "Codebase map unavailable: the hook payload is not a JSON object (Expecting value: line 1 column 1 (char 0))",
+            "msg": "Codebase map unavailable: the hook payload is not a JSON object (Expecting value: line 1 column 1 (char 0));"
+                   " Claude Code sends a JSON object on stdin, so a hand run of the hook pipes one",
             "where": "__init__.py#main", "detail": {"bytes": 8},
         }])
 
@@ -242,6 +243,22 @@ class HookTest(unittest.TestCase):
         self.assertEqual(self.respond(self.repo, deadline=time.monotonic()),
                          f"Codebase map unavailable: the map for commit {self.head[:12]} is still building;"
                          " it goes on in the background and is ready at the next start")
+        # A build still running is a normal state: an info row, never an error; so is the spent deadline's git timeout.
+        rows = self.log_rows("info.jsonl")
+        for row in rows:
+            row.pop("ts")
+        self.assertEqual(rows, [{
+            "plugin": "flights", "level": "info", "event": "flight-folders-unread",
+            "msg": "the folders this worktree changed could not be read, so it gets the full map: `git rev-parse` took"
+                   " longer than 0s",
+            "where": "hook.py#flight_paths", "detail": {"toplevel": self.repo},
+        }, {
+            "plugin": "flights", "level": "info", "event": "map-late",
+            "msg": f"Codebase map unavailable: the map for commit {self.head[:12]} is still building; it goes on in the"
+                   " background and is ready at the next start",
+            "where": "hook.py#respond", "detail": {"cwd": self.repo, "event": "SessionStart", "agentType": None},
+        }])
+        self.assertEqual(self.log_rows("errors.jsonl"), [])
         path = cache.cache_path(self.env, self.head)
         until = time.monotonic() + 30
         while not os.path.exists(path):
@@ -282,10 +299,12 @@ class HookTest(unittest.TestCase):
         # The hook's deadline spent before the selection's reads: a timeout, never "nothing changed", so the full map.
         self.assertEqual(self.respond(flight, deadline=time.monotonic()),
                          "\n".join([FULL_HEADER, "lib/: load", "app/: Run", "web/: render, draw"]))
-        rows = self.log_rows("warnings.jsonl")
+        # The loop still gets the full map: an info row, never a warning.
+        self.assertEqual(self.log_rows("warnings.jsonl"), [])
+        rows = self.log_rows("info.jsonl")
         for row in rows:
             row.pop("ts")
-        unread = {"plugin": "flights", "level": "warning", "event": "flight-folders-unread", "where": "hook.py#flight_paths",
+        unread = {"plugin": "flights", "level": "info", "event": "flight-folders-unread", "where": "hook.py#flight_paths",
                   "detail": {"toplevel": flight}}
         self.assertEqual(rows, [
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
@@ -293,6 +312,32 @@ class HookTest(unittest.TestCase):
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
                               " `git rev-parse` took longer than 0s"},
         ])
+
+    def test_slow_git_within_the_deadline_still_maps(self):
+        # A loaded host's git answering in 1.5 s: the hook's deadline still has room, so the loop gets its map.
+        slow = os.path.join(self.root, "bin-slow-git")
+        os.makedirs(slow)
+        with open(os.path.join(slow, "git"), "w") as handle:
+            handle.write(f'#!/bin/sh\n[ "$1 $2" = "rev-parse --show-toplevel" ] && sleep 1.5\n'
+                         f'exec "{shutil.which("git")}" "$@"\n')
+        os.chmod(os.path.join(slow, "git"), 0o755)
+        env = {**self.env, "PATH": slow + os.pathsep + self.env["PATH"]}
+        self.assertEqual(self.respond(self.repo, env, deadline=time.monotonic() + 4.5), MAP)
+        self.assertEqual(self.log_rows("errors.jsonl"), [])
+
+    def test_two_slow_git_reads_still_answer_within_the_cap(self):
+        # The top level and HEAD are asked whatever the deadline: two of them, each at its bound, fit CAP_SECONDS.
+        slow = os.path.join(self.root, "bin-slow-git")
+        os.makedirs(slow)
+        with open(os.path.join(slow, "git"), "w") as handle:
+            handle.write(f'#!/bin/sh\n[ "$1" = "rev-parse" ] && sleep 2.4\nexec "{shutil.which("git")}" "$@"\n')
+        os.chmod(os.path.join(slow, "git"), 0o755)
+        env = {**self.env, "PATH": slow + os.pathsep + self.env["PATH"]}
+        started = time.monotonic()
+        text = self.respond(self.repo, env, deadline=started + codebase_map.CAP_SECONDS)
+        elapsed = time.monotonic() - started
+        self.assertLess(elapsed, codebase_map.CAP_SECONDS, f"answered after {elapsed:.1f}s: {text}")
+        self.assertEqual(text, "Codebase map unavailable: `git rev-parse` took longer than 2s")
 
     def test_build_prunes_week_old_cache_files(self):
         directory = os.path.join(self.root, "cache", "flights", "map")

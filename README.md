@@ -100,8 +100,8 @@ web/: render, VERSION, Page
 - **The same map wherever the session starts.** A session started in a subfolder gets the map of the whole repository, from its root.
 - **Cached per commit.** The map is kept per `HEAD` commit under `${XDG_CACHE_HOME:-$HOME/.cache}/flights/map/`, one build for every work tree at that commit: the main checkout and its worktrees share it. A new commit builds a new map. A worktree's changed folders are read afresh at each start.
 - **A week of cache.** Each build that lands removes the cache's files last written more than 7 days ago: maps of commits left behind, failure reasons, and temp files a killed build left.
-- **Never slow.** The hook answers within 4.5 seconds; each `git` read it makes is bounded by one second. A map not yet cached is built in the background; when the build outlasts that, the loop is told the map is still building, and the next start finds it cached.
-- **A failure is said.** When the map cannot be built — no commit yet, `git` missing or failing — the loop receives one line, `Codebase map unavailable: {reason}`, never nothing. When a worktree's changed folders cannot be read, it gets the full map and the git error is logged as a warning. Outside a git repository there is no codebase, and the loop receives nothing.
+- **Never slow.** The hook answers within 4.5 seconds; each `git` read it makes is bounded by two seconds, a worktree's by what is left of those 4.5 too. A map not yet cached is built in the background; when the build outlasts that, the loop is told the map is still building, and the next start finds it cached.
+- **A failure is said.** When the map cannot be built — no commit yet, `git` missing or failing — the loop receives one line, `Codebase map unavailable: {reason}`, never nothing. When a worktree's changed folders cannot be read, it gets the full map and the git error is logged as info. A map still building, or a `git` read slower than its bound, is a normal state: the loop is told, and the row is info (`map-late`), not an error. Outside a git repository there is no codebase, and the loop receives nothing.
 - **No settings.** There is nothing to configure.
 
 ## The rules
@@ -116,7 +116,9 @@ The plugin ships three rule files in `rules/`: `coding.md`, `testing.md` and `li
 
 ## Logs
 
-Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every unavailable map, every build that failed and every time the rules could not be linked (`rules-not-installed`), `warnings.jsonl` for each worktree whose changed folders could not be read (`flight-folders-unread`) and each cache prune that failed (`cache-prune-failed`), `debug.jsonl` for each cache hit, miss, build and prune.
+Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every map that could not be built (`map-unavailable`), every build that failed and every time the rules could not be linked (`rules-not-installed`), `warnings.jsonl` for each cache prune that failed (`cache-prune-failed`), `info.jsonl` for each map still building or late (`map-late`) and each worktree whose changed folders could not be read (`flight-folders-unread`), `debug.jsonl` for each cache hit, miss, build and prune.
+
+`plugins/flights/libexec/doctor [--since <RFC3339 UTC>]` checks the plugin's health, read-only: the log folder, the error and warning rows of the last 24 hours (or since the time given) by event, each level file's size, python3 and git, the map cache, and the rule links. It prints one `ok`, `WARN` or `FAIL` line per check, each problem's fix after ` — fix: `, and exits 0 once it ran; Professor's `pfm doctor` runs it and folds its lines into its own report.
 
 ## Install count
 

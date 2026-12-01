@@ -1,0 +1,196 @@
+"""libexec/doctor run as a command against fixture folders: every line, read-only, the contract's grammar."""
+
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from datetime import datetime
+
+from tests import PLUGIN_DIR
+
+DOCTOR = os.path.join(PLUGIN_DIR, "libexec", "doctor")
+GRAMMAR = re.compile(r"^(ok|WARN|FAIL) [a-z0-9][a-z0-9.-]*: .+$")
+SINCE = "2026-11-30T12:00:00Z"
+LOCK = "ok lock: flights takes no lock file: its log appends rows unlocked and its map cache lands files by rename"
+PYTHON = f"ok python: python3 {platform.python_version()}, 3.9 or later as the hooks need"
+MAP_FIX = ("the reason names the cause: a session folder deleted under the chat, git missing or failing, a repository"
+           " with no commit; the next session start tries again")
+
+
+def epoch(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+
+
+def row(ts, event, msg, level="error"):
+    return json.dumps({"ts": ts, "plugin": "flights", "level": level, "event": event, "msg": msg, "where": "x.py#f"})
+
+
+class DoctorTest(unittest.TestCase):
+    def setUp(self):
+        self.root = os.path.realpath(tempfile.mkdtemp(prefix="flights-doctor-"))
+        self.addCleanup(shutil.rmtree, self.root, True)
+        # A plugin root of the real code and two rules of its own, so the rule names are this fixture's.
+        self.plugin = os.path.join(self.root, "plugin")
+        os.makedirs(os.path.join(self.plugin, "rules"))
+        for package in ("codebase_map", "rule_links", "doctor"):
+            os.symlink(os.path.join(PLUGIN_DIR, package), os.path.join(self.plugin, package))
+        for stem in ("coding", "testing"):
+            with open(os.path.join(self.plugin, "rules", stem + ".md"), "w") as out:
+                out.write(f"# {stem}\n")
+        self.bin = os.path.join(self.root, "bin")
+        os.makedirs(self.bin)
+        os.symlink(sys.executable, os.path.join(self.bin, "python3"))
+        self.logs = os.path.join(self.root, "logs", "flights")
+        self.cache = os.path.join(self.root, "cache", "flights", "map")
+        self.rules = os.path.join(self.root, "config", "rules")
+        self.env = {"PATH": self.bin, "HOME": os.path.join(self.root, "home"), "PLUGIN_LOG_DIR": os.path.join(self.root, "logs"),
+                    "CLAUDE_CONFIG_DIR": os.path.join(self.root, "config"), "CLAUDE_PLUGIN_ROOT": self.plugin,
+                    "XDG_CACHE_HOME": os.path.join(self.root, "cache")}
+
+    def with_git(self):
+        with open(os.path.join(self.bin, "git"), "w") as out:
+            out.write("#!/bin/sh\n")
+        os.chmod(os.path.join(self.bin, "git"), 0o755)
+
+    def write(self, path, lines):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as out:
+            out.write("".join(line + "\n" for line in lines))
+
+    def snapshot(self):
+        found = {}
+        for top in (self.root, PLUGIN_DIR):
+            for folder, dirs, files in os.walk(top):
+                for name in dirs + files:
+                    path = os.path.join(folder, name)
+                    info = os.lstat(path)
+                    found[path] = (info.st_size, info.st_mtime_ns, info.st_mode)
+        return found
+
+    def run_doctor(self, *args, code=0):
+        before = self.snapshot()
+        started = time.monotonic()
+        done = subprocess.run([DOCTOR, *args], env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertLess(time.monotonic() - started, 20, "the contract's 20 s")
+        self.assertEqual(code, done.returncode, done.stderr)
+        self.assertEqual(before, self.snapshot(), "the doctor changed a file")
+        lines = done.stdout.splitlines()
+        for line in lines:
+            self.assertRegex(line, GRAMMAR)
+        return lines, done.stderr
+
+    def test_a_fresh_host_has_no_rows_no_map_and_no_links(self):
+        self.with_git()
+        self.assertEqual(self.run_doctor("--since", SINCE), ([
+            f"ok log-dir: {self.logs} absent: no rows yet",
+            f"ok errors: no error rows since {SINCE}",
+            f"ok warnings: no warning rows since {SINCE}",
+            LOCK,
+            "ok log-size: no level file yet",
+            PYTHON,
+            f"ok git: {self.bin}/git, the map builder's one prerequisite",
+            f"ok map-cache: {self.cache} absent: no map built yet",
+            f"WARN rule-links: flights-coding.md, flights-testing.md not linked in {self.rules}"
+            " — fix: start a new chat: its SessionStart links them",
+        ], ""))
+
+    def test_rows_since_grouped_by_the_plugins_table(self):
+        self.write(os.path.join(self.logs, "errors.jsonl.1"), [
+            row("2026-11-30T11:59:59.999Z", "map-unavailable", "before the window"),
+            row("2026-11-30T12:00:00.000Z", "map-unavailable", "at the window's start"),
+        ])
+        self.write(os.path.join(self.logs, "errors.jsonl"), [
+            row("2026-11-30T13:00:00.000Z", "map-unavailable", "Codebase map unavailable: the directory /gone does not exist"),
+            row("2026-11-30T14:00:00.500Z", "hook-threw", "internal error:\nKeyError"),
+            row("2026-11-30T15:00:00.000Z", "mystery", "x" * 250),
+            "not json",
+        ])
+        self.write(os.path.join(self.logs, "warnings.jsonl"), [
+            row("2026-11-30T15:00:00.000Z", "cache-prune-failed", "pruning failed", "warning"),
+            row("2026-11-30T15:00:00.000Z", "installping-failed", "install count not sent", "warning"),
+            row("2026-11-30T16:00:00.000Z", "installping-failed", "install count not sent", "warning"),
+        ])
+        with open(os.path.join(self.logs, "debug.jsonl"), "w") as out:
+            out.truncate(17 * 1048576)
+        for name, written in (("a.json", "2026-11-30T10:00:00Z"), ("b.json", "2026-11-30T16:00:00Z"),
+                              ("old.error", "2026-11-30T11:00:00Z"), ("new.error", "2026-11-30T17:00:00Z")):
+            self.write(os.path.join(self.cache, name), ["git ls-files failed (exit 128): fatal: index file corrupt"])
+            os.utime(os.path.join(self.cache, name), (epoch(written), epoch(written)))
+        os.makedirs(self.rules)
+        os.symlink("/elsewhere/rules/coding.md", os.path.join(self.rules, "flights-coding.md"))
+        self.write(os.path.join(self.rules, "flights-testing.md"), ["mine"])
+        os.symlink(os.path.join(self.plugin, "rules", "old.md"), os.path.join(self.rules, "flights-old.md"))
+        self.write(os.path.join(self.rules, "mine.md"), ["mine"])
+        since = f"since {SINCE}, last"
+        self.assertEqual(self.run_doctor("--since", SINCE), ([
+            f"ok log-dir: {self.logs} writable",
+            f"WARN errors: not counted: 1 line of {self.logs}/errors.jsonl holding no log row",
+            f"WARN errors: 2 map-unavailable rows {since} 2026-11-30T13:00:00Z: Codebase map unavailable: the directory"
+            f" /gone does not exist — fix: {MAP_FIX}",
+            f"FAIL errors: 1 hook-threw rows {since} 2026-11-30T14:00:00Z: internal error: KeyError — fix: a bug in the"
+            " hook: report the traceback in errors.jsonl to the flights plugin",
+            f"WARN errors: 1 mystery rows {since} 2026-11-30T15:00:00Z: {'x' * 200}",
+            f"WARN warnings: 1 cache-prune-failed rows {since} 2026-11-30T15:00:00Z: pruning failed — fix: make the map"
+            " cache folder writable; until then old maps stay",
+            f"ok warnings: 2 other warning rows since {SINCE}",
+            LOCK,
+            f"WARN log-size: {self.logs}/debug.jsonl is 17.0 MiB of its 20 MiB cap; it moves aside to debug.jsonl.1 at"
+            " the cap",
+            PYTHON,
+            "FAIL git: git is not on PATH: every loop is told its codebase map is unavailable — fix: install git or put"
+            " it on PATH",
+            f"ok map-cache: {self.cache}: 2 maps cached, the newest written 2026-11-30T16:00:00Z",
+            f"WARN rule-links: {self.rules}/flights-coding.md points at /elsewhere/rules/coding.md, not this plugin's"
+            f" {self.plugin}/rules/coding.md — fix: start a new chat: its SessionStart re-points it",
+            f"WARN rule-links: {self.rules}/flights-testing.md is not a symlink, so its rule is not installed — fix: move"
+            f" {self.rules}/flights-testing.md aside",
+            f"WARN rule-links: {self.rules}/flights-old.md links a rule this plugin no longer ships — fix: start a new"
+            " chat: its SessionStart removes it",
+        ], ""))
+
+    def test_a_file_where_a_folder_belongs_fails_and_is_never_read_as_empty(self):
+        self.with_git()
+        self.write(self.logs, ["a file"])
+        self.write(self.cache, ["a file"])
+        os.makedirs(self.rules)
+        os.symlink(os.path.join(self.plugin, "rules", "coding.md"), os.path.join(self.rules, "flights-coding.md"))
+        os.symlink(os.path.join(self.plugin, "rules", "testing.md"), os.path.join(self.rules, "flights-testing.md"))
+        unread = [f"could not read {self.logs}/{name}: Not a directory" for name in ("errors.jsonl.1", "errors.jsonl")]
+        self.assertEqual(self.run_doctor("--since", SINCE), ([
+            f"FAIL log-dir: {self.logs} is not a directory: every row is lost — fix: move {self.logs} aside",
+            *(f"WARN errors: {text}" for text in unread),
+            *(f"WARN warnings: {text.replace('errors', 'warnings')}" for text in unread),
+            LOCK,
+            *(f"WARN log-size: could not read {self.logs}/{name}.jsonl: Not a directory"
+              for name in ("errors", "warnings", "info", "debug")),
+            PYTHON,
+            f"ok git: {self.bin}/git, the map builder's one prerequisite",
+            f"FAIL map-cache: {self.cache} is not a directory: no map can be cached, so every loop is told its map is"
+            f" still building — fix: move {self.cache} aside",
+            f"ok rule-links: flights-coding.md, flights-testing.md linked into {self.rules}",
+        ], ""))
+
+    def test_an_unset_path_finds_git_where_the_hook_would(self):
+        # The hook's git runs by os.defpath when PATH is unset; the doctor looks there too.
+        del self.env["PATH"]
+        git = shutil.which("git", path=os.defpath)
+        self.assertIsNotNone(git, f"git is not on {os.defpath}")
+        lines, _ = self.run_doctor("--since", SINCE)
+        self.assertEqual([line for line in lines if line.startswith(("ok git", "FAIL git"))],
+                         [f"ok git: {git}, the map builder's one prerequisite"])
+
+    def test_a_since_that_is_no_utc_time_is_refused(self):
+        usage = "doctor: usage: libexec/doctor [--since <RFC3339 UTC, e.g. 2026-11-30T12:00:00Z>]\n"
+        for args in (("--since", "yesterday"), ("--since", "2026-11-30T12:00:00+01:00"), ("--since",), ("--until", SINCE)):
+            with self.subTest(args):
+                self.assertEqual(self.run_doctor(*args, code=2), ([], usage))
+
+
+if __name__ == "__main__":
+    unittest.main()

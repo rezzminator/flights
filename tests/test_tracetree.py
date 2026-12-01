@@ -42,7 +42,7 @@ KILL = [
 
 
 def tt(args, input=None, timeout=60, cwd=None):
-    return subprocess.run([sys.executable, SCRIPT] + args, input=input, capture_output=True, text=True,
+    return subprocess.run([sys.executable, "-B", SCRIPT] + args, input=input, capture_output=True, text=True,
                           timeout=timeout, cwd=cwd)
 
 
@@ -1179,7 +1179,7 @@ class WriteVerifyTest(Stored):
                  "stale, exists = os.path.join(os.path.abspath(sys.argv[2]), '1.hops'), os.path.exists\n"
                  "os.path.exists = lambda p: False if p == stale else exists(p)\n"
                  "kit.cmd_write(sys.argv[2], '1')\n")
-        got = subprocess.run([sys.executable, "-c", loser, SCRIPT, self.run_dir],
+        got = subprocess.run([sys.executable, "-B", "-c", loser, SCRIPT, self.run_dir],
                              input=hops("1", ["- x"], ["@ app/kill/kill.go:5", f"> {EXEC}"],
                                         ["END returned: x @ app/kill/kill.go:5"]),
                              capture_output=True, text=True, timeout=60)
@@ -1410,7 +1410,7 @@ class WarningsTest(Stored):
                        "    return real_open(path, mode, *args, **kwargs)\n"
                        "builtins.open = stop_at_sidecar\n"
                        "kit.cmd_write(sys.argv[2], '1')\n")
-        got = subprocess.run([sys.executable, '-I', '-c', interrupted, SCRIPT, self.run_dir],
+        got = subprocess.run([sys.executable, "-B", '-I', '-c', interrupted, SCRIPT, self.run_dir],
                              input=self.good(), capture_output=True, text=True, timeout=60)
         self.assertEqual(got.returncode, 97, got.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.run_dir, '1.hops')),
@@ -2060,7 +2060,7 @@ class SeekTest(Repo):
         self.assertEqual(got.stdout.splitlines()[1], f"RECALL: {run}/recall.txt")
 
     def test_stdin_is_never_read_without_the_flag(self):
-        held = subprocess.Popen([sys.executable, SCRIPT, "new", self.root], stdin=subprocess.PIPE,
+        held = subprocess.Popen([sys.executable, "-B", SCRIPT, "new", self.root], stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
             held.wait(timeout=15)
@@ -2336,7 +2336,7 @@ class PinnedRevisionTest(Stored):
                              ["END returned: x @ app/srv/server.go:5"]))
         empty = tempfile.mkdtemp(prefix="tracetree-nogit-")
         self.addCleanup(shutil.rmtree, empty, True)
-        got = subprocess.run([sys.executable, SCRIPT, "check", self.run_dir, "--hops"], capture_output=True, text=True,
+        got = subprocess.run([sys.executable, "-B", SCRIPT, "check", self.run_dir, "--hops"], capture_output=True, text=True,
                              timeout=60, env=dict(os.environ, PATH=empty))
         self.assertEqual(got.returncode, 0, got.stderr)
         self.assertIn("✗ REJECTED HEAD~1:app/srv/server.go:5 — git could not say: git rev-parse could not run", got.stdout)
@@ -2654,7 +2654,7 @@ class StoreTest(unittest.TestCase):
                 "tt.recall = broke\n"
                 "sys.argv = [sys.argv[1]] + sys.argv[2:]\n"
                 "tt.main()\n")
-        got = subprocess.run([sys.executable, "-c", boom, SCRIPT, "new", self.root, "--questions"], input=ASK_ALPHA,
+        got = subprocess.run([sys.executable, "-B", "-c", boom, SCRIPT, "new", self.root, "--questions"], input=ASK_ALPHA,
                              capture_output=True, text=True, timeout=60)
         self.assertEqual(got.returncode, 0, got.stderr)
         run, *rest = got.stdout.splitlines()

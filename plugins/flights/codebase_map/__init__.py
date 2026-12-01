@@ -16,7 +16,8 @@ cache miss starts.
   flight_map, the changed folders' lines alone.
 - repo.py: the git questions: the repository's top level, its HEAD, the paths git tracks; a linked worktree's base and
   the paths it changed.
-- command.py: the one door for running a command, the one for starting a background process, Unavailable and its line.
+- command.py: the one door for running a command, the one for starting a background process, Unavailable and its line, Late
+  (a timeout or a build still running: logged as info, not a fault).
 - plugin_log.py: the plugin-log library: level files under $PLUGIN_LOG_DIR/flights (else ~/.local/state/flights/logs).
 """
 
@@ -54,7 +55,8 @@ def main(argv: list[str]) -> int:
     except ValueError as error:
         # No event to answer by name: plain stdout is what a SessionStart hook adds as context.
         text = f"{UNAVAILABLE}the hook payload is not a JSON object ({error})"
-        log.record("error", "payload-unreadable", text, "__init__.py#main", None, {"bytes": len(raw)})
+        log.record("error", "payload-unreadable", f"{text}; Claude Code sends a JSON object on stdin, so a hand run of the"
+                   " hook pipes one", "__init__.py#main", None, {"bytes": len(raw)})
         print(text)
         return 0
     try:
