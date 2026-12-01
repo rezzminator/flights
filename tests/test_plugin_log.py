@@ -47,6 +47,23 @@ class PluginLogTest(unittest.TestCase):
                 '{"ts":"2026-11-01T05:00:00.000Z","plugin":"p","level":"warning","event":"log-capped",'
                 '"msg":"level file exceeded 20971520 bytes; moved aside","where":"plugin_log.py#PluginLog._write",'
                 '"detail":{"file":"info.jsonl"}}\n')
+        # A full debug.jsonl is a ring: its log-capped row is a debug row in the fresh debug.jsonl, warnings.jsonl unchanged.
+        with open(os.path.join(directory, "warnings.jsonl")) as f:
+            warnings_before = f.read()
+        debug = os.path.join(directory, "debug.jsonl")
+        open(debug, "w").close()
+        os.truncate(debug, plugin_log.CAP_BYTES + 1)
+        log.record("debug", "d", "m", "w")
+        self.assertEqual(os.stat(debug + ".1").st_size, plugin_log.CAP_BYTES + 1)
+        with open(debug) as f:
+            self.assertEqual(
+                f.read(),
+                '{"ts":"2026-11-01T05:00:00.000Z","plugin":"p","level":"debug","event":"log-capped",'
+                '"msg":"level file exceeded 20971520 bytes; moved aside","where":"plugin_log.py#PluginLog._write",'
+                '"detail":{"file":"debug.jsonl"}}\n'
+                '{"ts":"2026-11-01T05:00:00.000Z","plugin":"p","level":"debug","event":"d","msg":"m","where":"w"}\n')
+        with open(os.path.join(directory, "warnings.jsonl")) as f:
+            self.assertEqual(f.read(), warnings_before)
         # A directory that cannot be made holds both rows and says one screen line.
         blocker = os.path.join(root, "file")
         open(blocker, "w").close()

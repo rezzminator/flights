@@ -116,8 +116,11 @@ class DoctorTest(unittest.TestCase):
             row("2026-11-30T15:00:00.000Z", "installping-failed", "install count not sent", "warning"),
             row("2026-11-30T16:00:00.000Z", "installping-failed", "install count not sent", "warning"),
         ])
-        with open(os.path.join(self.logs, "debug.jsonl"), "w") as out:
+        with open(os.path.join(self.logs, "info.jsonl"), "w") as out:
             out.truncate(17 * 1048576)
+        # debug.jsonl is a bounded ring: past the cap it is no log-size finding.
+        with open(os.path.join(self.logs, "debug.jsonl"), "w") as out:
+            out.truncate(21 * 1048576)
         for name, written in (("a.json", "2026-11-30T10:00:00Z"), ("b.json", "2026-11-30T16:00:00Z"),
                               ("old.error", "2026-11-30T11:00:00Z"), ("new.error", "2026-11-30T17:00:00Z")):
             self.write(os.path.join(self.cache, name), ["git ls-files failed (exit 128): fatal: index file corrupt"])
@@ -140,7 +143,7 @@ class DoctorTest(unittest.TestCase):
             " cache folder writable; until then old maps stay",
             f"ok warnings: 2 other warning rows since {SINCE}",
             LOCK,
-            f"WARN log-size: {self.logs}/debug.jsonl is 17.0 MiB of its 20 MiB cap; it moves aside to debug.jsonl.1 at"
+            f"WARN log-size: {self.logs}/info.jsonl is 17.0 MiB of its 20 MiB cap; it moves aside to info.jsonl.1 at"
             " the cap",
             PYTHON,
             "FAIL git: git is not on PATH: every loop is told its codebase map is unavailable — fix: install git or put"
@@ -168,7 +171,7 @@ class DoctorTest(unittest.TestCase):
             *(f"WARN warnings: {text.replace('errors', 'warnings')}" for text in unread),
             LOCK,
             *(f"WARN log-size: could not read {self.logs}/{name}.jsonl: Not a directory"
-              for name in ("errors", "warnings", "info", "debug")),
+              for name in ("errors", "warnings", "info")),
             PYTHON,
             f"ok git: {self.bin}/git, the map builder's one prerequisite",
             f"FAIL map-cache: {self.cache} is not a directory: no map can be cached, so every loop is told its map is"

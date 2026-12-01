@@ -188,16 +188,18 @@ class PluginLog:
         name = LEVEL_FILES[level]
         path = os.path.join(self.dir, name)
         if _rotate(path):
-            if name != "warnings.jsonl" and _rotate(os.path.join(self.dir, "warnings.jsonl")):
+            if name not in ("warnings.jsonl", "debug.jsonl") and _rotate(os.path.join(self.dir, "warnings.jsonl")):
                 self._capped("warnings.jsonl", ts, session)
             self._capped(name, ts, session)
         _append(path, data)
 
     def _capped(self, name, ts, session):
-        data = level_row({"ts": ts, "plugin": self.plugin, "level": "warning", "event": "log-capped",
+        # debug.jsonl is a bounded ring: its cap row stays in the fresh debug.jsonl at debug level.
+        level = "debug" if name == "debug.jsonl" else "warning"
+        data = level_row({"ts": ts, "plugin": self.plugin, "level": level, "event": "log-capped",
                           "msg": "level file exceeded %d bytes; moved aside" % CAP_BYTES, "where": "plugin_log.py#PluginLog._write",
                           "session": session, "detail": {"file": name}}, 0)
-        _append(os.path.join(self.dir, "warnings.jsonl"), data)
+        _append(os.path.join(self.dir, LEVEL_FILES[level]), data)
 
     def _fail(self, error):
         if not self._failing:

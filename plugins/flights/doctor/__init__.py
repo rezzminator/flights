@@ -167,6 +167,8 @@ def check_log_size(directory, level_files, cap):
         return
     largest, problem = None, False
     for name in level_files:
+        if name == "debug.jsonl":  # a bounded ring: its size is no finding
+            continue
         path = os.path.join(directory, name)
         try:
             size = os.stat(path).st_size
