@@ -64,11 +64,16 @@ class DoctorTest(unittest.TestCase):
             out.write("".join(line + "\n" for line in lines))
 
     def snapshot(self):
+        # HOME is left out: with PATH unset, macOS runs /usr/bin/python3, Apple's xcrun shim,
+        # which creates HOME and writes its caches there; the doctor itself writes nothing.
+        home = self.env["HOME"]
         found = {}
         for top in (self.root, PLUGIN_DIR):
             for folder, dirs, files in os.walk(top):
                 for name in dirs + files:
                     path = os.path.join(folder, name)
+                    if path == home or path.startswith(home + os.sep):
+                        continue
                     info = os.lstat(path)
                     found[path] = (info.st_size, info.st_mtime_ns, info.st_mode)
         return found
