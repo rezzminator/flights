@@ -2,7 +2,7 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
-## [Unreleased]
+## [2.5.0] — 2026-12-01
 
 ### Added
 
@@ -13,6 +13,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 - A map still building, or a `git` read slower than its bound, is logged as info (`map-late`), no longer as a `map-unavailable` error: it is a normal state, and the next start has the map. A worktree whose changed folders could not be read (`flight-folders-unread`) is logged as info, no longer a warning: the loop still gets the full map.
 - Each `git` read the hook makes is bounded by two seconds, up from one, so a loaded host's slow `git` no longer costs the loop its map.
 - A `payload-unreadable` row says how to run the hook by hand: pipe it a JSON object.
+- A full `debug.jsonl` moves aside like every level file and keeps its `log-capped` row at debug level in the new file, no longer a warning; the doctor's log-size check leaves `debug.jsonl` out, its size being no finding.
 
 ## [2.4.0] — 2026-12-01
 
