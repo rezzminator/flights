@@ -54,7 +54,7 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
-The `effortControl` and `visibility` frontmatter keys take effect with the auto-effort and tool-visibility-controller plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and high, and asks its parent for a higher level with `effort_ask`, the three checkers and their kit are visible to the lander and the reviewer alone, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys.
+The `effortControl` and `visibility` frontmatter keys take effect with the auto-effort and professor plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and high, and asks its parent for a higher level with `effort_ask`, the three checkers and their kit are visible to the lander and the reviewer alone, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys.
 
 ## The map
 
@@ -111,7 +111,7 @@ The plugin ships three rule files in `rules/`: `coding.md`, `testing.md` and `li
 - **What flights owns.** Every symlink named `flights-*.md` directly in that folder, and nothing else there. A missing link is made (the folder too); one pointing elsewhere — an older plugin version — is re-pointed by a temporary link renamed over it, so a chat starting at the same moment never sees a gap; one whose rule the plugin no longer ships is removed. A regular file or folder named `flights-*.md` is never touched: the chat is told it stands in the way.
 - **When they load.** A rule a hook links at a chat's start loads from the next chat: the first chat after an install or update links them, the next one loads them.
 - **What the chat hears.** Nothing when every link was already right; one line naming the links made, re-pointed or removed when one changed; one line `Flights rules not installed: {reason}`, logged, when they could not be linked. The hook exits 0 on every path.
-- **Who receives them.** Every loop, unless the rule-control plugin is installed: each rule's `visible-to` frontmatter then narrows its audience; without rule-control that key does nothing.
+- **Who receives them.** Every loop, unless the professor plugin is installed: each rule's `visible-to` frontmatter then narrows its audience; without it that key does nothing.
 - **Uninstalling** leaves the links behind, dangling and loading nothing; remove `flights-*.md` from the rules folder by hand.
 
 ## Logs
