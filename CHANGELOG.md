@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [Unreleased]
+
+### Changed
+
+- Both foremen start at medium effort whatever effort tag their dispatch carries, and ask their parent for a higher level with auto-effort's `effort_ask`; the raise at a failing test run stays.
+
 ## [2.5.2] — 2026-12-03
 
 ### Added

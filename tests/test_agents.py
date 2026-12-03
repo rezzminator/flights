@@ -32,9 +32,9 @@ SONNET_FOREMAN_LINES = {
     "model": "model: sonnet\n",
 }
 FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
-EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: xhigh\n"
+EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: xhigh\n  parentTag: ignore\n"
 FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__forward-compaction__forward_compaction, "
-                 "mcp__forward-compaction__look_back\n")
+                 "mcp__forward-compaction__look_back, mcp__auto-effort__effort_ask\n")
 KIT_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/lander-inventory/lander-inventory.py "
 TRACETREE_CALL = "python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py"
 CHILD_TOOLS = r"(?m)^tools: Read, Grep, Glob, Bash(, mcp__forward-compaction__(forward_compaction|look_back))*$"
@@ -117,8 +117,9 @@ class FlightContractsTest(unittest.TestCase):
         self.assertEqual(sonnet_body, foreman_body, f"{agent('foreman-sonnet')}: the body drifted from {agent('foreman')}")
         foreman, sonnet = blocks(foreman_head), blocks(sonnet_head)
         for name, keys in (("foreman", list(foreman)), ("foreman-sonnet", list(sonnet))):
-            # effortControl lets auto-effort steer it at a failing test run; its tools line is the whole list it may
-            # call, with no Agent tool and no effort buttons.
+            # effortControl lets auto-effort steer it at a failing test run and starts it at its own effort whatever
+            # tag the dispatch carries; its tools line is the whole list it may call, with no Agent tool and no effort
+            # buttons, only the ask to its parent.
             self.assertEqual(keys, FOREMAN_KEYS, f"{agent(name)}: frontmatter keys")
         for key in FOREMAN_KEYS:
             with self.subTest(key):
