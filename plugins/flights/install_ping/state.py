@@ -12,17 +12,26 @@ VERSION_PATTERN = re.compile(r"^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]{1,32})?$
 
 
 class Failure(Exception):
-    """One step of the attempt failed; the message is what the warning row says."""
+    """One step of the attempt failed; the message is what the warning row says, path the file it concerns when it is not the step's."""
+
+    def __init__(self, message, path=None):
+        super().__init__(message)
+        self.path = path
 
 
-def state_dir(env):
-    """${XDG_STATE_HOME:-$HOME/.local/state}/flights (XDG_STATE_HOME only when absolute), created 0700."""
+def state_path(env):
+    """${XDG_STATE_HOME:-$HOME/.local/state}/flights (XDG_STATE_HOME only when absolute), not created."""
     base = env.get("XDG_STATE_HOME")
     if not base or not os.path.isabs(base):
         if not env.get("HOME"):
             raise Failure("neither XDG_STATE_HOME nor HOME is set")
         base = os.path.join(env["HOME"], ".local", "state")
-    path = os.path.join(base, "flights")
+    return os.path.join(base, "flights")
+
+
+def state_dir(env):
+    """state_path, created 0700."""
+    path = state_path(env)
     try:
         os.makedirs(path, mode=0o700, exist_ok=True)
     except OSError as error:
@@ -72,14 +81,21 @@ def _remove(path):
         pass
 
 
-def _replace(path, content):
-    """Replace path with content atomically, mode 0600."""
+def _replace(path, content, mode=None):
+    """Replace path with content atomically, mode 0600 unless mode is given."""
     scratch = _scratch(path, content)
     try:
+        if mode is not None:
+            os.chmod(scratch, mode)
         os.replace(scratch, path)
     except OSError as error:
         _remove(scratch)
         raise Failure(f"write {path}: {error.strerror}") from None
+
+
+def write_file(path, content, mode=None):
+    """Replace path with content atomically; Failure when the write fails."""
+    _replace(path, content, mode)
 
 
 def load_id(path, warn):

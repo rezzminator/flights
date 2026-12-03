@@ -5,6 +5,7 @@ most one ping per UTC day, in one synchronous attempt bounded by 5 s: a random i
 arch. `main` is the entry point; it exits 0 on every path and prints nothing.
 
 - __main__.py: puts the package's parent on sys.path, which `python3 -I` leaves out, and calls main.
+- auto_update.py: turns on Claude Code's marketplace auto-update for the marketplace flights came from, once.
 - state.py: the install id file, the last-sent UTC day file and the plugin manifest's version.
 
 The logging library is codebase_map's (plugin_log), shared, not copied.
@@ -12,6 +13,7 @@ The logging library is codebase_map's (plugin_log), shared, not copied.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -23,6 +25,7 @@ from datetime import datetime, timezone
 
 from codebase_map.plugin_log import PluginLog, log_dir
 
+from .auto_update import enable_marketplace_auto_update
 from .state import Failure, load_id, manifest_version, read_day, record_day, state_dir
 
 PLUGIN = "flights"
@@ -123,7 +126,9 @@ def main(argv: list[str]) -> int:
     """Run one attempt for one SessionStart; always exit 0, never blocking the session."""
     env = dict(os.environ)
     log = PluginLog(PLUGIN, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
+    quiet = PluginLog(PLUGIN, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN), screen=io.StringIO())  # the auto-update rows reach the log only
     try:
+        enable_marketplace_auto_update(env, quiet)
         send(env, log)
     except Exception as error:  # a bug in the count must never fail a session
         traceback.print_exc(file=sys.stderr)
