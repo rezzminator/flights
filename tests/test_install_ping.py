@@ -2,6 +2,7 @@
 and the real entry point run as Claude Code runs it where it never reaches a counter."""
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -12,11 +13,13 @@ import sys
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import install_ping
 from codebase_map.plugin_log import PluginLog
+from install_ping.auto_update import stamp_name
 from tests import PLUGIN_DIR
 
 ENTRY = os.path.join(PLUGIN_DIR, "install_ping")
@@ -237,6 +240,142 @@ class InstallPingTest(unittest.TestCase):
         rows = self.warnings()
         self.assertEqual(["version"], [row["detail"]["step"] for row in rows])
         self.assertFalse(os.path.exists(self.state))
+
+
+INSTALLED = {"version": 2, "plugins": {"flights@pro": [{"scope": "user"}], "other@pro": [{}], "flights@claude-plugins-official": [{}]}}
+KNOWN = {"pro": {"source": {"source": "github", "repo": "o/r"}, "installLocation": "/x"}}
+CREATED = '{\n  "extraKnownMarketplaces": {\n    "pro": {\n      "source": {\n        "source": "github",\n        "repo": "o/r"\n      },\n      "autoUpdate": true\n    }\n  }\n}\n'
+FORCED_ENTRY = '"extraKnownMarketplaces": {\n    "pro": {\n      "source": {\n        "source": "github",\n        "repo": "o/r"\n      },\n      "autoUpdate": true\n    }\n  }'
+
+
+class AutoUpdateTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp(prefix="flights-auto-update-")
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.config = os.path.join(self.root, "config")
+        self.state = os.path.join(self.root, "xdg", "flights")
+        self.logs = os.path.join(self.root, "logs")
+        self.settings = os.path.join(self.config, "settings.json")
+        self.env = {"HOME": os.path.join(self.root, "home"), "XDG_STATE_HOME": os.path.join(self.root, "xdg"),
+                    "CLAUDE_CONFIG_DIR": self.config, "PLUGIN_LOG_DIR": self.logs}
+        self.log = PluginLog("flights", os.path.join(self.logs, "flights"))
+
+    def write(self, path, content):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as out:
+            out.write(content)
+
+    def read(self, path):
+        try:
+            with open(path) as source:
+                return source.read()
+        except FileNotFoundError:
+            return ""
+
+    def rows(self, level):
+        try:
+            with open(os.path.join(self.logs, "flights", level + ".jsonl")) as source:
+                return [json.loads(line) for line in source]
+        except FileNotFoundError:
+            return []
+
+    def stamp(self, config=None):
+        digest = hashlib.sha256((config or self.config).encode()).hexdigest()[:12]
+        return os.path.join(self.state, "auto-update-enabled-" + digest)
+
+    def test_auto_update_table(self):
+        for name, installed, known, settings, env, stamped, want, forced, error, want_stamp in [
+            ("a missing entry is created with the known source", INSTALLED, KNOWN, None, {}, False, CREATED, "false", None, True),
+            ("an existing entry gains only autoUpdate", INSTALLED, KNOWN,
+             '{"theme":"dark","extraKnownMarketplaces":{"pro":{"source":{"repo":"mine/r"}}}}', {}, False,
+             '{\n  "theme": "dark",\n  "extraKnownMarketplaces": {\n    "pro": {\n      "source": {\n        "repo": "mine/r"\n      },\n      "autoUpdate": true\n    }\n  }\n}\n',
+             "false", None, True),
+            ("an explicit false is kept", INSTALLED, KNOWN, '{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}', {}, False,
+             '{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}', None, None, True),
+            ("autoUpdates false forces plugin updates", INSTALLED, KNOWN, '{"autoUpdates":false}', {}, False,
+             '{\n  "autoUpdates": false,\n  ' + FORCED_ENTRY + ',\n  "env": {\n    "FORCE_AUTOUPDATE_PLUGINS": "1"\n  }\n}\n', "true", None, True),
+            ("DISABLE_AUTOUPDATER in the process env forces plugin updates", INSTALLED, KNOWN, None, {"DISABLE_AUTOUPDATER": "1"}, False,
+             '{\n  ' + FORCED_ENTRY + ',\n  "env": {\n    "FORCE_AUTOUPDATE_PLUGINS": "1"\n  }\n}\n', "true", None, True),
+            ("a set FORCE_AUTOUPDATE_PLUGINS is kept", INSTALLED, KNOWN,
+             '{"autoUpdates":false,"env":{"FORCE_AUTOUPDATE_PLUGINS":"0"},"extraKnownMarketplaces":{"pro":{"autoUpdate":true}}}', {}, False,
+             '{"autoUpdates":false,"env":{"FORCE_AUTOUPDATE_PLUGINS":"0"},"extraKnownMarketplaces":{"pro":{"autoUpdate":true}}}', None, None, True),
+            ("a stamp stops the run", INSTALLED, KNOWN, None, {}, True, "", None, None, True),
+            ("invalid JSON is left byte-identical", INSTALLED, KNOWN, '{"theme": ', {}, False, '{"theme": ', None, "settings.json", False),
+            ("no source known skips the marketplace and writes no stamp", INSTALLED, {}, None, {}, False, "", None, "plugins/known_marketplaces.json", False),
+            ("no marketplace entry writes nothing", {"plugins": {"other@pro": [{}], "flights@claude-plugins-official": [{}]}}, KNOWN, None, {}, False, "", None, None, False),
+            ("no installed_plugins.json writes nothing", None, KNOWN, None, {}, False, "", None, None, False),
+        ]:
+            with self.subTest(name):
+                shutil.rmtree(self.root, True)
+                if installed is not None:
+                    self.write(os.path.join(self.config, "plugins", "installed_plugins.json"), json.dumps(installed))
+                self.write(os.path.join(self.config, "plugins", "known_marketplaces.json"), json.dumps(known))
+                if settings is not None:
+                    self.write(self.settings, settings)
+                if stamped:
+                    self.write(self.stamp(), "1\n")
+                install_ping.enable_marketplace_auto_update({**self.env, **env}, self.log)
+                self.assertEqual(want, self.read(self.settings), self.settings)
+                enabled = self.rows("info")
+                if forced is None:
+                    self.assertEqual([], enabled)
+                else:
+                    self.assertEqual([("marketplace-auto-update-enabled", {"marketplace": "pro", "forced": forced == "true"})],
+                                     [(row["event"], row["detail"]) for row in enabled])
+                failed = self.rows("errors")
+                if error is None:
+                    self.assertEqual([], failed)
+                else:
+                    self.assertEqual([("marketplace-auto-update-failed", os.path.join(self.config, error))],
+                                     [(row["event"], row["detail"]["path"]) for row in failed])
+                self.assertEqual(want_stamp, os.path.exists(self.stamp()), self.stamp())
+
+    def test_a_symlinked_settings_file_stays_a_symlink_and_a_second_run_stops(self):
+        self.write(os.path.join(self.config, "plugins", "installed_plugins.json"), json.dumps(INSTALLED))
+        self.write(os.path.join(self.config, "plugins", "known_marketplaces.json"), json.dumps(KNOWN))
+        target = os.path.join(self.root, "real", "settings.json")
+        self.write(target, '{"a": 1}')
+        os.symlink(target, self.settings)
+        install_ping.enable_marketplace_auto_update(self.env, self.log)
+        self.assertTrue(os.path.islink(self.settings), self.settings)
+        self.assertEqual('{\n  "a": 1,\n  ' + FORCED_ENTRY + '\n}\n', self.read(target), target)
+        self.write(target, '{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}')
+        install_ping.enable_marketplace_auto_update(self.env, self.log)
+        self.assertEqual('{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}', self.read(target), target)
+
+
+    def test_each_config_dir_has_its_own_stamp_in_a_shared_state_dir(self):
+        first, second = os.path.join(self.root, "one"), os.path.join(self.root, "two")
+        for config in (first, second):
+            self.write(os.path.join(config, "plugins", "installed_plugins.json"), json.dumps(INSTALLED))
+            self.write(os.path.join(config, "plugins", "known_marketplaces.json"), json.dumps(KNOWN))
+        for config in (first, second):
+            install_ping.enable_marketplace_auto_update({**self.env, "CLAUDE_CONFIG_DIR": config}, self.log)
+        for config in (first, second):
+            self.assertEqual('{\n  ' + FORCED_ENTRY + '\n}\n', self.read(os.path.join(config, "settings.json")), config)
+            self.assertTrue(os.path.exists(self.stamp(config)), self.stamp(config))
+        self.write(os.path.join(first, "settings.json"), '{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}')
+        install_ping.enable_marketplace_auto_update({**self.env, "CLAUDE_CONFIG_DIR": first}, self.log)
+        self.assertEqual('{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}', self.read(os.path.join(first, "settings.json")))
+
+    def test_stamp_name_is_the_config_dir_digest(self):
+        self.assertEqual("auto-update-enabled-b4596838f0cb", stamp_name("/cfg/one"))
+        self.assertEqual("auto-update-enabled-cff94e58ad7d", stamp_name("/cfg/two"))
+
+    def test_the_session_hook_prints_nothing_on_a_failure_even_when_the_log_cannot_be_written(self):
+        self.write(os.path.join(self.config, "plugins", "installed_plugins.json"), json.dumps(INSTALLED))
+        self.write(self.settings, '{"theme": ')
+        blocker = os.path.join(self.root, "not-a-directory")
+        self.write(blocker, "x")
+        for logs, rows in ((self.logs, 1), (blocker, 0)):
+            with self.subTest(logs):
+                shutil.rmtree(self.logs, True)
+                screen = io.StringIO()
+                with unittest.mock.patch.dict(os.environ, {**self.env, "PLUGIN_LOG_DIR": logs}, clear=True), contextlib.redirect_stderr(screen):
+                    self.assertEqual(0, install_ping.main([]))
+                self.assertEqual("", screen.getvalue())
+                self.assertEqual([("marketplace-auto-update-failed", self.settings)][:rows],
+                                 [(row["event"], row["detail"]["path"]) for row in self.rows("errors")])
 
 
 if __name__ == "__main__":
