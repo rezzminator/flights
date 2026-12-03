@@ -1,6 +1,7 @@
 """Tests for the install count: `send` run in-process against a fake counter reached through the one endpoint seam,
 and the real entry point run as Claude Code runs it where it never reaches a counter."""
 
+import contextlib
 import io
 import json
 import os
@@ -20,7 +21,6 @@ from tests import PLUGIN_DIR
 
 ENTRY = os.path.join(PLUGIN_DIR, "install_ping")
 STORED_ID = "3f9c2a7e-1b4d-4e8a-9c2f-6d1e0b7a5c43"
-NOTICE = '{"systemMessage": "flights: anonymous install count on (random id, version, OS, arch); set FLIGHTS_INSTALL_PING_OFFLINE=1 to turn it off"}\n'
 DAY17 = datetime(2026, 11, 17, 12, 0, tzinfo=timezone.utc)
 
 
@@ -98,9 +98,7 @@ class InstallPingTest(unittest.TestCase):
             return ""
 
     def send(self, env=None, now=DAY17):
-        out = io.StringIO()
-        result = install_ping.send({**self.env, **(env or {})}, self.log, now, out)
-        return result, out.getvalue()
+        return install_ping.send({**self.env, **(env or {})}, self.log, now)
 
     def warnings(self):
         try:
@@ -112,13 +110,13 @@ class InstallPingTest(unittest.TestCase):
     def test_send_table(self):
         day16 = "2026-11-16\n"
         for name, env, ident, day, now, want, event, new, want_day in [
-            ("first run sends install and prints the notice", {}, "", "", DAY17, "sent install", "install", True, "2026-11-17\n"),
+            ("first run sends install and prints nothing", {}, "", "", DAY17, "sent install", "install", True, "2026-11-17\n"),
             ("the same UTC day sends nothing", {}, STORED_ID + "\n", "2026-11-17\n", DAY17, "skipped: sent 2026-11-17", None, False, "2026-11-17\n"),
             ("the next day sends daily with the same id", {}, STORED_ID + "\n", day16, DAY17, "sent daily", "daily", False, "2026-11-17\n"),
             ("midnight UTC starts the next day", {}, STORED_ID + "\n", day16, datetime(2026, 11, 17, 0, 0, tzinfo=timezone.utc), "sent daily", "daily", False, "2026-11-17\n"),
             ("a clock past local midnight is still the UTC day before", {}, STORED_ID + "\n", day16,
              datetime(2026, 11, 17, 1, 0, tzinfo=timezone(timedelta(hours=2))), "skipped: sent 2026-11-16", None, False, day16),
-            ("a stored id with no day file sends install without the notice", {}, STORED_ID + "\n", "", DAY17, "sent install", "install", False, "2026-11-17\n"),
+            ("a stored id with no day file sends install", {}, STORED_ID + "\n", "", DAY17, "sent install", "install", False, "2026-11-17\n"),
             ("a malformed id file is replaced", {}, "not-an-id\n", day16, DAY17, "sent install", "install", True, "2026-11-17\n"),
             ("an uppercase id is replaced", {}, STORED_ID.upper() + "\n", "", DAY17, "sent install", "install", True, "2026-11-17\n"),
             ("offline 1 refuses", {"FLIGHTS_INSTALL_PING_OFFLINE": "1"}, "", "", DAY17, "refused: FLIGHTS_INSTALL_PING_OFFLINE", None, False, ""),
@@ -139,9 +137,11 @@ class InstallPingTest(unittest.TestCase):
                     self.write(os.path.join(self.state, "install-id"), ident)
                 if day:
                     self.write(os.path.join(self.state, "install-ping-day"), day)
-                result, out = self.send(env, now)
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                    result = self.send(env, now)
                 self.assertEqual(want, result)
-                self.assertEqual(NOTICE if new else "", out)
+                self.assertEqual("", out.getvalue())
                 stored = self.read("install-id").strip()
                 if want.startswith("refused"):
                     self.assertFalse(os.path.exists(self.state), "a refused run touched the state directory")
@@ -176,8 +176,7 @@ class InstallPingTest(unittest.TestCase):
                     self.write(manifest, '{"version":"2.3.1"}')
                 self.write(os.path.join(self.state, "install-id"), STORED_ID + "\n")
                 self.write(os.path.join(self.state, "install-ping-day"), "2026-11-16\n")
-                result, out = self.send()
-                self.assertEqual(("failed: " + step, ""), (result, out))
+                self.assertEqual("failed: " + step, self.send())
                 self.assertEqual(requests, len(counter.requests))
                 rows = self.warnings()
                 self.assertEqual(1, len(rows))
@@ -192,7 +191,7 @@ class InstallPingTest(unittest.TestCase):
         counter = self.serve()
         counter.stop()
         self.write(os.path.join(self.state, "install-id"), STORED_ID + "\n")
-        result, _ = self.send()
+        result = self.send()
         self.assertEqual("failed: post", result)
         row = self.warnings()[0]
         self.assertEqual(("post", True), (row["detail"]["step"], row["detail"]["error"].startswith("send the ping: ")))
@@ -220,7 +219,6 @@ class InstallPingTest(unittest.TestCase):
             thread.join()
         ident = self.read("install-id").strip()
         self.assertRegex(ident, install_ping.state.ID_PATTERN)
-        self.assertEqual(1, sum(1 for _, out in results if out == NOTICE))
         self.assertEqual({request(ident, "install")}, set(counter.requests))
         self.assertEqual(["install-id", "install-ping-day"], sorted(os.listdir(self.state)))
 

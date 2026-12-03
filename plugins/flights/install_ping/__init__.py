@@ -2,8 +2,7 @@
 
 Claude Code runs `python3 -I -B {plugin}/install_ping` (hooks/hooks.json, async) at each session start. It sends at
 most one ping per UTC day, in one synchronous attempt bounded by 5 s: a random id, the plugin version, the OS and
-arch. `main` is the entry point; it exits 0 on every path and prints only the one-time notice, as a hook
-`systemMessage`.
+arch. `main` is the entry point; it exits 0 on every path and prints nothing.
 
 - __main__.py: puts the package's parent on sys.path, which `python3 -I` leaves out, and calls main.
 - state.py: the install id file, the last-sent UTC day file and the plugin manifest's version.
@@ -29,7 +28,6 @@ from .state import Failure, load_id, manifest_version, read_day, record_day, sta
 PLUGIN = "flights"
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_OFFLINE = "FLIGHTS_INSTALL_PING_OFFLINE"
-NOTICE = "flights: anonymous install count on (random id, version, OS, arch); set FLIGHTS_INSTALL_PING_OFFLINE=1 to turn it off"
 PRODUCTION_ENDPOINT = "https://install-ping.rezzminator.workers.dev/v1/ping"
 # The one seam a test replaces; refused while it is still the production endpoint under unittest.
 ENDPOINT = PRODUCTION_ENDPOINT
@@ -86,9 +84,8 @@ def post(payload):
         raise Failure(f"the install counter answered {status}: {reason.decode('utf-8', 'replace').strip()}")
 
 
-def send(env, log, now=None, stdout=None):
+def send(env, log, now=None):
     """One attempt; returns "refused: {why}", "skipped: sent {day}", "sent {event}" or "failed: {step}"."""
-    stdout = stdout or sys.stdout
     why = refusal(env)
     if why:
         return "refused: " + why
@@ -104,8 +101,6 @@ def send(env, log, now=None, stdout=None):
         path = id_path
         ident, created = load_id(id_path, lambda reason: log.record(
             "warning", "installping-id-replaced", reason, "install_ping/state.py#load_id", None, {"path": id_path}))
-        if created:
-            print(json.dumps({"systemMessage": NOTICE}), file=stdout)
         step, path = "day", day_path
         today = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime("%Y-%m-%d")
         last = read_day(day_path)

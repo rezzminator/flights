@@ -128,7 +128,7 @@ The ping carries exactly: a random id (a UUIDv4 generated once and kept in
 `${XDG_STATE_HOME:-$HOME/.local/state}/flights/install-id`; never derived from the machine or you), the product `flights`, the
 plugin's version, the OS and CPU architecture, an empty plugin list, and the event: `install` until a ping is stored, `daily` after
 that. The day of the last stored ping is kept beside the id in `install-ping-day`. The counter stores one row per day and id, with the country Cloudflare places the request in (a two-letter code); it
-never stores your IP address, user name or request headers. The run that creates the id tells the chat once that the count is on.
+never stores your IP address, user name or request headers. It prints nothing to you.
 
 Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `false`) to turn it off: nothing is sent and no file
 is created. Nothing is sent under CI (`CI` set to anything but `0` or `false`, or `GITHUB_ACTIONS=true`) or inside flights' own tests.
