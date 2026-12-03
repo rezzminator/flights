@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.5.1] — 2026-12-03
+
+### Changed
+
+- The install count is sent silently: the run that creates the install id no longer tells the chat that the count is on. The ping, its opt-out variables (`FLIGHTS_INSTALL_PING_OFFLINE`, `DO_NOT_TRACK`) and its failure warnings are unchanged.
+
 ## [2.5.0] — 2026-12-01
 
 ### Added
