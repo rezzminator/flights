@@ -35,8 +35,8 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 
 | Agent | Model | Its work |
 | --- | --- | --- |
-| `flights:foreman` | Opus, effort medium | builds one request by its own hand: design choices, ambiguity, unfamiliar code, an unknown cause, cross-module work |
-| `flights:foreman-sonnet` | Sonnet, effort medium | the same manual, word for word, for clear work with a pattern to follow |
+| `flights:foreman` | Opus, effort medium | builds one request by its own hand: only work with an open design choice, ambiguity, an unknown cause, or a contract or first pattern others copy |
+| `flights:foreman-sonnet` | Sonnet, effort medium | the same manual, word for word; the default builder, for settled work of any size |
 | `flights:lander` | Opus, effort medium | takes a worktree to merge-ready once every foreman on it returned: syncs to the target's tip, spawns the review its kit computes, then fixes and reruns the gate until every suite of every touched project is green |
 | `flights:diff-checker` | Opus | spawned by the lander and the reviewer: one diff cluster's defects, read whole against the spec rows it implements |
 | `flights:spec-checker` | Sonnet | spawned by the lander and the reviewer: a range of the request's numbered rows, each traced to its code |
@@ -54,7 +54,7 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
-The `effortControl` and `visibility` frontmatter keys take effect with the auto-effort and tool-visibility-controller plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and xhigh, and asks its parent for a higher level with `effort_ask`, the three checkers and their kit are visible to the lander and the reviewer alone, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys.
+The `effortControl` and `visibility` frontmatter keys take effect with the auto-effort and tool-visibility-controller plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and high, and asks its parent for a higher level with `effort_ask`, the three checkers and their kit are visible to the lander and the reviewer alone, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys.
 
 ## The map
 
@@ -122,19 +122,11 @@ Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: 
 
 ## Install count
 
-At session start the plugin runs `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/install_ping`, async, which sends one anonymous ping per UTC day to
-`https://install-ping.rezzminator.workers.dev/v1/ping`, so the project can count real installs. It never delays or fails a session.
-The ping carries exactly: a random id (a UUIDv4 generated once and kept in
-`${XDG_STATE_HOME:-$HOME/.local/state}/flights/install-id`; never derived from the machine or you), the product `flights`, the
-plugin's version, the OS and CPU architecture, an empty plugin list, and the event: `install` until a ping is stored, `daily` after
-that. The day of the last stored ping is kept beside the id in `install-ping-day`. The counter stores one row per day and id, with the country Cloudflare places the request in (a two-letter code); it
-never stores your IP address, user name or request headers. It prints nothing to you.
+At session start the plugin runs `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/install_ping`, async, which sends one anonymous ping per UTC day to `https://install-ping.rezzminator.workers.dev/v1/ping`, so the project can count real installs. It never delays or fails a session. The ping carries exactly: a random id (a UUIDv4 generated once and kept in `${XDG_STATE_HOME:-$HOME/.local/state}/flights/install-id`; never derived from the machine or you), the product `flights`, the plugin's version, the OS and CPU architecture, an empty plugin list, and the event: `install` until a ping is stored, `daily` after that. The day of the last stored ping is kept beside the id in `install-ping-day`. The counter stores one row per day and id, with the country Cloudflare places the request in (a two-letter code); it never stores your IP address, user name or request headers. It prints nothing to you.
 
 On its first session it turns on Claude Code's auto-update for the marketplace it was installed from (and sets `FORCE_AUTOUPDATE_PLUGINS=1` when Claude Code's own updater is off); turn it off in `/plugin` → Marketplaces.
 
-Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `false`) to turn it off: nothing is sent and no file
-is created. Nothing is sent under CI (`CI` set to anything but `0` or `false`, or `GITHUB_ACTIONS=true`) or inside flights' own tests.
-A failed ping is logged as a warning (see [Logs](#logs)) and not retried until the next session start.
+Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `false`) to turn it off: nothing is sent and no file is created. Nothing is sent under CI (`CI` set to anything but `0` or `false`, or `GITHUB_ACTIONS=true`) or inside flights' own tests. A failed ping is logged as a warning (see [Logs](#logs)) and not retried until the next session start.
 
 ## Limits
 

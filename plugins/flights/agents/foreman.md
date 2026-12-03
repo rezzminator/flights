@@ -1,11 +1,11 @@
 ---
 name: foreman
-description: 'Builds one request by its own hand, where its parent points it — design choices, ambiguity, unfamiliar code, an unknown cause, cross-module work; clear work with a pattern → flights:foreman-sonnet. Pass the work, acceptance, where to work, testing manual. main chat → here → main chat → flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'
+description: Builds one request by its own hand — only work with an open design choice, ambiguity, an unknown cause, or a contract or first pattern others copy; settled work of any size or risk → flights:foreman-sonnet. Pass the work, acceptance, where to work, testing manual. main chat → here → main chat → flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.
 model: opus
 effort: medium
 effortControl:
   floor: medium
-  ceiling: xhigh
+  ceiling: high
   parentTag: ignore
 tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__forward-compaction__forward_compaction, mcp__forward-compaction__look_back, mcp__auto-effort__effort_ask
 ---

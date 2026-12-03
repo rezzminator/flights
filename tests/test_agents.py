@@ -26,13 +26,14 @@ SKILL_NAMES = {"lander-inventory": "lander-inventory", "trace-guide": "trace-gui
 # The frontmatter lines in which the Sonnet foreman differs from the foreman, whole.
 SONNET_FOREMAN_LINES = {
     "name": "name: foreman-sonnet\n",
-    "description": "description: Builds clear work with a pattern to follow — the code has the pattern, the requirements "
-                   "are settled. Pass what flights:foreman takes. main chat → here → main chat → flights:lander → gitter. "
-                   "Returns DONE or PARTIAL, decisions, files, test lines, outside changes.\n",
+    "description": "description: 'The default builder: builds settled work of any size or module count — the requirements "
+                   "are decided and the code, a rule or a finished core has the pattern: ports, renames, conversions, "
+                   "fixes whose cause is named. Pass what flights:foreman takes. main chat → here → main chat → "
+                   "flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'\n",
     "model": "model: sonnet\n",
 }
 FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
-EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: xhigh\n  parentTag: ignore\n"
+EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: high\n  parentTag: ignore\n"
 FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__forward-compaction__forward_compaction, "
                  "mcp__forward-compaction__look_back, mcp__auto-effort__effort_ask\n")
 KIT_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/lander-inventory/lander-inventory.py "

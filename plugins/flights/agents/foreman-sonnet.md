@@ -1,11 +1,11 @@
 ---
 name: foreman-sonnet
-description: Builds clear work with a pattern to follow — the code has the pattern, the requirements are settled. Pass what flights:foreman takes. main chat → here → main chat → flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.
+description: 'The default builder: builds settled work of any size or module count — the requirements are decided and the code, a rule or a finished core has the pattern: ports, renames, conversions, fixes whose cause is named. Pass what flights:foreman takes. main chat → here → main chat → flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'
 model: sonnet
 effort: medium
 effortControl:
   floor: medium
-  ceiling: xhigh
+  ceiling: high
   parentTag: ignore
 tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__forward-compaction__forward_compaction, mcp__forward-compaction__look_back, mcp__auto-effort__effort_ask
 ---
