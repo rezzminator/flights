@@ -2,6 +2,16 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.6.0] — 2026-12-04
+
+### Changed
+
+- Both foremen start at medium effort whatever effort tag their dispatch carries, and ask their parent for a higher level with auto-effort's `effort_ask`; the raise at a failing test run stays.
+- Settled work of any size, module count or risk goes to `flights:foreman-sonnet`, now the default builder; `flights:foreman` takes only an open design choice, ambiguity, an unknown cause, or a contract or first pattern others copy.
+- Both foremen's effort stops at high (was xhigh): set `ceiling: xhigh` under `effortControl` in the two agent files to restore it.
+- A flight's pieces run side by side: a piece waits only on a piece it copies, calls or cannot test without, a flight spanning several features may give each independent core its own `flights:foreman`, and the reply opening a build lists each piece's tier, what it waits on and how many run at once.
+- The README names the plugin that makes the `visibility` and `visible-to` frontmatter keys take effect.
+
 ## [2.5.2] — 2026-12-03
 
 ### Added

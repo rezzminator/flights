@@ -26,15 +26,16 @@ SKILL_NAMES = {"lander-inventory": "lander-inventory", "trace-guide": "trace-gui
 # The frontmatter lines in which the Sonnet foreman differs from the foreman, whole.
 SONNET_FOREMAN_LINES = {
     "name": "name: foreman-sonnet\n",
-    "description": "description: Builds clear work with a pattern to follow — the code has the pattern, the requirements "
-                   "are settled. Pass what flights:foreman takes. main chat → here → main chat → flights:lander → gitter. "
-                   "Returns DONE or PARTIAL, decisions, files, test lines, outside changes.\n",
+    "description": "description: 'The default builder: builds settled work of any size or module count — the requirements "
+                   "are decided and the code, a rule or a finished core has the pattern: ports, renames, conversions, "
+                   "fixes whose cause is named. Pass what flights:foreman takes. main chat → here → main chat → "
+                   "flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'\n",
     "model": "model: sonnet\n",
 }
 FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
-EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: xhigh\n"
+EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: high\n  parentTag: ignore\n"
 FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__forward-compaction__forward_compaction, "
-                 "mcp__forward-compaction__look_back\n")
+                 "mcp__forward-compaction__look_back, mcp__auto-effort__effort_ask\n")
 KIT_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/lander-inventory/lander-inventory.py "
 TRACETREE_CALL = "python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py"
 CHILD_TOOLS = r"(?m)^tools: Read, Grep, Glob, Bash(, mcp__forward-compaction__(forward_compaction|look_back))*$"
@@ -117,8 +118,9 @@ class FlightContractsTest(unittest.TestCase):
         self.assertEqual(sonnet_body, foreman_body, f"{agent('foreman-sonnet')}: the body drifted from {agent('foreman')}")
         foreman, sonnet = blocks(foreman_head), blocks(sonnet_head)
         for name, keys in (("foreman", list(foreman)), ("foreman-sonnet", list(sonnet))):
-            # effortControl lets auto-effort steer it at a failing test run; its tools line is the whole list it may
-            # call, with no Agent tool and no effort buttons.
+            # effortControl lets auto-effort steer it at a failing test run and starts it at its own effort whatever
+            # tag the dispatch carries; its tools line is the whole list it may call, with no Agent tool and no effort
+            # buttons, only the ask to its parent.
             self.assertEqual(keys, FOREMAN_KEYS, f"{agent(name)}: frontmatter keys")
         for key in FOREMAN_KEYS:
             with self.subTest(key):
