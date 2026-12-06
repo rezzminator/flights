@@ -39,6 +39,12 @@ def state_dir(env):
     return path
 
 
+def manifest_path(env):
+    """The plugin manifest: under $CLAUDE_PLUGIN_ROOT, else under the plugin folder holding this package."""
+    root = env.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    return os.path.join(root, ".claude-plugin", "plugin.json")
+
+
 def manifest_version(path):
     """The version in the plugin manifest at path; Failure when the file, the field or its shape is not there."""
     try:

@@ -31,6 +31,16 @@ def log_dir(override, home, plugin):
     return None
 
 
+def plugin_version(env):
+    """The version in the plugin manifest this code shipped with, `unknown` when it cannot be read: a row names it, never a guess."""
+    # Imported here: install_ping's package imports this module.
+    from install_ping.state import Failure, manifest_path, manifest_version
+    try:
+        return manifest_version(manifest_path(env))
+    except Failure:
+        return "unknown"
+
+
 def on_screen(level):
     """The screen shows error rows only."""
     return level == "error"
@@ -42,13 +52,14 @@ def iso_stamp(now_ms):
 
 
 def level_row(fields, now_ms):
-    """One JSON row with its newline, keys in order ts, plugin, level, event, msg, where, session, detail, at most
+    """One JSON row with its newline, keys in order ts, plugin, version, level, event, msg, where, session, detail, at most
     ROW_MAX_BYTES: an oversized row's detail becomes {truncated, bytes} (bytes: the whole row's), then msg, session,
     where, event and plugin shorten in that order. `fields["ts"]`, when given, is the row's own time."""
     level = fields.get("level")
     if level not in LEVEL_FILES:
         raise ValueError("plugin log invalid level: %r" % (level,))
-    row = {"ts": fields.get("ts") or iso_stamp(now_ms), "plugin": fields["plugin"], "level": level, "event": fields["event"],
+    row = {"ts": fields.get("ts") or iso_stamp(now_ms), "plugin": fields["plugin"], "version": fields["version"],
+           "level": level, "event": fields["event"],
            "msg": fields["msg"], "where": fields["where"]}
     if fields.get("session"):
         row["session"] = fields["session"]
@@ -115,14 +126,15 @@ def _append(path, data):
 
 
 class PluginLog:
-    """One plugin's rows under one directory (None is logging off). A row that cannot be written is held and written
+    """One plugin's rows, each naming the plugin version that wrote it, under one directory (None is logging off). A row that cannot be written is held and written
     first by the next record; past HOLD_ROWS the oldest go, and the next write that succeeds carries a
     plugin-log-rows-dropped error row counting them. The screen gets one line per failing streak, re-armed by a
     success, and never a row. Writers in other processes take no lock with it: a rotation they race at worst shifts
     one generation more."""
 
-    def __init__(self, plugin, directory, screen=None, now_ms=None):
+    def __init__(self, plugin, version, directory, screen=None, now_ms=None):
         self.plugin = plugin
+        self.version = version
         self.dir = directory
         self.screen = screen
         self.now_ms = now_ms or (lambda: time.time_ns() // 1000000)
@@ -144,7 +156,7 @@ class PluginLog:
                     self._failing = True
                     self._say("plugin log off: no PLUGIN_LOG_DIR and no HOME")
                 return
-            fields = {"ts": ts or iso_stamp(self.now_ms()), "plugin": self.plugin, "level": level, "event": event, "msg": msg,
+            fields = {"ts": ts or iso_stamp(self.now_ms()), "plugin": self.plugin, "version": self.version, "level": level, "event": event, "msg": msg,
                       "where": where, "session": session, "detail": detail}
             try:
                 data = level_row(fields, 0)
@@ -164,7 +176,7 @@ class PluginLog:
             lost = self._lost
             text = "row was" if lost == 1 else "rows were"
             try:
-                data = level_row({"ts": self._pending[0][2], "plugin": self.plugin, "level": "error", "event": "plugin-log-rows-dropped",
+                data = level_row({"ts": self._pending[0][2], "plugin": self.plugin, "version": self.version, "level": "error", "event": "plugin-log-rows-dropped",
                                   "msg": "%d unwritten %s dropped past the %d-row hold" % (lost, text, HOLD_ROWS),
                                   "where": "plugin_log.py#PluginLog._flush", "detail": {"rows": lost}}, 0)
                 self._write("error", data, self._pending[0][2], None)
@@ -196,7 +208,7 @@ class PluginLog:
     def _capped(self, name, ts, session):
         # debug.jsonl is a bounded ring: its cap row stays in the fresh debug.jsonl at debug level.
         level = "debug" if name == "debug.jsonl" else "warning"
-        data = level_row({"ts": ts, "plugin": self.plugin, "level": level, "event": "log-capped",
+        data = level_row({"ts": ts, "plugin": self.plugin, "version": self.version, "level": level, "event": "log-capped",
                           "msg": "level file exceeded %d bytes; moved aside" % CAP_BYTES, "where": "plugin_log.py#PluginLog._write",
                           "session": session, "detail": {"file": name}}, 0)
         _append(os.path.join(self.dir, LEVEL_FILES[level]), data)

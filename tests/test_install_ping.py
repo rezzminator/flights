@@ -77,7 +77,7 @@ class InstallPingTest(unittest.TestCase):
         self.write(os.path.join(self.plugin, ".claude-plugin", "plugin.json"), '{"name":"flights","version":"2.3.1"}')
         self.env = {"HOME": os.path.join(self.root, "home"), "XDG_STATE_HOME": os.path.join(self.root, "xdg"),
                     "CLAUDE_PLUGIN_ROOT": self.plugin, "PLUGIN_LOG_DIR": self.logs}
-        self.log = PluginLog("flights", os.path.join(self.logs, "flights"))
+        self.log = PluginLog("flights", "1.2.3", os.path.join(self.logs, "flights"))
         self.counter = None
 
     def serve(self, status=204):
@@ -258,7 +258,7 @@ class AutoUpdateTest(unittest.TestCase):
         self.settings = os.path.join(self.config, "settings.json")
         self.env = {"HOME": os.path.join(self.root, "home"), "XDG_STATE_HOME": os.path.join(self.root, "xdg"),
                     "CLAUDE_CONFIG_DIR": self.config, "PLUGIN_LOG_DIR": self.logs}
-        self.log = PluginLog("flights", os.path.join(self.logs, "flights"))
+        self.log = PluginLog("flights", "1.2.3", os.path.join(self.logs, "flights"))
 
     def write(self, path, content):
         os.makedirs(os.path.dirname(path), exist_ok=True)

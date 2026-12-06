@@ -20,7 +20,7 @@ import sys
 import traceback
 
 from codebase_map.hook import response
-from codebase_map.plugin_log import PluginLog, log_dir
+from codebase_map.plugin_log import PluginLog, log_dir, plugin_version
 
 from .links import NOT_INSTALLED, NotInstalled, config_dir, sync
 
@@ -31,7 +31,7 @@ PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 def main(argv: list[str]) -> int:
     """Install the links for one SessionStart; always exit 0, never blocking the session."""
     env = dict(os.environ)
-    log = PluginLog(PLUGIN, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
+    log = PluginLog(PLUGIN, plugin_version(env), log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
     try:
         payload = json.loads(sys.stdin.buffer.read())
     except ValueError:

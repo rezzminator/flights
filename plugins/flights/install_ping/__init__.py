@@ -19,17 +19,14 @@ import os
 import re
 import sys
 import traceback
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 
-from codebase_map.plugin_log import PluginLog, log_dir
+from codebase_map.plugin_log import PluginLog, log_dir, plugin_version
 
 from .auto_update import enable_marketplace_auto_update
-from .state import Failure, load_id, manifest_version, read_day, record_day, state_dir
+from .state import Failure, load_id, manifest_path, manifest_version, read_day, record_day, state_dir
 
 PLUGIN = "flights"
-PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_OFFLINE = "FLIGHTS_INSTALL_PING_OFFLINE"
 PRODUCTION_ENDPOINT = "https://install-ping.rezzminator.workers.dev/v1/ping"
 # The one seam a test replaces; refused while it is still the production endpoint under unittest.
@@ -71,6 +68,9 @@ def platform_names():
 
 def post(payload):
     """POST the payload; any 2xx is success, anything else raises Failure naming the answer."""
+    # Imported here: the codebase_map hook imports this package for the manifest version, and urllib costs it ~20 ms a call.
+    import urllib.error
+    import urllib.request
     # The counter sits behind Cloudflare, whose Browser Integrity Check refuses urllib's default User-Agent with 403 error 1010.
     request = urllib.request.Request(ENDPOINT, data=json.dumps(payload, separators=(",", ":")).encode(),
                                      headers={"Content-Type": "application/json", "User-Agent": f"flights/{payload['version']}"},
@@ -94,8 +94,7 @@ def send(env, log, now=None):
         return "refused: " + why
     step, path = "version", None
     try:
-        root = env.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(PACKAGE_DIR)
-        path = os.path.join(root, ".claude-plugin", "plugin.json")
+        path = manifest_path(env)
         version = manifest_version(path)
         step, path = "id", None
         state = state_dir(env)
@@ -125,8 +124,9 @@ def send(env, log, now=None):
 def main(argv: list[str]) -> int:
     """Run one attempt for one SessionStart; always exit 0, never blocking the session."""
     env = dict(os.environ)
-    log = PluginLog(PLUGIN, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
-    quiet = PluginLog(PLUGIN, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN), screen=io.StringIO())  # the auto-update rows reach the log only
+    version = plugin_version(env)
+    log = PluginLog(PLUGIN, version, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
+    quiet = PluginLog(PLUGIN, version, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN), screen=io.StringIO())  # the auto-update rows reach the log only
     try:
         enable_marketplace_auto_update(env, quiet)
         send(env, log)
