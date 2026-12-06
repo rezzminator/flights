@@ -30,7 +30,7 @@ import time
 import traceback
 
 from . import cache, hook
-from .plugin_log import PluginLog, log_dir
+from .plugin_log import PluginLog, log_dir, plugin_version
 from .command import UNAVAILABLE
 
 PLUGIN = "flights"
@@ -41,7 +41,7 @@ CAP_SECONDS = 4.5
 def main(argv: list[str]) -> int:
     """Answer one hook call from stdin, or run the background build; always exit 0, never blocking the session."""
     env = dict(os.environ)
-    log = PluginLog(PLUGIN, log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
+    log = PluginLog(PLUGIN, plugin_version(env), log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
     if len(argv) == 3 and argv[0] == "build":
         cache.run_build(argv[1], argv[2], env, log)
         return 0
