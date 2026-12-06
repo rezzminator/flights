@@ -1,4 +1,7 @@
 {
+  "modules": [
+    "./flights-panel.ts"
+  ],
   "hooks": {
     "SessionStart": [
       {

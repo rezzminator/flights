@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [Unreleased]
+
+### Added
+
+- `/flights` opens a full-screen panel of every flight on this machine across all projects, newest first, with its status, agent count and price; Enter shows the flight's window, its main chat and each agent's tokens, price and duration, with the main chat's estimated share apart.
+
 ## [2.6.1] — 2026-12-06
 
 ### Fixed

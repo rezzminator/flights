@@ -28,12 +28,12 @@ POLL_SECONDS = 0.05
 PRUNE_SECONDS = 7 * 24 * 3600
 
 
-def cache_dir(env: dict[str, str]) -> str:
-    """${XDG_CACHE_HOME:-$HOME/.cache}/flights/map, holding the map cache."""
+def cache_dir(env: dict[str, str], part: str = "map") -> str:
+    """${XDG_CACHE_HOME:-$HOME/.cache}/flights/{part}: `map` holds the map cache, `flight-log` the flights panel's."""
     base = env.get("XDG_CACHE_HOME") or (os.path.join(env["HOME"], ".cache") if env.get("HOME") else "")
     if not base:
         raise Unavailable("neither XDG_CACHE_HOME nor HOME is set, so there is no cache directory")
-    return os.path.join(base, "flights", "map")
+    return os.path.join(base, "flights", part)
 
 
 def cache_path(env: dict[str, str], head: str) -> str:
@@ -100,7 +100,7 @@ def run_build(top: str, head: str, env: dict[str, str], log: PluginLog) -> None:
     prune(os.path.dirname(path), time.time(), log)
 
 
-def prune(directory: str, now: float, log: PluginLog) -> None:
+def prune(directory: str, now: float, log: PluginLog, what: str = "map cache") -> None:
     """Remove directory's cache files (*.json, *.error, .building-*) last written more than PRUNE_SECONDS before now. A
     failure is a warning row, never raised: the build it follows has landed."""
     removed = 0
@@ -116,11 +116,11 @@ def prune(directory: str, now: float, log: PluginLog) -> None:
                 except FileNotFoundError:
                     pass  # another build's prune took it first
     except OSError as error:
-        log.record("warning", "cache-prune-failed", f"pruning the map cache {directory} failed: {error}", "cache.py#prune",
+        log.record("warning", "cache-prune-failed", f"pruning the {what} {directory} failed: {error}", "cache.py#prune",
                    None, {"directory": directory, "removed": removed})
         return
     if removed:
-        log.record("debug", "cache-pruned", f"removed {removed} map cache files older than 7 days from {directory}",
+        log.record("debug", "cache-pruned", f"removed {removed} {what} files older than 7 days from {directory}",
                    "cache.py#prune", None, {"directory": directory, "removed": removed})
 
 

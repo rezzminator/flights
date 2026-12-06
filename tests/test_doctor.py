@@ -144,8 +144,8 @@ class DoctorTest(unittest.TestCase):
             f"FAIL errors: 1 hook-threw rows {since} 2026-11-30T14:00:00Z: internal error: KeyError — fix: a bug in the"
             " hook: report the traceback in errors.jsonl to the flights plugin",
             f"WARN errors: 1 mystery rows {since} 2026-11-30T15:00:00Z: {'x' * 200}",
-            f"WARN warnings: 1 cache-prune-failed rows {since} 2026-11-30T15:00:00Z: pruning failed — fix: make the map"
-            " cache folder writable; until then old maps stay",
+            f"WARN warnings: 1 cache-prune-failed rows {since} 2026-11-30T15:00:00Z: pruning failed — fix: make the cache"
+            " folder the row names writable; until then old cache files stay",
             f"ok warnings: 2 other warning rows since {SINCE}",
             LOCK,
             f"WARN log-size: {self.logs}/info.jsonl is 17.0 MiB of its 20 MiB cap; it moves aside to info.jsonl.1 at"
