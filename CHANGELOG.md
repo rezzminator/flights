@@ -2,6 +2,16 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.6.1] — 2026-12-06
+
+### Fixed
+
+- Every plugin log row carries the plugin's version: level rows put `version` right after `plugin`, domain JSON logs right after `ts`, and `unknown` stands in when the version cannot be known.
+
+### Changed
+
+- The life-cycle rule says a flight spanning a repository and its submodules works in the parent's one worktree, submodules initialised, each committing on its own branch there, never one worktree per repository.
+
 ## [2.6.0] — 2026-12-04
 
 ### Changed
