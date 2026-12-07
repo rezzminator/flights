@@ -7,6 +7,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 ### Added
 
 - `/flights` opens a full-screen panel of every flight on this machine across all projects, newest first, with its status, agent count and price; Enter shows the flight's window, its main chat and each agent's tokens, price and duration, with the main chat's estimated share apart.
+- The speccer loads `/design:ui-runbook` for UI work in a project with no `ui-design-runbook` skill.
 
 ## [2.6.1] — 2026-12-06
 
