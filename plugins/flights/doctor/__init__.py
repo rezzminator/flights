@@ -33,7 +33,7 @@ ERROR_EVENTS = {
 }
 # The warnings.jsonl events worth a line of their own; every other warning is summed into one ok line.
 WARNING_EVENTS = {
-    "cache-prune-failed": ("WARN", "make the map cache folder writable; until then old maps stay"),
+    "cache-prune-failed": ("WARN", "make the cache folder the row names writable; until then old cache files stay"),
     "log-capped": ("WARN", None),
 }
 
