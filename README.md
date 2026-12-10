@@ -106,7 +106,7 @@ web/: render, VERSION, Page
 
 ## The rules
 
-The plugin ships three rule files in `rules/`: `coding.md`, `testing.md` and `life-cycle.md`. Claude Code has no plugin component for rules, so at each main-chat `SessionStart` the hook links each one into the user's rules folder, `$CLAUDE_CONFIG_DIR/rules`, else `~/.claude/rules`, as the symlink `flights-{stem}.md` (`flights-coding.md`, `flights-testing.md`, `flights-life-cycle.md`) pointing at the installed plugin's `rules/{stem}.md`.
+The plugin ships three rule files in `rules/`: `persona.md`, `testing.md` and `life-cycle.md`. Claude Code has no plugin component for rules, so at each main-chat `SessionStart` the hook links each one into the user's rules folder, `$CLAUDE_CONFIG_DIR/rules`, else `~/.claude/rules`, as the symlink `flights-{stem}.md` (`flights-persona.md`, `flights-testing.md`, `flights-life-cycle.md`) pointing at the installed plugin's `rules/{stem}.md`.
 
 - **What flights owns.** Every symlink named `flights-*.md` directly in that folder, and nothing else there. A missing link is made (the folder too); one pointing elsewhere — an older plugin version — is re-pointed by a temporary link renamed over it, so a chat starting at the same moment never sees a gap; one whose rule the plugin no longer ships is removed. A regular file or folder named `flights-*.md` is never touched: the chat is told it stands in the way.
 - **When they load.** A rule a hook links at a chat's start loads from the next chat: the first chat after an install or update links them, the next one loads them.
@@ -158,4 +158,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## License
 
-[MIT](./LICENSE). The map is ported from ponytail and the coding rule's opening persona is quoted from it, MIT, Copyright (c) 2026 DietrichGebert: see [THIRD_PARTY_NOTICES.md](./plugins/flights/THIRD_PARTY_NOTICES.md). Built and maintained with [Professor](https://github.com/rezzminator/professor).
+[MIT](./LICENSE). The map is ported from ponytail and the persona rule's opening paragraph is quoted from it, MIT, Copyright (c) 2026 DietrichGebert: see [THIRD_PARTY_NOTICES.md](./plugins/flights/THIRD_PARTY_NOTICES.md). Built and maintained with [Professor](https://github.com/rezzminator/professor).

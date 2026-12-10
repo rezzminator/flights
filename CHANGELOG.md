@@ -6,6 +6,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Changed
 
+- The coding rule is renamed the persona rule: `rules/persona.md`, linked as `flights-persona.md`; the next `SessionStart` removes the old `flights-coding.md` link and links the new one, and a regular file of that name stays untouched.
 - The life-cycle rule's rule 4 plans the laziest route first: what exists reused, small work by hand, judgment-free toil to a Haiku agent, else Sonnet, pattern work to `flights:foreman-sonnet`, and `flights:foreman` only for the core, its brief ending at its last open decision.
 
 ## [2.7.0] — 2026-12-08
