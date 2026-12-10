@@ -121,6 +121,28 @@ class WorkingTreeTest(unittest.TestCase):
                          ["PLAN DIFF-CHECKERS none · production diff 2 lines <= 400: the whole hunt is yours",
                           "PLAN OWN 2 lines · a.py"])
 
+    def test_names_in_a_deleted_file_count_as_removed(self):
+        self.write("mod.py", "def old_gamma_helper():\n    pass\n")
+        self.write("user.py", "from mod import old_gamma_helper\n")
+        self.git("add", "mod.py", "user.py")
+        self.git("commit", "-qm", "module")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        os.remove(os.path.join(self.repo, "mod.py"))
+        p = self.run_inv("--paths", "mod.py", "user.py")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        rows = [r for r in p.stdout.splitlines() if r.startswith("LEFT old_gamma_helper ")]
+        self.assertEqual(rows, ["LEFT old_gamma_helper · 1 hits in 1 files · 0 in history files · user.py:1"])
+
+    def test_a_usage_error_fails_with_exit_2(self):
+        p = subprocess.run([sys.executable, SCRIPT], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertTrue(p.stdout.startswith("FAILED usage: "), p.stdout)
+
+    def test_a_missing_base_fails_with_exit_2(self):
+        p = subprocess.run([sys.executable, SCRIPT, self.repo, "no-such-base"], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertTrue(p.stdout.startswith("FAILED "), p.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

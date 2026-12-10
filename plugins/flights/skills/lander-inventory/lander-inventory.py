@@ -88,7 +88,7 @@ def segments(t):
 
 def main():
     ap = argparse.ArgumentParser(add_help=False)
-    ap.error = lambda message: (sys.stdout.write(__doc__), sys.exit(2))
+    ap.error = lambda message: (sys.stdout.write(f"FAILED usage: {message}\n{__doc__}"), sys.exit(2))
     ap.add_argument("worktree"); ap.add_argument("base"); ap.add_argument("head", nargs="?")  # no HEAD: the working tree
     ap.add_argument("--spec", nargs="*", default=[]); ap.add_argument("--paths", nargs="*", default=[])
     ap.add_argument("--cluster-lines", type=int, default=DIFF_CHECK_SIZE); ap.add_argument("--max-diff-checkers", type=int, default=MAX_DIFF_CHECK)
@@ -108,11 +108,14 @@ def main():
         fail(f"FAILED empty diff {label}\n")
     removed, added, added_in = defaultdict(set), set(), defaultdict(set)
     swaps = []
-    path, newln, minus = None, 0, []
+    path, old_path, newln, minus = None, None, 0, []
     for line in diff.splitlines():
+        if line.startswith("--- "):
+            old_path = line[6:] if line.startswith("--- a/") else None; continue
         if line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None; minus = []; continue
-        if line.startswith("--- ") or line.startswith("diff --git") or line.startswith("index "):
+            # a deleted file (+++ /dev/null) keeps its old path: the names it held were removed too
+            path = line[6:] if line.startswith("+++ b/") else old_path; minus = []; continue
+        if line.startswith("diff --git") or line.startswith("index "):
             continue
         if line.startswith("@@"):
             m = re.search(r"\+(\d+)", line); newln = int(m.group(1)) if m else 0; minus = []; continue
