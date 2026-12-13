@@ -40,7 +40,7 @@ class DoctorTest(unittest.TestCase):
         os.makedirs(os.path.join(self.plugin, "rules"))
         for package in ("codebase_map", "rule_links", "doctor"):
             os.symlink(os.path.join(PLUGIN_DIR, package), os.path.join(self.plugin, package))
-        for stem in ("coding", "testing"):
+        for stem in ("persona", "testing"):
             with open(os.path.join(self.plugin, "rules", stem + ".md"), "w") as out:
                 out.write(f"# {stem}\n")
         self.bin = os.path.join(self.root, "bin")
@@ -101,7 +101,7 @@ class DoctorTest(unittest.TestCase):
             PYTHON,
             f"ok git: {self.bin}/git, the map builder's one prerequisite",
             f"ok map-cache: {self.cache} absent: no map built yet",
-            f"WARN rule-links: flights-coding.md, flights-testing.md not linked in {self.rules}"
+            f"WARN rule-links: flights-persona.md, flights-testing.md not linked in {self.rules}"
             " — fix: start a new chat: its SessionStart links them",
         ], ""))
 
@@ -131,7 +131,7 @@ class DoctorTest(unittest.TestCase):
             self.write(os.path.join(self.cache, name), ["git ls-files failed (exit 128): fatal: index file corrupt"])
             os.utime(os.path.join(self.cache, name), (epoch(written), epoch(written)))
         os.makedirs(self.rules)
-        os.symlink("/elsewhere/rules/coding.md", os.path.join(self.rules, "flights-coding.md"))
+        os.symlink("/elsewhere/rules/persona.md", os.path.join(self.rules, "flights-persona.md"))
         self.write(os.path.join(self.rules, "flights-testing.md"), ["mine"])
         os.symlink(os.path.join(self.plugin, "rules", "old.md"), os.path.join(self.rules, "flights-old.md"))
         self.write(os.path.join(self.rules, "mine.md"), ["mine"])
@@ -154,8 +154,8 @@ class DoctorTest(unittest.TestCase):
             "FAIL git: git is not on PATH: every loop is told its codebase map is unavailable — fix: install git or put"
             " it on PATH",
             f"ok map-cache: {self.cache}: 2 maps cached, the newest written 2026-11-30T16:00:00Z",
-            f"WARN rule-links: {self.rules}/flights-coding.md points at /elsewhere/rules/coding.md, not this plugin's"
-            f" {self.plugin}/rules/coding.md — fix: start a new chat: its SessionStart re-points it",
+            f"WARN rule-links: {self.rules}/flights-persona.md points at /elsewhere/rules/persona.md, not this plugin's"
+            f" {self.plugin}/rules/persona.md — fix: start a new chat: its SessionStart re-points it",
             f"WARN rule-links: {self.rules}/flights-testing.md is not a symlink, so its rule is not installed — fix: move"
             f" {self.rules}/flights-testing.md aside",
             f"WARN rule-links: {self.rules}/flights-old.md links a rule this plugin no longer ships — fix: start a new"
@@ -167,7 +167,7 @@ class DoctorTest(unittest.TestCase):
         self.write(self.logs, ["a file"])
         self.write(self.cache, ["a file"])
         os.makedirs(self.rules)
-        os.symlink(os.path.join(self.plugin, "rules", "coding.md"), os.path.join(self.rules, "flights-coding.md"))
+        os.symlink(os.path.join(self.plugin, "rules", "persona.md"), os.path.join(self.rules, "flights-persona.md"))
         os.symlink(os.path.join(self.plugin, "rules", "testing.md"), os.path.join(self.rules, "flights-testing.md"))
         unread = [f"could not read {self.logs}/{name}: Not a directory" for name in ("errors.jsonl.1", "errors.jsonl")]
         self.assertEqual(self.run_doctor("--since", SINCE), ([
@@ -181,7 +181,7 @@ class DoctorTest(unittest.TestCase):
             f"ok git: {self.bin}/git, the map builder's one prerequisite",
             f"FAIL map-cache: {self.cache} is not a directory: no map can be cached, so every loop is told its map is"
             f" still building — fix: move {self.cache} aside",
-            f"ok rule-links: flights-coding.md, flights-testing.md linked into {self.rules}",
+            f"ok rule-links: flights-persona.md, flights-testing.md linked into {self.rules}",
         ], ""))
 
     def test_an_unset_path_finds_git_where_the_hook_would(self):

@@ -2,6 +2,17 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.8.0] — 2026-12-13
+
+### Changed
+
+- The coding rule is renamed the persona rule: `rules/persona.md`, linked as `flights-persona.md`; the next `SessionStart` removes the old `flights-coding.md` link and links the new one, and a regular file of that name stays untouched.
+- The life-cycle rule's rule 4 plans the laziest route first: what exists reused, small work by hand, judgment-free toil to a Haiku agent, else Sonnet, pattern work to `flights:foreman-sonnet`, and `flights:foreman` only for the core, its brief ending at its last open decision.
+
+### Fixed
+
+- The lander's inventory script counts a deleted file's removed lines under its old path, and prints a `FAILED` usage line on a wrong call.
+
 ## [2.7.0] — 2026-12-08
 
 ### Added

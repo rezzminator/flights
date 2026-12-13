@@ -27,7 +27,7 @@ class RuleLinksTest(unittest.TestCase):
         self.rules = os.path.join(self.config, "rules")
         self.plugin = os.path.join(self.root, "plugin")
         self.logs = os.path.join(self.root, "logs")
-        for stem in ("coding", "testing"):
+        for stem in ("persona", "testing"):
             os.makedirs(os.path.join(self.plugin, "rules"), exist_ok=True)
             with open(os.path.join(self.plugin, "rules", stem + ".md"), "w") as out:
                 out.write(f"# {stem}\n")
@@ -57,33 +57,33 @@ class RuleLinksTest(unittest.TestCase):
     def test_fresh_install_links_the_shipped_rules_then_stays_silent(self):
         env = dict(self.env)
         del env["CLAUDE_PLUGIN_ROOT"]  # the package's own plugin folder: the three shipped rules
-        self.assertEqual(context(f"Flights rules linked into {self.rules}: flights-coding.md, flights-life-cycle.md,"
+        self.assertEqual(context(f"Flights rules linked into {self.rules}: flights-life-cycle.md, flights-persona.md,"
                                  " flights-testing.md; they load from the next chat."), self.run_hook(env))
-        want = [f"flights-{stem}.md -> {self.source(stem, PLUGIN_DIR)}" for stem in ("coding", "life-cycle", "testing")]
+        want = [f"flights-{stem}.md -> {self.source(stem, PLUGIN_DIR)}" for stem in ("life-cycle", "persona", "testing")]
         self.assertEqual(want, self.links())
         self.assertEqual("", self.run_hook(env))
         self.assertEqual(want, self.links())
 
     def test_a_link_into_another_plugin_root_is_repointed(self):
         os.makedirs(self.rules)
-        os.symlink("/old/plugin/rules/coding.md", os.path.join(self.rules, "flights-coding.md"))
+        os.symlink("/old/plugin/rules/persona.md", os.path.join(self.rules, "flights-persona.md"))
         os.symlink(self.source("testing"), os.path.join(self.rules, "flights-testing.md"))
-        self.assertEqual(context(f"Flights rules linked into {self.rules}: flights-coding.md; they load from the next"
+        self.assertEqual(context(f"Flights rules linked into {self.rules}: flights-persona.md; they load from the next"
                                  " chat."), self.run_hook())
-        self.assertEqual([f"flights-coding.md -> {self.source('coding')}",
+        self.assertEqual([f"flights-persona.md -> {self.source('persona')}",
                           f"flights-testing.md -> {self.source('testing')}"], self.links())
 
     def test_a_regular_file_on_a_flights_name_stays_and_is_reported(self):
         os.makedirs(self.rules)
-        own = os.path.join(self.rules, "flights-coding.md")
+        own = os.path.join(self.rules, "flights-persona.md")
         with open(own, "wb") as out:
-            out.write(b"my own coding rule\n")
+            out.write(b"my own persona rule\n")
         self.assertEqual(context(f"Flights rules not installed: {own} is not a symlink, left untouched; move it aside"
                                  f" to let flights link it. Flights rules linked into {self.rules}: flights-testing.md;"
                                  " they load from the next chat."), self.run_hook())
         with open(own, "rb") as kept:
-            self.assertEqual(b"my own coding rule\n", kept.read())
-        self.assertEqual(["flights-coding.md (file)", f"flights-testing.md -> {self.source('testing')}"], self.links())
+            self.assertEqual(b"my own persona rule\n", kept.read())
+        self.assertEqual(["flights-persona.md (file)", f"flights-testing.md -> {self.source('testing')}"], self.links())
         with open(os.path.join(self.logs, "flights", "errors.jsonl")) as log:
             row = json.loads(log.readline())
         self.assertEqual(("error", "rules-not-installed", [own], "s-rules"),
@@ -101,7 +101,7 @@ class RuleLinksTest(unittest.TestCase):
 
     def test_a_stale_flights_link_goes_and_the_users_own_entries_stay(self):
         os.makedirs(self.rules)
-        for stem in ("coding", "testing"):
+        for stem in ("persona", "testing"):
             os.symlink(self.source(stem), os.path.join(self.rules, f"flights-{stem}.md"))
         os.symlink("/old/plugin/rules/old.md", os.path.join(self.rules, "flights-old.md"))
         os.symlink("/somewhere/my-rule.md", os.path.join(self.rules, "my-rule.md"))
@@ -110,7 +110,7 @@ class RuleLinksTest(unittest.TestCase):
         os.makedirs(os.path.join(self.rules, "flights-folder.md"))
         self.assertEqual(context(f"Flights rules removed from {self.rules}: flights-old.md; the change loads from the"
                                  " next chat."), self.run_hook())
-        self.assertEqual([f"flights-coding.md -> {self.source('coding')}", "flights-folder.md (folder)",
+        self.assertEqual(["flights-folder.md (folder)", f"flights-persona.md -> {self.source('persona')}",
                           f"flights-testing.md -> {self.source('testing')}", "mine.md (file)",
                           "my-rule.md -> /somewhere/my-rule.md"], self.links())
 
@@ -123,15 +123,15 @@ class RuleLinksTest(unittest.TestCase):
                 if config is None:
                     del env["CLAUDE_CONFIG_DIR"]
                 rules = os.path.join(want, "rules")
-                self.assertEqual(context(f"Flights rules linked into {rules}: flights-coding.md, flights-testing.md;"
+                self.assertEqual(context(f"Flights rules linked into {rules}: flights-persona.md, flights-testing.md;"
                                          " they load from the next chat."), self.run_hook(env))
-                self.assertEqual(self.source("coding"), os.readlink(os.path.join(rules, "flights-coding.md")))
+                self.assertEqual(self.source("persona"), os.readlink(os.path.join(rules, "flights-persona.md")))
 
     def test_an_unwritable_rules_folder_is_said_and_logged(self):
         os.makedirs(self.rules)
         os.chmod(self.rules, 0o555)
         self.addCleanup(os.chmod, self.rules, 0o755)
-        link = os.path.join(self.rules, "flights-coding.md")
+        link = os.path.join(self.rules, "flights-persona.md")
         line = f"Flights rules not installed: could not link {link}: Permission denied"
         self.assertEqual(context(line), self.run_hook())
         self.assertEqual([], self.links())

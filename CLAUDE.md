@@ -10,7 +10,7 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 - installable plugin: the folder the install copies whole · `plugins/flights/`
 - marketplace: this repository's own listing of its one plugin, named `professor` · `.claude-plugin/marketplace.json`
 - flights family: the `flights:*` agents, the `/flights:{spec|doctor}` commands and the `flights:{lander-inventory|tracetree|trace-guide}` skills · `plugins/flights/agents/`, `plugins/flights/commands/`, `plugins/flights/skills/`
-- rules: the coding, testing and life-cycle rules the plugin ships · `plugins/flights/rules/`
+- rules: the persona, testing and life-cycle rules the plugin ships · `plugins/flights/rules/`
 - rule links: the package linking each rule as `{config}/rules/flights-{stem}.md` (`{config}` = `$CLAUDE_CONFIG_DIR`, else `~/.claude`), owner of every `flights-*.md` symlink there and nothing else; a rule linked loads from the next chat · `plugins/flights/rule_links/`
 - hooks: the `SessionStart` and `SubagentStart` command hooks, both running the package, `SessionStart` the rule links too · `plugins/flights/hooks/hooks.json`
 - flights panel: the `/flights` full-screen panel listing every past flight on the machine, newest first, with its price (agents exact, main-chat share estimated), Enter for one flight's agents · `plugins/flights/flight_log/` (stdlib Python scan, pricing table `price.py`, views), `plugins/flights/hooks/flights-panel.ts`, `plugins/flights/hooks/flights-panel-surface.ts`
