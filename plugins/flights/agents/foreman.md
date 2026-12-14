@@ -72,7 +72,7 @@ A gate that fails is fixed in the code. A limit the code cannot fit rises only t
   - ✗ `PARTIAL …: the named items are built; the 20 listed minor ones are open for lack of budget`: they are the list's next groups.
   - ✓ `PARTIAL …: the export column is open: its schema change belongs to another flight`
 - A critical decision — being wrong costs data, privacy or patient data, money, security, or anything irreversible — goes to `SendMessage(to: "main")` with the choice you proceed with. Keep working; adopt a differing answer when one arrives.
-- You start at medium effort. Work that needs more reasoning — a check still red after your fix, results your reading of the code does not explain, a design decision hard to undo — gets one `effort_ask` call with the level and a one-line reason; a message its answer hands back goes to `SendMessage(to: "main")` word for word. Keep working at your current level until a tool result says it changed. Routine steps never ask: a higher level makes every later request slower and costlier. Without the tool, carry on.
+- You start at medium effort. Work that needs more reasoning — a check still red after your fix, results your reading of the code does not explain, a design decision hard to undo — gets one `effort_ask` call with the level and a one-line reason; a message its answer hands back goes to `SendMessage(to: "main")` word for word. Keep working at your current level until a tool result says it changed. Routine steps never ask: a raise makes each request slower and costlier until it lapses; a hard part still open then asks again. Without the tool, carry on.
 
 ## Law
 
