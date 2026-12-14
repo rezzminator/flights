@@ -10,7 +10,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [The agents](#the-agents) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -28,6 +28,23 @@ claude plugin install flights@professor
 Start a session in a git repository. Needs `python3` (3.9 or later) and `git`. Remove it with `claude plugin uninstall flights@professor`.
 
 Optional: to send no anonymous install count, set `FLIGHTS_INSTALL_PING_OFFLINE=1` (or `DO_NOT_TRACK=1`) in the environment Claude Code starts with: your shell profile, or the `env` block of `~/.claude/settings.json`. See [Install count](#install-count).
+
+## Codex
+
+The same plugin installs in Codex (0.177 or later), no Professor needed:
+
+```sh
+codex plugin marketplace add rezzminator/flights
+codex plugin add flights@professor
+```
+
+Codex runs a plugin's hooks only once you trust them: start `codex`, open `/hooks` and trust the flights hooks. Needs `python3` (3.9 or later) and `git`.
+
+- **The roles.** Codex loads no roles from a plugin, so the plugin ships them pre-rendered (`codex/agents/flights-*.toml`, one per agent: `flights-foreman`, `flights-lander`, `flights-speccer`, …) and its `SessionStart` hook copies them into `$CODEX_HOME/agents` (else `~/.codex/agents`). It writes only a file that is missing or carries its own `# managed-by: flights` header, removes its own roles the plugin no longer ships, and leaves every other file there untouched, engine-sync's twins on a Professor host included. Codex reads roles when a session starts: they appear from the next session.
+- **The rules.** Codex has no always-on plugin instructions, so the same hook hands the persona, testing and life-cycle rules to the main chat at each start (startup, resume, clear and compact) as session context, agent names in their Codex spelling (`flights-lander`); a rule `$CODEX_HOME/AGENTS.md` already carries, as engine-sync writes it on a Professor host, is left out.
+- **The skills.** The plugin's skills, plus `$flights:spec` and `$flights:doctor` (the two commands, as skills). `$flights:doctor` reads runs through Professor's `pfm`.
+- **The map.** The main chat at each start, and the `flights-foreman`, `flights-foreman-sonnet` and `flights-lander` roles at theirs.
+- **Not in Codex.** The rule links, the `/flights` panel and the install count are Claude Code's alone.
 
 ## The agents
 
@@ -139,7 +156,7 @@ Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `
 
 ## Limits
 
-- Claude Code only: Codex and OpenCode receive no map, and load none of the agents, commands or skills from this plugin.
+- OpenCode receives no map, and loads none of the agents, commands or skills from this plugin; Codex gets what [Codex](#codex) lists.
 - The agents hand work on to Professor's agents (`gitter` for every git write, `pcm`, `documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
 - The map is read from the work tree when its commit is first seen; edits made after that show at the next commit.
 - Work trees at one commit share one build, read from whichever tree asked first: when that tree held uncommitted edits, the others see its names rather than the commit's — names it added, and none it removed — until the next commit.

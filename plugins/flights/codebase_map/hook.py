@@ -12,10 +12,11 @@ from .command import UNAVAILABLE, Late, Unavailable
 from .plugin_log import PluginLog
 
 # The sub-agent types that receive the map at their start, matched exactly; every other sub-agent receives nothing.
+# Each is named twice: Claude Code's plugin agent id, and the Codex role the plugin ships for it (codex/agents).
 MAP_AGENT_TYPES = frozenset({
-    "flights:foreman",
-    "flights:foreman-sonnet",
-    "flights:lander",
+    "flights:foreman", "flights-foreman",
+    "flights:foreman-sonnet", "flights-foreman-sonnet",
+    "flights:lander", "flights-lander",
 })
 # Each git question the hook asks itself is bounded by this many seconds, the worktree's by what is left of the hook's
 # deadline too: one second lost the map to a loaded host's slow git start. The top level and HEAD are asked whatever the

@@ -92,9 +92,12 @@ class ShippedNamesTest(unittest.TestCase):
                 self.assertEqual(blocks(parts(path)[0])["name"], f"name: {want}\n", f"{path}: name")
 
     def test_map_reaches_shipped_agents(self):
-        want = {"flights:foreman", "flights:foreman-sonnet", "flights:lander"}
+        want = {"flights:foreman", "flights:foreman-sonnet", "flights:lander",
+                "flights-foreman", "flights-foreman-sonnet", "flights-lander"}
         self.assertEqual(hook.MAP_AGENT_TYPES, want)
-        shipped = {f"flights:{name}" for name in AGENT_NAMES}
+        # Claude Code's plugin agent id, and the Codex role file the plugin ships for the same agent.
+        shipped = {f"flights:{name}" for name in AGENT_NAMES} | {
+            p.stem for p in (AGENTS.parent / "codex" / "agents").glob("flights-*.toml")}
         self.assertEqual(hook.MAP_AGENT_TYPES - shipped, set(), f"{AGENTS}: a map agent type no agent carries")
 
 

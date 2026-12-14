@@ -11,6 +11,8 @@ v_re=$(printf '%s' "$v" | sed 's/\./\\./g')
 fail=0
 b=$(grep -oE 'badge/version-[0-9]+\.[0-9]+\.[0-9]+(--[0-9A-Za-z.]+)?-' README.md | sed -E 's/^badge\/version-//; s/-$//; s/--/-/')
 [ "$b" = "$v" ] || { echo "FAIL README badge says ${b:-nothing}, plugin.json $v"; fail=1; }
+c=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' plugins/flights/.codex-plugin/plugin.json) || { echo "ERROR cannot read plugins/flights/.codex-plugin/plugin.json"; exit 2; }
+[ "$c" = "$v" ] || { echo "FAIL .codex-plugin/plugin.json says ${c:-nothing}, plugin.json $v"; fail=1; }
 grep -qE "^## \[$v_re\] — [0-9]{4}-[0-9]{2}-[0-9]{2}$" CHANGELOG.md || { echo "FAIL CHANGELOG.md has no dated section for $v"; fail=1; }
 if [ -n "${1:-}" ]; then
   # Semantic-version precedence (semver.org item 11), hand-written: the standard library has none. A release sorts

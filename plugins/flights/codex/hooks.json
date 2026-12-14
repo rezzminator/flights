@@ -1,0 +1,33 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"${PLUGIN_ROOT}/codebase_map\"",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 -I -B \"${PLUGIN_ROOT}/codex_setup\"",
+            "timeout": 10,
+            "additionalContextLimit": 8000
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"${PLUGIN_ROOT}/codebase_map\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
