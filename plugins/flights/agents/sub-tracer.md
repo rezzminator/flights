@@ -4,7 +4,7 @@ description: TRACER-ONLY follows one thread of code — spawned by flights:trace
 visibility:
   visible-to:
     include: [flights:tracer, flights:sub-tracer]
-tools: Read, Grep, Glob, Bash, Agent, mcp__forward-compaction__forward_compaction, mcp__forward-compaction__look_back
+tools: Read, Grep, Glob, Bash, Agent, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back
 model: haiku
 effort: low
 engines:

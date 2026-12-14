@@ -4,7 +4,7 @@ description: FLIGHTS-REVIEW-ONLY Finds code breaking spec rows — a range of a 
 visibility:
   visible-to:
     include: [flights:lander, flights:reviewer]
-tools: Read, Grep, Glob, Bash, mcp__forward-compaction__forward_compaction, mcp__forward-compaction__look_back
+tools: Read, Grep, Glob, Bash, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back
 model: sonnet
 ---
 

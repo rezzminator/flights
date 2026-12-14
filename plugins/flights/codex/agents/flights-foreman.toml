@@ -46,7 +46,7 @@ Work one write-and-prove round cannot hold, several items or one item across man
 2. A group takes one Read call, one Fill call where Read left a question, then step 4 once: all its items edited in one message and proven by one test call. The same edit at many sites is one script run over all of them.
 3. The message that opens the next group's Read rewrites the finished group's lines in the list: `done {item} — {test name or file:line}` or `open {item} — {why}`.
 4. Steps 6 and 7 run once, after the last group.
-5. forward-compaction's context notice is answered at the next group's end: call its tool with the list's path in `load_files`, then open the next group.
+5. handoff-compaction's context notice is answered at the next group's end: call its tool with the list's path in `load_files`, then open the next group.
 
 The run ends when every line is `done`, or `open` with a why § Decisions admits.
 
