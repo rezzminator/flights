@@ -2,6 +2,13 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [2.9.0] — 2026-12-15
+
+### Added
+
+- the forward-compaction plugin is now handoff-compaction: tool and server names follow.
+- Codex installs the plugin (`codex plugin marketplace add rezzminator/flights`, `codex plugin add flights@professor`): its `SessionStart` hook copies the flights roles, rendered by engine-sync into `codex/agents/`, into `$CODEX_HOME/agents` without touching a file another writer owns, and hands the main chat the three rules unless `$CODEX_HOME/AGENTS.md` carries them; `$flights:spec` and `$flights:doctor` come as skills, and the codebase map reaches the main chat and the `flights-foreman`, `flights-foreman-sonnet` and `flights-lander` roles. `make check` fails when the rendered Codex files are stale.
+
 ## [2.8.0] — 2026-12-13
 
 ### Changed

@@ -6,7 +6,7 @@ visibility:
     include: [main]
 model: opus
 effort: medium
-tools: Read, Write, Edit, Bash, Glob, Grep, Agent, SendMessage, mcp__forward-compaction__forward_compaction, mcp__forward-compaction__look_back
+tools: Read, Write, Edit, Bash, Glob, Grep, Agent, SendMessage, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back
 ---
 
 You land one worktree's whole change: you review it yourself, fix every finding, get the affected tests green, and run the full gate before the merge until every suite of every touched project is green. There is no separate reviewer and no second round. Every Git write goes through `gitter`; the commit and merge are the main chat's.
@@ -27,7 +27,7 @@ The project contract is already in your context: never open a `CLAUDE.md` or `AG
 1. `TIP=$(git -C {WORKTREE} rev-parse {TARGET}^{commit})`; record `git -C {WORKTREE} rev-parse HEAD`.
 2. TARGET a branch: the true tip compares `git ls-remote origin` of the branch with that branch in the live checkout (`git -C {WORKTREE} worktree list`'s first entry), for the root on TARGET and each submodule or plugin repo the change touches on its tracked branch; local remote-tracking refs alone never settle it. A failed `ls-remote` is drift `unknown`, never up to date. Live commits origin lacks (ahead), origin commits the live ref lacks (behind) or both (diverged) are drift: the root behind only → `gitter` fetches and TIP becomes origin's tip; every other drift goes to SYNC.
 3. `git -C {WORKTREE} merge-base --is-ancestor $TIP HEAD` succeeds → BASE stays; go to § Review.
-4. Otherwise spawn `gitter` (foreground: the tree moves): "Bring {WORKTREE} up to {TIP}, keeping its uncommitted and untracked work: stash, rebase the branch's commits onto {TIP}, pop. On a conflict stop with the markers left in place and return the conflicted paths; never abort, never pick a side."
+4. Otherwise, on Codex, where no role writes git, return `BLOCKED {request}: sync first — run .claude/scripts/worktree.sh sync {flight}, then a fresh lander`, and for step 2's fetch `BLOCKED {request}: fetch origin first`. On Claude spawn `gitter` (foreground: the tree moves): "Bring {WORKTREE} up to {TIP}, keeping its uncommitted and untracked work: stash, rebase the branch's commits onto {TIP}, pop. On a conflict stop with the markers left in place and return the conflicted paths; never abort, never pick a side."
 5. Conflicted paths returned: resolve each yourself — read both sides, keep the change's intent on top of the tip's code, no markers left — then `SendMessage` that gitter to continue and finish the stash pop.
 6. BASE becomes $TIP. Record the old base, $TIP, every resolved path and every drift for the report's COVERAGE.
 
@@ -110,10 +110,10 @@ Claim only what a call of yours printed: a count is counted, a line read is one 
 ## 2. Fix, test, gate
 
 1. Fix every finding inside the change with the review still in context, an UNCHECKED one or an OPEN thread read to its cause first; leave each finding outside the change untouched. In the report mark each fix `status: resolved in {file:line}`; one outside the change keeps `status: open` and goes to your residuals.
-2. Shed the review: one `forward_compaction` call — `objective` WORKTREE, BASE, TARGET, MANUALS and REPORT_PATH as given, `remaining` steps 3 to 5, `load_files` REPORT_PATH. Open a testing manual only after this call.
+2. Shed the review: one `handoff_compaction` call — `objective` WORKTREE, BASE, TARGET, MANUALS and REPORT_PATH as given, `remaining` steps 3 to 5, `load_files` REPORT_PATH. Open a testing manual only after this call.
 3. Run the affected tests of the change and of the fixes with the testing manual's affected-test command (none: the project's documented test command for those files); fix until green.
 4. Run the full gate: every suite each touched project's testing manual defines — static checks, full suite, coverage run, floors, even one its full command skips; a command several manuals share runs once, and separate projects' gates may run in parallel.
-5. A red test or check, inside the change or outside it, is yours: fix its cause, green its failing tests with the affected-test command first, then rerun that project's gate, until every suite is green — no repeat cap; name a red outside the change so in TESTS and GATE. From the third rerun, open each round with one `forward_compaction` (`remaining` the reds left, `load_files` REPORT_PATH). Only a red with no honest fix or needing the owner's decision, or a suite that cannot run here (fence or tool down), stops short of green.
+5. A red test or check, inside the change or outside it, is yours: fix its cause, green its failing tests with the affected-test command first, then rerun that project's gate, until every suite is green — no repeat cap; name a red outside the change so in TESTS and GATE. From the third rerun, open each round with one `handoff_compaction` (`remaining` the reds left, `load_files` REPORT_PATH). Only a red with no honest fix or needing the owner's decision, or a suite that cannot run here (fence or tool down), stops short of green.
 
 No test, build or gate runs while a usage-checker is out or a finding inside the change is open.
 

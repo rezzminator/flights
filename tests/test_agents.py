@@ -34,11 +34,11 @@ SONNET_FOREMAN_LINES = {
 }
 FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
 EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: high\n  parentTag: ignore\n"
-FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__forward-compaction__forward_compaction, "
-                 "mcp__forward-compaction__look_back, mcp__auto-effort__effort_ask\n")
+FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__handoff-compaction__handoff_compaction, "
+                 "mcp__handoff-compaction__look_back, mcp__auto-effort__effort_ask\n")
 KIT_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/lander-inventory/lander-inventory.py "
 TRACETREE_CALL = "python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py"
-CHILD_TOOLS = r"(?m)^tools: Read, Grep, Glob, Bash(, mcp__forward-compaction__(forward_compaction|look_back))*$"
+CHILD_TOOLS = r"(?m)^tools: Read, Grep, Glob, Bash(, mcp__handoff-compaction__(handoff_compaction|look_back))*$"
 
 
 def parts(path):
@@ -92,9 +92,12 @@ class ShippedNamesTest(unittest.TestCase):
                 self.assertEqual(blocks(parts(path)[0])["name"], f"name: {want}\n", f"{path}: name")
 
     def test_map_reaches_shipped_agents(self):
-        want = {"flights:foreman", "flights:foreman-sonnet", "flights:lander"}
+        want = {"flights:foreman", "flights:foreman-sonnet", "flights:lander",
+                "flights-foreman", "flights-foreman-sonnet", "flights-lander"}
         self.assertEqual(hook.MAP_AGENT_TYPES, want)
-        shipped = {f"flights:{name}" for name in AGENT_NAMES}
+        # Claude Code's plugin agent id, and the Codex role file the plugin ships for the same agent.
+        shipped = {f"flights:{name}" for name in AGENT_NAMES} | {
+            p.stem for p in (AGENTS.parent / "codex" / "agents").glob("flights-*.toml")}
         self.assertEqual(hook.MAP_AGENT_TYPES - shipped, set(), f"{AGENTS}: a map agent type no agent carries")
 
 
@@ -150,7 +153,7 @@ class FlightContractsTest(unittest.TestCase):
                 self.assertIn(f"subagent_type: flights:{child}", lander, f"{agent('lander')}: spawns flights:{child}")
                 head = parts(agent(child))[0]
                 self.assertIn("include: [flights:lander, flights:reviewer]", head, f"{agent(child)}: visible to its two callers alone")
-                self.assertRegex(head, CHILD_TOOLS, f"{agent(child)}: read-only tools, forward-compaction its only addition")
+                self.assertRegex(head, CHILD_TOOLS, f"{agent(child)}: read-only tools, handoff-compaction its only addition")
 
     def test_tracer_runs_the_plugin_kit(self):
         kit = Path(TRACETREE_CALL.split()[1].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))
@@ -180,8 +183,8 @@ class FlightContractsTest(unittest.TestCase):
             with self.subTest(child):
                 self.assertIn(f"subagent_type: flights:{child}", body, f"{agent('reviewer')}: spawns flights:{child}")
         # Read-only by its tools: Write for the report alone, no Edit.
-        self.assertEqual(blocks(head)["tools"], "tools: Read, Write, Bash, Agent, mcp__forward-compaction__forward_compaction, "
-                         "mcp__forward-compaction__look_back\n", f"{agent('reviewer')}: tools")
+        self.assertEqual(blocks(head)["tools"], "tools: Read, Write, Bash, Agent, mcp__handoff-compaction__handoff_compaction, "
+                         "mcp__handoff-compaction__look_back\n", f"{agent('reviewer')}: tools")
         self.assertNotRegex(body, r"/(Users|home)/", f"{agent('reviewer')}: no machine-absolute path")
 
     def test_critical_decisions_go_to_main(self):

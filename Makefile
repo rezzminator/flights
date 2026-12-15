@@ -1,19 +1,24 @@
 # Every check ci.yml runs on a develop -> main pull request, run the same way
 # here first. The tests need python3 (3.9 or later) and git on PATH; a
-# missing one fails the run, never skips it. validate needs the claude CLI.
+# missing one fails the run, never skips it. validate needs the claude CLI,
+# codex-check engine-sync (scripts/codex-render.sh renders the Codex files).
 MANIFEST := plugins/flights/.claude-plugin/plugin.json
 
-.PHONY: release-check check test validate release
+.PHONY: release-check check test validate codex-check release
 
 release-check: check release
 
-check: test validate
+check: test validate codex-check
 
 test:
 	python3 -B -m unittest discover -s tests -t . -v
 
 validate:
 	claude plugin validate --strict plugins/flights
+
+# The shipped Codex roles and command skills equal a fresh render; rewrite them with scripts/codex-render.sh.
+codex-check:
+	scripts/codex-render.sh check
 
 # Run `git fetch origin main` first: the version must move past main's.
 release:

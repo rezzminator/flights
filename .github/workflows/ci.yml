@@ -22,6 +22,10 @@ env:
   # and git are the runner's own.
   CLAUDE_CODE_VERSION: "2.1.316"
   NODE_VERSION: "22"
+  # engine-sync renders the Codex roles and command skills `make codex-check`
+  # compares against, and the Go that builds it.
+  ENGINE_SYNC_REF: "1ad6ea13bacf48563a4894285552ca389c5c1864"
+  GO_VERSION: "1.27.1"
 
 jobs:
   check:
@@ -38,6 +42,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: install Claude Code
         run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: install engine-sync
+        run: go install "github.com/rezzminator/engine-sync/cmd/engine-sync@${ENGINE_SYNC_REF}" && echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
       - name: test, validate the plugin
         run: make check
 
