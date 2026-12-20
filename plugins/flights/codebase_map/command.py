@@ -26,6 +26,11 @@ class Late(Unavailable):
     command slower than its bound on a loaded host; the next start tries again."""
 
 
+class NoCommit(Unavailable):
+    """The repository has no commit yet, a normal state rather than a fault: the map is kept per commit, and the first
+    commit brings it."""
+
+
 @dataclass
 class Result:
     code: int

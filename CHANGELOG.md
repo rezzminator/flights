@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [Unreleased]
+
+### Fixed
+
+- a repository with no commit yet is logged as info (`map-no-commit`), no longer as a `map-unavailable` error that `/flights:doctor` and `pfm doctor` reported; the loop is still told the map is unavailable.
+
 ## [2.9.0] — 2026-12-15
 
 ### Added
