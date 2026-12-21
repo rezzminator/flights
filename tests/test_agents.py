@@ -155,6 +155,15 @@ class FlightContractsTest(unittest.TestCase):
                 self.assertIn("include: [flights:lander, flights:reviewer]", head, f"{agent(child)}: visible to its two callers alone")
                 self.assertRegex(head, CHILD_TOOLS, f"{agent(child)}: read-only tools, handoff-compaction its only addition")
 
+    def test_lander_report_lives_in_the_flight_directory(self):
+        review = "`$HOME/.local/state/pfm/flights/{project}/{flight}/review.md`"
+        lander = text("lander")
+        self.assertIn(f"- REPORT_PATH (optional): default {review}, the flight directory: ", lander,
+                      f"{agent('lander')}: the review defaults into the flight directory")
+        self.assertIn("mkdir -p {REPORT_PATH's directory}; " + KIT_CALL, lander, f"{agent('lander')}: creates that directory")
+        rule = (PLUGIN / "rules" / "life-cycle.md").read_text(encoding="utf-8")
+        self.assertIn(f"its REPORT_PATH the flight directory's {review}", rule, "life-cycle rule 7: the land brief passes it")
+
     def test_tracer_runs_the_plugin_kit(self):
         kit = Path(TRACETREE_CALL.split()[1].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))
         self.assertTrue(kit.is_file(), f"{kit}: the tracetree kit ships")

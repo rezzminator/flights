@@ -4,6 +4,10 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ## [Unreleased]
 
+### Changed
+
+- The lander writes its review, inventory and wait files into the flight directory, `$HOME/.local/state/pfm/flights/{project}/{flight}/review.md` (beside the spec phase's `requirements.md`, `spec.md` and `research/`), creating it if absent, instead of `/tmp/{project}/review/`, so a flight's review survives a reboot; the life-cycle rule's land step passes that REPORT_PATH in the lander brief. `flights:reviewer` keeps its `/tmp` default.
+
 ### Fixed
 
 - a repository with no commit yet is logged as info (`map-no-commit`), no longer as a `map-unavailable` error that `/flights:doctor` and `pfm doctor` reported; the loop is still told the map is unavailable.
