@@ -2,7 +2,7 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
-## [Unreleased]
+## [2.9.1] — 2026-12-22
 
 ### Changed
 
@@ -11,6 +11,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 ### Fixed
 
 - a repository with no commit yet is logged as info (`map-no-commit`), no longer as a `map-unavailable` error that `/flights:doctor` and `pfm doctor` reported; the loop is still told the map is unavailable.
+- the life-cycle rule has a foreman write all of a flight's code, never the main chat, whatever it has read or however live the ask: an edit to design or debug, a new function or test is never small, and work joining an open flight is by hand only when small or non-code.
 
 ## [2.9.0] — 2026-12-15
 
