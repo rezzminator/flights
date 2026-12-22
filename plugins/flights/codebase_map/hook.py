@@ -8,7 +8,7 @@ import os
 import time
 
 from . import cache, repo
-from .command import UNAVAILABLE, Late, Unavailable
+from .command import UNAVAILABLE, Late, NoCommit, Unavailable
 from .plugin_log import PluginLog
 
 # The sub-agent types that receive the map at their start, matched exactly; every other sub-agent receives nothing.
@@ -83,7 +83,8 @@ def response(event: str, text: str) -> str:
 
 def respond(payload: dict, env: dict[str, str], deadline: float, log: PluginLog) -> str | None:
     """The hook's stdout for payload, or None when this loop receives nothing; log records each unavailable map, a Late
-    one (still building, git slower than its bound) as info: the next start has it."""
+    one (still building, git slower than its bound) as info: the next start has it, and a NoCommit one (a repository
+    with no commit yet) as info: its first commit brings it."""
     if not receives_map(payload):
         return None
     # Claude Code runs the hook in the session's folder; a payload without cwd means that one.
@@ -92,7 +93,8 @@ def respond(payload: dict, env: dict[str, str], deadline: float, log: PluginLog)
         text = map_text(cwd, env, deadline, log, payload.get("session_id"))
     except Unavailable as error:
         text = f"{UNAVAILABLE}{error}"
-        level, event = ("info", "map-late") if isinstance(error, Late) else ("error", "map-unavailable")
+        level, event = (("info", "map-late") if isinstance(error, Late) else ("info", "map-no-commit")
+                        if isinstance(error, NoCommit) else ("error", "map-unavailable"))
         log.record(level, event, text, "hook.py#respond", payload.get("session_id"),
                    {"cwd": cwd, "event": payload.get("hook_event_name"), "agentType": payload.get("agent_type")})
     if text is None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 
-from .command import Unavailable, run
+from .command import NoCommit, Unavailable, run
 
 
 def _git_env(env: dict[str, str]) -> dict[str, str]:
@@ -28,7 +28,7 @@ def head(top: str, env: dict[str, str], timeout: float) -> str:
     """The commit HEAD names: the cache key."""
     result = run(["git", "rev-parse", "--verify", "-q", "HEAD"], top, _git_env(env), timeout)
     if result.code == 1 and not result.stdout.strip():
-        raise Unavailable("the repository has no commit yet, and the map is kept per commit")
+        raise NoCommit("the repository has no commit yet, and the map is kept per commit")
     if result.code != 0:
         raise Unavailable(f"git rev-parse HEAD failed (exit {result.code}): {result.last_error_line()}")
     return result.stdout.strip()

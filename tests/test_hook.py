@@ -402,7 +402,10 @@ class HookTest(unittest.TestCase):
                 self.assertEqual(self.respond(cwd, env), want)
         # A build's own failure is logged by the build, before the hook that read it logs the unavailable map.
         self.assertEqual([row["event"] for row in self.log_rows("errors.jsonl")],
-                         ["map-unavailable", "map-build-failed", "map-unavailable", "map-unavailable"])
+                         ["map-build-failed", "map-unavailable", "map-unavailable"])
+        # A repository with no commit is a normal state: its row is info, the loop still told.
+        self.assertEqual([(row["event"], row["msg"]) for row in self.log_rows("info.jsonl") if row["detail"].get("cwd") == unborn], [
+            ("map-no-commit", "Codebase map unavailable: the repository has no commit yet, and the map is kept per commit")])
 
 
 if __name__ == "__main__":
