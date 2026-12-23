@@ -2,7 +2,7 @@
 
 # flights
 
-**Claude Code plugin for the flights agents that build and land work — two foremen, a lander with its three reviewers, a speccer, /flights:spec and /flights:doctor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat and the flights builder agents at their start, cached per commit**
+**Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, /flights:spec and /flights:doctor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit**
 
 [![CI](https://github.com/rezzminator/flights/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/rezzminator/flights/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-2.9.1-blue)](./CHANGELOG.md)
@@ -10,13 +10,13 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
 ## Why
 
-An agent that does not know what a codebase already holds writes a second copy of it. flights ships the agents that build and land work, and hands every loop that builds code a map of what exists before it starts: ponytail's codebase map, one line per source folder naming the functions, classes and types its files define.
+An agent that does not know what a codebase already holds writes a second copy of it. flights ships the agents that build and land work, and hands every loop that builds code what exists before it writes: ponytail's codebase map, one line per source folder naming the functions, classes and types its files define, or, in Claude Code, the `scout` tool that brings the lines the request needs.
 
 ## Quick start
 
@@ -53,25 +53,36 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | Agent | Model | Its work |
 | --- | --- | --- |
 | `flights:foreman` | Opus, effort medium | builds one request by its own hand: only work with an open design choice, ambiguity, an unknown cause, or a contract or first pattern others copy |
-| `flights:foreman-sonnet` | Sonnet, effort medium | the same manual, word for word; the default builder, for settled work of any size |
-| `flights:lander` | Opus, effort medium | takes a worktree to merge-ready once every foreman on it returned: syncs to the target's tip, spawns the review its kit computes, then fixes and reruns the gate until every suite of every touched project is green |
-| `flights:diff-checker` | Opus | spawned by the lander and the reviewer: one diff cluster's defects, read whole against the spec rows it implements |
-| `flights:spec-checker` | Sonnet | spawned by the lander and the reviewer: a range of the request's numbered rows, each traced to its code |
-| `flights:usage-checker` | Haiku | spawned by the lander and the reviewer: names the diff removed that the tree still holds, and threads past the diff |
+| `flights:foreman-sonnet` | Sonnet, effort medium | the same manual, its critical decisions returned rather than sent; the default builder, for settled work of any size. |
+| `flights:lander` | Sonnet, effort medium | takes a worktree that several foremen built to merge-ready once every one of them returned: syncs to the target's tip, judges what the `review` tool found, then fixes and reruns the gate until every suite of every touched project is green |
 | `flights:speccer` | Opus, effort xhigh | designs novel work with you before a build, through `/flights:spec` |
 | `flights:tracer` | Sonnet, effort high | answers numbered questions from code: its readers walk each thread hop by hop and its kit re-reads every quoted line from disk |
 | `flights:sub-tracer` | Haiku, effort low | spawned by the tracer: follows one thread of code and writes its hops |
-| `flights:reviewer` | Opus, effort medium | reviews a diff of any size and writes its report, fixing and running nothing: alone on a small diff, on a large one through the review the same kit computes (up to 12 diff-checkers) |
+| `flights:reviewer` | Sonnet, effort medium | reviews a diff of any size and writes its report, fixing and running nothing: it judges what the `review` tool found |
 
 | Command or skill | What it does |
 | --- | --- |
 | `/flights:spec [work \| file]` | grills the request until nothing stays open; returns the `requirements.md` and `spec.md` paths, ready to build |
 | `/flights:doctor [session or agent id]` | measures a flight: landed lines per million input tokens, written and read per agent, the silent share, then where the reading went |
-| `flights:lander-inventory` | the lander's and the reviewer's kit, `skills/lander-inventory/lander-inventory.py`: what a diff left behind (`LEFT`, `LITERAL`, `GONE` rows) and the review's spawn `PLAN` |
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
-The `effortControl` and `visibility` frontmatter keys take effect with the auto-effort and professor plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and high, and asks its parent for a higher level with `effort_ask`, the three checkers and their kit are visible to the lander and the reviewer alone, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys.
+The `effortControl` and `visibility` frontmatter keys take effect with the auto-effort and professor plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and high, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys.
+
+## The reading tools
+
+In Claude Code the plugin registers three tools of its own. In `scout` and `review`, small Haiku readers go through the code and a script does everything that is text; `wait-4-min` runs no model. What they bring is printed from the files on disk.
+
+| Tool | Offered to | What it brings |
+| --- | --- | --- |
+| `scout` (`mcp__flights__scout`) | `flights:foreman`, `flights:foreman-sonnet` | from the request to the lines of the repository it needs: the places to edit, the contracts behind them, the tests to extend. With `show`, no model runs: named definitions, files and ranges are printed, lines already shown left out |
+| `review` (`mcp__flights__review`) | `flights:lander`, `flights:reviewer` | the defects of a whole change, uncommitted and untracked work included: each part is read with one question at a time, the claims are checked against the code, and what stands comes back with its place, its failure and the line that lets it happen |
+| `wait-4-min` (`mcp__flights__wait-4-min`) | `flights:lander`, `flights:foreman`, `flights:foreman-sonnet` | from the logs of commands started in the background to each one's exit code and last lines: it returns once all have ended, at the latest after 4 minutes |
+
+- **Claude Code's plugin tools must be on.** Without them the three tools are not registered: the lander, the reviewer and the builders read the code by themselves, and wait with Bash.
+- **What they cost.** Each `scout` and `review` answer ends `SPENT haiku {n} answers, tokens: …`, which the [flights panel](#the-flights-panel) prices into the agent that called.
+- **Codex** has none of the three: its roles read by themselves and receive the map.
+- **Removed.** The agents `flights:diff-checker`, `flights:spec-checker` and `flights:usage-checker` are gone: spawn `flights:reviewer` or `flights:lander`. So is the skill `flights:lander-inventory`: `review` reads the removed names itself.
 
 ## The map
 
@@ -113,7 +124,7 @@ web/: render, VERSION, Page
 
 ## How it works
 
-- **Who receives it.** The main chat at `SessionStart` (startup, resume, clear and compact). A sub-agent at `SubagentStart` only when its type is `flights:foreman`, `flights:foreman-sonnet` or `flights:lander`; every other sub-agent receives nothing, the lander's reviewers included.
+- **Who receives it.** The main chat at `SessionStart` (startup, resume, clear and compact). A sub-agent at `SubagentStart` only when its type is a Codex role, `flights-foreman`, `flights-foreman-sonnet` or `flights-lander`; every other sub-agent receives nothing, Claude Code's `flights:*` agents included, which read through the [reading tools](#the-reading-tools).
 - **The same map wherever the session starts.** A session started in a subfolder gets the map of the whole repository, from its root.
 - **Cached per commit.** The map is kept per `HEAD` commit under `${XDG_CACHE_HOME:-$HOME/.cache}/flights/map/`, one build for every work tree at that commit: the main checkout and its worktrees share it. A new commit builds a new map. A worktree's changed folders are read afresh at each start.
 - **A week of cache.** Each build that lands removes the cache's files last written more than 7 days ago: maps of commits left behind, failure reasons, and temp files a killed build left.
@@ -137,7 +148,7 @@ The plugin ships three rule files in `rules/`: `persona.md`, `testing.md` and `l
 
 - **What a flight is.** The `flights:*` agents, and every agent they spawned, whose brief or working folder names a `{repo}/.worktrees/{flight}/` worktree, grouped by repository and flight name. It starts when its first agent starts and ends when its last one ends.
 - **Status.** The first word of the last lander's return (`PASS`, `FIXED`, `FAIL`, `BLOCKED`, `REVIEWED`), `no verdict` when it begins with none of them, `no lander` when no lander ran.
-- **Price.** The agents' price, exact from each transcript's token counts, plus the main chat's share, an estimate: each main-chat call inside the flight's window, split evenly among that chat's flights open at the time. The detail view shows both and one row per agent. Rates are the Anthropic list prices in `flight_log/price.py`; a model missing there shows `unpriced`, never $0.
+- **Price.** The agents' price, exact from each transcript's token counts, plus the main chat's share, an estimate: each main-chat call inside the flight's window, split evenly among that chat's flights open at the time. The detail view shows both and one row per agent. Rates are the Anthropic list prices in `flight_log/price.py`; a model missing there shows `unpriced`, never $0. What an agent's `scout` and `review` calls spent, from the `SPENT` line ending each answer, is added to its price at Haiku's rates.
 - **Where it reads.** Claude Code's transcripts under `$CLAUDE_CONFIG_DIR/projects/`, else `~/.claude/projects/`, read-only; each transcript's summary is cached by size and modification time under `$XDG_CACHE_HOME/flights/flight-log/`, else `~/.cache/flights/flight-log/`, so a second open reads only what changed, and an entry unused for a week is removed. The panel shows the newest flights that fit Claude Code's 100,000-character limit on what a panel is handed, some 400.
 
 ## Logs

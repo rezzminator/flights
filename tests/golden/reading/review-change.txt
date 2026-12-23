@@ -1,0 +1,313 @@
+$ review/review.py plan ROOT BASE OUT FOLDER/intent.md -> 0
+{"system": "OUT/system.txt", "say": "4 files, 1 code parts, 1 test parts, 1 rows of removed names; unread: none", "usable": "^\\W*C\\d+ \u00b7 |NONE"}
+request-code1 · OUT/packs/code1.txt · 'Does the code do each thing the request asks and e'
+wiring-code1 · OUT/packs/code1.txt · 'Is everything new actually connected, everywhere, '
+order-code1 · OUT/packs/code1.txt · 'Can something happen between two lines that makes '
+state-code1 · OUT/packs/code1.txt · 'What does this leave behind, and does what it reco'
+claims-code1 · OUT/packs/code1.txt · 'Is every sentence about this code still true, and '
+mutation-tests1 · OUT/packs/tests1.txt · 'Which broken product would these tests let through'
+mutation1-tests1 · OUT/packs/tests1.txt · 'Which broken product would these tests let through'
+left-1 · OUT/packs/left1.txt · 'Does anything still treat a removed or renamed thi'
+
+--- plan.json
+{"worktree": "ROOT", "base": "BASE", "code": ["code1"], "files": [["app/calc.py", "changed"], ["app/extra.py", "new"], ["app/old.py", "deleted"], ["tests/test_calc.py", "changed"]], "asks": 8}
+--- intent.txt
+# What was asked, and what the builder says he did (claims, not evidence)
+
+Rename scale to scaled and drop the old helper.
+
+# Files of the change
+
+- app/calc.py (changed)
+- app/extra.py (new)
+- app/old.py (deleted)
+- tests/test_calc.py (changed)
+--- packs/code1.txt
+# What was asked, and what the builder says he did (claims, not evidence)
+
+Rename scale to scaled and drop the old helper.
+
+# Files of the change
+
+- app/calc.py (changed)
+- app/extra.py (new)
+- app/old.py (deleted)
+- tests/test_calc.py (changed)
+
+# Your part of the change
+
+=== app/calc.py
+
+      -| def scale(value):
+     1+| def scaled(value):
+     2 |     return value * 2
+     3 | 
+     4 | 
+=== app/extra.py (new file)
+
+     1+| def extra():
+     2+|     return 3
+
+
+--- packs/tests1.txt
+# What was asked, and what the builder says he did (claims, not evidence)
+
+Rename scale to scaled and drop the old helper.
+
+# Files of the change
+
+- app/calc.py (changed)
+- app/extra.py (new)
+- app/old.py (deleted)
+- tests/test_calc.py (changed)
+
+# Your part of the change
+
+=== tests/test_calc.py
+
+     1 | from app.calc import total
+     2 | 
+     3 | 
+     4 | def test_total():
+     5 |     assert total([1, 2]) == 3
+     6+| 
+     7+| 
+     8+| def test_total_of_nothing():
+     9+|     assert total([]) == 0
+
+# The production change these tests drive (for reading, not under review)
+
+=== app/calc.py
+
+      -| def scale(value):
+     1+| def scaled(value):
+     2 |     return value * 2
+     3 | 
+     4 | 
+=== app/extra.py (new file)
+
+     1+| def extra():
+     2+|     return 3
+
+
+--- packs/left1.txt
+# Rows
+
+LEFT legacy_helper · 2 hits in 1 files · 0 in history files · app/main.py:1,3
+== app/main.py
+     1 | from app.old import legacy_helper
+     2 | 
+     3 | print(legacy_helper())
+     4 | 
+
+--- change.txt
+=== app/calc.py
+
+      -| def scale(value):
+     1+| def scaled(value):
+     2 |     return value * 2
+     3 | 
+     4 | 
+=== app/extra.py (new file)
+
+     1+| def extra():
+     2+|     return 3
+
+$ review/review.py settle OUT -> 0
+{"system": "OUT/settle.txt", "usable": "^\\W*(REAL|OPEN|FALSE) \u00b7 ", "say": "4 claims in 3 files; no usable answer: state-code1"}
+settle1 · OUT/packs/settle1.txt · 'Decide every claim above.'
+settle2 · OUT/packs/settle2.txt · 'Decide every claim above.'
+settle3 · OUT/packs/settle3.txt · 'Decide every claim above.'
+
+--- packs/settle1.txt
+# What was asked, and what the builder says he did (claims, not evidence)
+
+Rename scale to scaled and drop the old helper.
+
+# Files of the change
+
+- app/calc.py (changed)
+- app/extra.py (new)
+- app/old.py (deleted)
+- tests/test_calc.py (changed)
+
+# app/calc.py, changed parts with the code around them
+
+
+      -| def scale(value):
+     1+| def scaled(value):
+     2 |     return value * 2
+     3 | 
+     4 | 
+
+# The same file, unchanged lines a claim points at
+
+     5 | def total(values):
+     6 |     """The sum of what `scale` was given."""
+     7 |     return sum(values)
+     8 | 
+
+# Other code the claims name, as it stands on disk
+
+none found
+
+# The claims
+
+K1 · UNSURE · app/calc.py:1
+a caller of the old name → ImportError.
+
+K2 · SURE · app/calc.py:6
+the docstring names `scale` → a reader looks for a name that is gone.
+
+--- packs/settle2.txt
+# What was asked, and what the builder says he did (claims, not evidence)
+
+Rename scale to scaled and drop the old helper.
+
+# Files of the change
+
+- app/calc.py (changed)
+- app/extra.py (new)
+- app/old.py (deleted)
+- tests/test_calc.py (changed)
+
+# app/use.py, changed parts with the code around them
+
+
+
+# The same file, unchanged lines a claim points at
+
+     1 | from app.calc import scale
+     2 | 
+     3 | 
+     4 | def double_all(values):
+     5 |     return [scale(value) for value in values]
+     6 | 
+
+# Other code the claims name, as it stands on disk
+
+== every line that names scale
+app/calc.py:6: """The sum of what `scale` was given."""
+app/use.py:1: from app.calc import scale
+app/use.py:5: return [scale(value) for value in values]
+== every line that names return
+app/calc.py:2: return value * 2
+app/calc.py:7: return sum(values)
+app/use.py:5: return [scale(value) for value in values]
+== every line that names value
+app/calc.py:1: def scaled(value):
+app/calc.py:2: return value * 2
+app/use.py:5: return [scale(value) for value in values]
+== every line that names values
+app/calc.py:5: def total(values):
+app/calc.py:7: return sum(values)
+app/use.py:4: def double_all(values):
+app/use.py:5: return [scale(value) for value in values]
+
+# The claims
+
+K3 · SURE · app/use.py:5
+any call of double_all → `scale` is not defined any more.
+
+$ review/review.py again OUT -> 0
+{"system": "OUT/settle.txt", "usable": "^\\W*(REAL|OPEN|FALSE) \u00b7 ", "say": "1 of them looked at again with the code they name"}
+open1 · OUT/packs/open1.txt · 'Decide every claim above; numbers that stand toget'
+
+--- packs/open1.txt
+# What was asked, and what the builder says he did (claims, not evidence)
+
+Rename scale to scaled and drop the old helper.
+
+# Files of the change
+
+- app/calc.py (changed)
+- app/extra.py (new)
+- app/old.py (deleted)
+- tests/test_calc.py (changed)
+
+# app/calc.py, changed parts with the code around them
+
+
+      -| def scale(value):
+     1+| def scaled(value):
+     2 |     return value * 2
+     3 | 
+     4 | 
+
+# Other code the claims name, as it stands on disk
+
+
+== app/calc.py:1-8 (names scale)
+     1 | def scaled(value):
+     2 |     return value * 2
+     3 | 
+     4 | 
+     5 | def total(values):
+     6 |     """The sum of what `scale` was given."""
+     7 |     return sum(values)
+     8 | 
+== app/use.py:1-6 (names scale)
+     1 | from app.calc import scale
+     2 | 
+     3 | 
+     4 | def double_all(values):
+     5 |     return [scale(value) for value in values]
+     6 | 
+
+# The claims
+
+K1 · app/calc.py:1
+FAIL a caller outside app imports the old name.
+BY `scale` callers
+
+$ review/review.py report OUT OUT/review.md -> 0
+# The production change, whole ('+' new, '-' deleted, the number is the line on disk)
+
+=== app/calc.py
+
+      -| def scale(value):
+     1+| def scaled(value):
+     2 |     return value * 2
+     3 | 
+     4 | 
+=== app/extra.py (new file)
+
+     1+| def extra():
+     2+|     return 3
+
+# The code elsewhere that each HIGH, MEDIUM and OPEN claim stands on
+
+=== app/use.py
+     1 | from app.calc import scale
+     2 | 
+     3 | 
+     4 | def double_all(values):
+     5 |     return [scale(value) for value in values]
+     6 | 
+# 2 findings stand after a check against the code (×n: how many readers brought it); 0 fell and 1 stayed undecided: OUT/dropped.txt
+
+app/calc.py
+F1 :6 · LOW ×1 · FAIL the docstring names a removed function. BY `The sum of what`
+
+app/use.py
+F2 :5 · HIGH ×2 · FAIL importing app.use raises ImportError. BY `from app.calc import scale`
+
+--- review.md
+VERDICT open — 2 findings to judge
+
+F1 · LOW · app/calc.py:6 · status: open
+FAIL the docstring names a removed function.
+BY `The sum of what`
+
+F2 · HIGH · app/use.py:5 · status: open
+FAIL importing app.use raises ImportError.
+BY `from app.calc import scale`
+
+# RULED OUT
+
+--- dropped.txt
+
+
+# Undecided: LOW, or seen by one reader
+
+app/calc.py:1 · MEDIUM OPEN ×1 · FAIL still no caller shown. BY outside callers

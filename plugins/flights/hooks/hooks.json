@@ -1,6 +1,6 @@
 {
   "modules": [
-    "./flights-panel.ts"
+    "./flights.ts"
   ],
   "hooks": {
     "SessionStart": [

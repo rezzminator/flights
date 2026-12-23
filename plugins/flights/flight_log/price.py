@@ -54,6 +54,22 @@ def model_key(model: str) -> str:
         key = bare
 
 
+# The model the scout and review tools ask (hooks/ask.ts), for a SPENT line that names the alias alone.
+SPENT_MODEL = "claude-haiku-5-5"
+
+
+def spent_usd(spent: list) -> float | None:
+    """A reading tool's [model, input, cache write, cache read, output] totals over all its requests, priced at the short
+    rates with five-minute writes: a total says nothing of one request's prompt, and theirs stay far below the long tier.
+    None when the table does not price the model."""
+    model, plain, written, cached, made = spent
+    rates = PRICES.get(SPENT_MODEL if model == "haiku" else model_key(model))
+    if rates is None:
+        return None
+    inp, out, read = rates
+    return (plain * inp + written * inp * WRITE_5M + cached * read + made * out) / 1e6
+
+
 def call_usd(model: str, tokens: list[int], fast: bool) -> float | None:
     """One call's price from its [input, output, cache read, cache write 5m, cache write 1h] tokens; None when the
     table does not price the model."""

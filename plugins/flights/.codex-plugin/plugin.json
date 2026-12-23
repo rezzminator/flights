@@ -1,7 +1,7 @@
 {
   "name": "flights",
   "version": "2.9.1",
-  "description": "The flights agents that build and land work — two foremen, a lander with its three reviewers, a speccer, a tracer that answers questions from code, a read-only diff reviewer — as Codex roles, with their rules, $flights:spec and $flights:doctor, and a codebase map, ponytail's symbol map ported, given to the main chat and the flights builder roles at their start",
+  "description": "The flights agents that build and land work — two foremen, a lander, a speccer, a tracer that answers questions from code, a read-only diff reviewer — as Codex roles, with their rules, $flights:spec and $flights:doctor, and a codebase map, ponytail's symbol map ported, given to the main chat and the flights builder roles at their start",
   "license": "MIT",
   "author": {
     "name": "rezzminator · Professor",
