@@ -7,8 +7,8 @@ import json
 import os
 import time
 
-from . import cache, repo
-from .command import UNAVAILABLE, Late, NoCommit, Unavailable
+from . import cache, render, repo
+from .command import UNAVAILABLE, Beside, Late, NoCommit, Unavailable
 from .plugin_log import PluginLog
 
 # The sub-agent types that receive the map at their start, matched exactly; every other sub-agent receives nothing.
@@ -19,8 +19,8 @@ MAP_AGENT_TYPES = frozenset({
     "flights:lander", "flights-lander",
 })
 # Each git question the hook asks itself is bounded by this many seconds, the worktree's by what is left of the hook's
-# deadline too: one second lost the map to a loaded host's slow git start. The top level and HEAD are asked whatever the
-# deadline, so two of these must fit CAP_SECONDS (4.5).
+# deadline too: one second lost the map to a loaded host's slow git start. A folder's place is asked whatever the
+# deadline, twice when HEAD names no commit, so two of these must fit CAP_SECONDS (4.5).
 GIT_TIMEOUT = 2.0
 
 
@@ -42,16 +42,15 @@ def receives_map(payload: dict) -> bool:
 
 def flight_paths(top: str, env: dict[str, str], deadline: float, log: PluginLog, session: str | None) -> list[str] | None:
     """A linked worktree's changed paths: each path git diff names against the merge-base of its HEAD and the main
-    worktree's, and each untracked path git does not ignore. None in the main checkout; None too when a git read fails
-    or times out, logged as info, so the caller serves the full map: the loop still has one."""
+    worktree's, and each untracked path git does not ignore, listed beside the diff. None when a git read fails or times
+    out, logged as info, so the caller serves the full map: the loop still has one."""
     def timeout() -> float:
         return git_timeout(deadline)
 
     try:
-        if not repo.linked_worktree(top, env, timeout()):
-            return None
+        untracked = Beside(repo.untracked_paths, top, env, timeout())
         base = repo.merge_base(top, repo.main_worktree_head(top, env, timeout()), env, timeout())
-        return repo.changed_paths(top, base, env, timeout()) + repo.untracked_paths(top, env, timeout())
+        return repo.changed_paths(top, base, env, timeout()) + untracked.result()
     except Unavailable as error:
         log.record("info", "flight-folders-unread", f"the folders this worktree changed could not be read, so it gets the"
                    f" full map: {error}", "hook.py#flight_paths", session, {"toplevel": top})
@@ -62,19 +61,16 @@ def map_text(cwd: str, env: dict[str, str], deadline: float, log: PluginLog, ses
     """The map for the repository holding cwd: a linked worktree's changed folders, else every folder. None outside a
     git repository, which is no failure: there is no codebase to map; None when no tracked source file names anything,
     where ponytail too adds no map."""
-    # The two questions every answer needs get GIT_TIMEOUT whatever the deadline: a spent one still says why.
-    top = repo.toplevel(cwd, env, GIT_TIMEOUT)
-    if top is None:
+    # The question every answer needs gets GIT_TIMEOUT whatever the deadline: a spent one still says why.
+    place = repo.place(cwd, env, GIT_TIMEOUT)
+    if place is None:
         return None
-    head = repo.head(top, env, GIT_TIMEOUT)
-    paths = flight_paths(top, env, deadline, log, session)
+    top, head, linked = place
+    paths = flight_paths(top, env, deadline, log, session) if linked else None
     lines = cache.map_for(top, head, env, deadline, log)
-    # Imported here: only a loop that receives the map renders it; every other hook call skips compiling build's patterns.
-    from . import build
-
     # A worktree whose changes reach no folder with a line (fresh, or only non-source files) gets the full map.
-    flight = build.flight_map(lines, paths) if paths is not None else ""
-    return flight or build.full_map(lines) or None
+    flight = render.flight_map(lines, paths) if paths is not None else ""
+    return flight or render.full_map(lines) or None
 
 
 def response(event: str, text: str) -> str:

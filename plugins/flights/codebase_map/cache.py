@@ -11,7 +11,6 @@ import hashlib
 import json
 import os
 import subprocess
-import tempfile
 import time
 
 from .command import STARTED, Late, Unavailable, start_background
@@ -48,6 +47,8 @@ def _error_path(path: str) -> str:
 
 
 def write_file(path: str, text: str) -> None:
+    import tempfile  # only a build writes: a hook that reads the cache skips the import
+
     # Written beside its final name and renamed into place, so a reader never sees half a file.
     handle, temp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".building-")
     try:

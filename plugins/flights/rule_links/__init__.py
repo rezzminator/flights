@@ -17,9 +17,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-import traceback
 
-from codebase_map.hook import response
 from codebase_map.plugin_log import PluginLog, log_dir, plugin_version
 
 from .links import NOT_INSTALLED, NotInstalled, config_dir, sync
@@ -31,7 +29,7 @@ PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 def main(argv: list[str]) -> int:
     """Install the links for one SessionStart; always exit 0, never blocking the session."""
     env = dict(os.environ)
-    log = PluginLog(PLUGIN, plugin_version(env), log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
+    log = PluginLog(PLUGIN, lambda: plugin_version(env), log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
     try:
         payload = json.loads(sys.stdin.buffer.read())
     except ValueError:
@@ -51,9 +49,13 @@ def main(argv: list[str]) -> int:
         text = f"{NOT_INSTALLED}{error}"
         log.record("error", "rules-not-installed", text, "__init__.py#main", session, {"rules": rules, "plugin": plugin_root})
     except Exception as error:  # a bug still answers the chat, never a silent session start
+        import traceback  # here alone: every session start would pay for it
+
         traceback.print_exc(file=sys.stderr)
         text = f"{NOT_INSTALLED}internal error: {type(error).__name__}: {error}"
         log.record("error", "rules-not-installed", text, "__init__.py#main", session, {"traceback": traceback.format_exc()})
     if text is not None:
+        from codebase_map.hook import response  # most starts say nothing
+
         print(response(str(payload.get("hook_event_name") or "SessionStart"), text))
     return 0

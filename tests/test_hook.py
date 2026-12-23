@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -201,6 +202,14 @@ class HookTest(unittest.TestCase):
         self.assertEqual(status, "D gone/old.py\n?? notes.py",
                          "building the map changed the work tree")
 
+    def test_the_sub_agent_hook_starts_for_the_loops_that_receive_the_map_alone(self):
+        with open(os.path.join(PLUGIN_DIR, "hooks", "hooks.json"), encoding="utf-8") as source:
+            entry, = json.load(source)["hooks"]["SubagentStart"]
+        for agent_type in hook.MAP_AGENT_TYPES:
+            self.assertIsNotNone(re.search(entry["matcher"], agent_type), agent_type)
+        for agent_type in ("general-purpose", "flights:tracer", "flights:foreman-haiku", "my-flights:lander"):
+            self.assertIsNone(re.search(entry["matcher"], agent_type), agent_type)
+
     def test_payload_not_utf8_is_said(self):
         # In process: a strict UTF-8 stdin, as under a UTF-8 locale, which -I keeps PYTHONIOENCODING from forcing.
         stdin = io.TextIOWrapper(io.BytesIO(b"\xff{"), encoding="utf-8", errors="strict")
@@ -250,16 +259,11 @@ class HookTest(unittest.TestCase):
         self.assertEqual(self.respond(self.repo, deadline=time.monotonic()),
                          f"Codebase map unavailable: the map for commit {self.head[:12]} is still building;"
                          " it goes on in the background and is ready at the next start")
-        # A build still running is a normal state: an info row, never an error; so is the spent deadline's git timeout.
+        # A build still running is a normal state: an info row, never an error.
         rows = self.log_rows("info.jsonl")
         for row in rows:
             row.pop("ts")
         self.assertEqual(rows, [{
-            "plugin": "flights", "version": "1.2.3", "level": "info", "event": "flight-folders-unread",
-            "msg": "the folders this worktree changed could not be read, so it gets the full map: `git rev-parse` took"
-                   " longer than 0s",
-            "where": "hook.py#flight_paths", "detail": {"toplevel": self.repo},
-        }, {
             "plugin": "flights", "version": "1.2.3", "level": "info", "event": "map-late",
             "msg": f"Codebase map unavailable: the map for commit {self.head[:12]} is still building; it goes on in the"
                    " background and is ready at the next start",
@@ -317,7 +321,7 @@ class HookTest(unittest.TestCase):
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
                               " git worktree list failed (exit 128): fatal: worktree list broke"},
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
-                              " `git rev-parse` took longer than 0s"},
+                              " `git worktree` took longer than 0s"},
         ])
 
     def test_slow_git_within_the_deadline_still_maps(self):

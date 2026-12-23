@@ -1,4 +1,4 @@
-"""Tests for codebase_map.build, the port of ponytail's map: each expected value below is upstream's own answer, captured
+"""Tests for codebase_map.build and render, the port of ponytail's map: each expected value below is upstream's own answer, captured
 once by running ponytail's hooks/ponytail-map.js (namesIn, its sort, buildMap) on the same input; FlightMapTest's alone
 are this plugin's own, flight_map having no ponytail counterpart."""
 
@@ -7,7 +7,7 @@ import shutil
 import tempfile
 import unittest
 
-from codebase_map import build
+from codebase_map import build, render
 
 
 class NamesInTest(unittest.TestCase):
@@ -86,7 +86,7 @@ class FlightMapTest(unittest.TestCase):
         ]
         for name, given, changed, want in rows:
             with self.subTest(name):
-                self.assertEqual(build.flight_map(given, changed), want)
+                self.assertEqual(render.flight_map(given, changed), want)
 
 
 if __name__ == "__main__":

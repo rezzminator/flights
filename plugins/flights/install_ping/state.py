@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import uuid
 
 ID_PATTERN = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
 VERSION_PATTERN = re.compile(r"^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]{1,32})?$")
@@ -70,6 +69,8 @@ def _read(path):
 
 def _scratch(path, content):
     """A complete 0600 file beside path (created with O_EXCL), and its name."""
+    import uuid  # here and in load_id: every hook reads the manifest version, few write a file
+
     scratch = f"{path}.tmp-{os.getpid()}-{uuid.uuid4().hex[:8]}"
     try:
         with os.fdopen(os.open(scratch, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
@@ -107,6 +108,8 @@ def write_file(path, content, mode=None):
 def load_id(path, warn):
     """(id, created): the stored id, or a new one when the file is missing (created exclusively, so two first runs
     keep one id) or does not hold a lowercase UUIDv4 (replaced; warn says why)."""
+    import uuid
+
     current = _read(path)
     if current is not None:
         if ID_PATTERN.match(current):
