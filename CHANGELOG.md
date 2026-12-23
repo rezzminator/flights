@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## Unreleased
+
+### Changed
+
+- CI runs on Go 1.27.5 and Claude Code 2.1.355 with current GitHub Actions.
+
 ## [2.9.1] — 2026-12-22
 
 ### Changed
