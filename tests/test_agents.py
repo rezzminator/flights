@@ -33,7 +33,7 @@ SONNET_FOREMAN_LINES = {
     # It has no SendMessage, so a critical decision leaves in its return.
     "tools": "tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, "
              "mcp__handoff-compaction__handoff_compaction, "
-             "mcp__handoff-compaction__look_back\n",
+             "mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask\n",
 }
 # The one body line that differs, the foreman's and the Sonnet foreman's ending of it.
 CRITICAL_ENDING = (", or that others will build on, goes to `SendMessage(to: \"main\")` with the choice you go on with; "
@@ -41,10 +41,11 @@ CRITICAL_ENDING = (", or that others will build on, goes to `SendMessage(to: \"m
 FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
 EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: high\n  parentTag: ignore\n"
 FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, SendMessage, "
-                 "mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back\n")
+                 "mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, "
+                 "mcp__thinking-harder__effort_ask\n")
 MARK_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/review/review.py mark {REPORT_PATH}"
 TRACETREE_CALL = "python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py"
-CHILD_TOOLS = r"(?m)^tools: Read, Grep, Glob, Bash(, mcp__handoff-compaction__(handoff_compaction|look_back))*$"
+EFFORT_ASK = "mcp__thinking-harder__effort_ask"
 
 
 def parts(path):
@@ -118,6 +119,20 @@ class FlightContractsTest(unittest.TestCase):
                 want = {"model": model, **({"effort": effort} if effort else {})}
                 self.assertEqual(tiers(agent(name)), want, f"{agent(name)}: tier")
 
+    def test_every_agent_can_ask_its_spawner_for_effort(self):
+        # The ask stands once, right after the handoff-compaction tools where the agent has them; an agent with no
+        # tools line inherits it. The buttons that move an agent's own effort are on no flights agent.
+        for name in AGENT_NAMES:
+            with self.subTest(name):
+                line = blocks(parts(agent(name))[0]).get("tools")
+                if line is None:
+                    continue
+                tools = line.removeprefix("tools: ").strip().split(", ")
+                self.assertEqual([t for t in tools if "effort" in t], [EFFORT_ASK], f"{agent(name)}: the ask alone, once")
+                compaction = [i for i, t in enumerate(tools) if t.startswith("mcp__handoff-compaction__")]
+                if compaction:
+                    self.assertEqual(tools.index(EFFORT_ASK), compaction[-1] + 1, f"{agent(name)}: the ask's place")
+
     def test_sonnet_foreman_carries_the_foreman_manual(self):
         foreman_head, foreman_body = parts(agent("foreman"))
         sonnet_head, sonnet_body = parts(agent("foreman-sonnet"))
@@ -126,7 +141,7 @@ class FlightContractsTest(unittest.TestCase):
                          f"{agent('foreman-sonnet')}: the body drifted from {agent('foreman')}")
         foreman, sonnet = blocks(foreman_head), blocks(sonnet_head)
         for name, keys in (("foreman", list(foreman)), ("foreman-sonnet", list(sonnet))):
-            # effortControl lets auto-effort steer it at a failing test run and starts it at its own effort whatever
+            # effortControl lets thinking-harder steer it at a failing test run and starts it at its own effort whatever
             # tag the dispatch carries; its tools line is the whole list it may call, with no Agent tool and no effort
             # buttons, only the ask to its parent.
             self.assertEqual(keys, FOREMAN_KEYS, f"{agent(name)}: frontmatter keys")
@@ -154,7 +169,7 @@ class FlightContractsTest(unittest.TestCase):
             with self.subTest(name):
                 head, body = parts(agent(name))
                 self.assertEqual(blocks(head)["tools"], tools + "mcp__handoff-compaction__handoff_compaction, "
-                                 "mcp__handoff-compaction__look_back\n", f"{agent(name)}: tools")
+                                 "mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask\n", f"{agent(name)}: tools")
                 self.assertIn(MARK_CALL, body, f"{agent(name)}: the judgment goes through the plugin's kit")
                 self.assertNotRegex(body, r"/(Users|home)/", f"{agent(name)}: no machine-absolute path")
 

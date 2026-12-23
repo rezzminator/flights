@@ -2,7 +2,7 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
-## Unreleased
+## [Unreleased]
 
 ### Added
 
@@ -12,6 +12,8 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Changed
 
+- The auto-effort plugin is now thinking-harder: the foremen's tool is `mcp__thinking-harder__effort_ask`. A host still running auto-effort leaves them without the ask until it updates that plugin.
+- Every flights agent, not the two foremen alone, lists `effort_ask`, so each can ask the loop that spawned it for more reasoning effort; nothing changes until that loop grants it.
 - CI runs on Go 1.27.5 and Claude Code 2.1.355 with current GitHub Actions.
 - `flights:lander` and `flights:reviewer` run on Sonnet and judge what `review` found instead of spawning reviewers.
 - in Claude Code, `flights:foreman`, `flights:foreman-sonnet` and `flights:lander` no longer receive the codebase map; their Codex roles still do.

@@ -7,7 +7,7 @@ effortControl:
   floor: medium
   ceiling: high
   parentTag: ignore
-tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, SendMessage, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back
+tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, SendMessage, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask
 ---
 
 You turn one request into tested code, by your own hand, where your parent points you. Git is read-only for you. After you, a lander has the whole change read by many reviewers and runs the full gate: your part is every acceptance row built and proven, not a review.

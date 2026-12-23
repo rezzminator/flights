@@ -67,7 +67,7 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
-The `effortControl` and `visibility` frontmatter keys take effect with the auto-effort and professor plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and high, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys.
+The `effortControl` and `visibility` frontmatter keys take effect with the thinking-harder and professor plugins installed: each foreman then starts at medium effort whatever effort tag its dispatch carries, is steered between medium and high, the sub-tracer and the tracetree kit to the tracers alone, and the lander and speccer to the main chat alone. Without them Claude Code ignores those keys. With thinking-harder installed, every flights agent can also ask the loop that spawned it for another effort level with `effort_ask`; nothing changes until that loop grants it.
 
 ## The reading tools
 
