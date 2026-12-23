@@ -21,7 +21,7 @@ An agent that does not know what a codebase already holds writes a second copy o
 ## Quick start
 
 ```sh
-claude plugin marketplace add rezzminator/flights
+claude plugin marketplace add rezzminator/professor
 claude plugin install flights@professor
 ```
 
@@ -31,10 +31,10 @@ Optional: to send no anonymous install count, set `FLIGHTS_INSTALL_PING_OFFLINE=
 
 ## Codex
 
-The same plugin installs in Codex (0.177 or later), no Professor needed:
+The same plugin installs in Codex (0.177 or later) from the same marketplace, no Professor install needed:
 
 ```sh
-codex plugin marketplace add rezzminator/flights
+codex plugin marketplace add rezzminator/professor
 codex plugin add flights@professor
 ```
 
