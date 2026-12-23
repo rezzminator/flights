@@ -45,14 +45,15 @@ class ScoutTest(GoldenCase, unittest.TestCase):
     def test_a_range_past_the_end_of_its_file_is_left_out(self):
         repo = self.repository()
         repo.run("scout/scout.py", "seek", repo.root, repo.out, f"{repo.folder}/brief.md")
-        repo.answer(read1_1="KEEP app/calc.py:900-910 · EDIT · gone\n")
+        repo.answer(read1_1="KEEP app/calc.py:900-910 · EDIT · gone\nKEEP app/use.py:4-5 · EDIT · kept\n")
         for verb in ("read", "more", "check"):
             ran = repo.run("scout/scout.py", verb, repo.out)
             self.assertEqual(ran.returncode, 0, ran.stderr)
         repo.answer(check1="OPEN app/calc.py:900 · past it\n")
         ran = repo.run("scout/scout.py", "lines", repo.out)
-        self.assertEqual((ran.returncode, ran.stdout),
-                         (0, "# The lines of the repository this request needs, as they stand on disk; 0 files\n\n"), ran.stderr)
+        self.assertEqual((ran.returncode, ran.stdout.split("\n")[:3]),
+                         (0, ["# The lines of the repository this request needs, as they stand on disk; 1 files", "",
+                              "=== app/use.py (5 lines)"]), ran.stderr)
 
     def test_an_entry_longer_than_a_page_is_cut_over_pages(self):
         body = "".join(f"value_{n} = '{'x' * 380}'\n" for n in range(200))
@@ -62,6 +63,26 @@ class ScoutTest(GoldenCase, unittest.TestCase):
         ran = repo.run("scout/scout.py", "lines", repo.out)
         pages = ran.stdout.rstrip("\n").split("\f")
         self.assertEqual([len(page) <= 46_000 for page in pages], [True, True], [len(page) for page in pages])
+        held = [int(n) for n in re.findall(r"(?m)^ *\d+ \| value_(\d+) = ", "".join(pages))]
+        self.assertEqual(held, list(range(200)))
+
+    def test_what_show_printed_stays_on_record(self):
+        repo = self.repository()
+        record = f"{repo.out}/seen.json"
+        repo.run("show/show.py", repo.root, "app/use.py", "--seen", record)
+        repo.write({"plan.json": json.dumps({"root": repo.root, "brief": BRIEF}),
+                    "places.json": json.dumps([[["app/calc.py", 1, 2, ["EDIT all"]]], []])}, repo.out)
+        repo.run("scout/scout.py", "lines", repo.out, record)
+        with open(record, encoding="utf-8") as handle:
+            self.assertEqual([row[:3] for row in json.load(handle)], [["app/use.py", 1, 5], ["app/calc.py", 1, 2]])
+
+    def test_a_large_file_asked_for_is_named(self):
+        repo = self.repository({"app/big.py": "x = 1\n" * 40_000})
+        repo.write({"plan.json": json.dumps({"root": repo.root, "brief": BRIEF, "defs": {}, "opened": {}}),
+                    "places.json": "[[], []]"}, repo.out)
+        repo.answer(read1_1="OPEN app/big.py\n")
+        repo.run("scout/scout.py", "more", repo.out)
+        self.assertEqual(self.pages(repo)[-1].split("\n")[-1], "NOT READ, no room: app/big.py")
 
     def test_no_answer_keeps_no_line(self):
         repo = self.repository()
@@ -88,6 +109,10 @@ class ScoutTest(GoldenCase, unittest.TestCase):
         ran = repo.run("scout/scout.py", "more", repo.out)
         self.assertEqual(json.loads(ran.stdout)["say"], "1 more files, 0 definitions", ran.stderr)
         self.assertEqual(self.pages(repo)[-1].split("\n")[-1], "NOT READ, no room: app/huge.py")
+        with open(f"{repo.out}/plan.json", encoding="utf-8") as handle:
+            opened = sorted(json.load(handle)["opened"]["app/long.py"])
+        self.assertEqual((opened[0][0], opened[-1][1], [a for (_, b), (a, _) in zip(opened, opened[1:]) if a > b + 1]),
+                         (1, 90_000, []))
 
     def test_the_thirteenth_file_asked_for_is_named(self):
         repo = self.repository({f"app/f{n:02}.py": "x = 1\n" for n in range(13)})
@@ -130,6 +155,27 @@ class ScoutTest(GoldenCase, unittest.TestCase):
             1, "", "Traceback (most recent call last):",
             "FAILED read: TypeError: list indices must be integers or slices, not str"), ran.stderr)
 
+    def test_a_name_a_checker_asks_for_is_looked_up_near_what_is_kept(self):
+        def body(name):
+            return f"def {name}():\n    return 1\n"
+
+        repo = self.repository({
+            "app/kept.py": body("kept_one"), "app/beside.py": body("near_name"), "far/a.py": body("near_name"),
+            "far/b.py": body("near_name"), "lib/a.py": body("twice_name"), "lib/b.py": body("twice_name"),
+            **{f"pkg{n}/x.py": body("shared_name") for n in range(3)}})
+        repo.write({"plan.json": json.dumps({"root": repo.root, "brief": BRIEF}),
+                    "places.json": json.dumps([[["app/kept.py", 1, 2, ["EDIT all"]]], []])}, repo.out)
+        repo.answer(check1="OPEN near_name · the fixtures P1 uses\nOPEN twice_name · beside P1 and P9\n"
+                           "OPEN shared_name · defines what P1 uses\nOPEN nowhere_name · gone\n")
+        said = "\n".join(self.pages(repo))
+        self.assertEqual(sorted(re.findall(r"(?m)^=== (\S+)", said)),
+                         ["app/beside.py", "app/kept.py", "lib/a.py", "lib/b.py"])
+        self.assertIn("\nNEED 1-2 the fixtures app/kept.py:1-2 uses\n", said)
+        self.assertIn("\nNEED 1-2 beside app/kept.py:1-2 and P9\n", said)
+        self.assertEqual(said.split("# Named too, not shown\n")[1].rstrip("\n").split("\n"),
+                         ["pkg0/x.py:1-2 defines what app/kept.py:1-2 uses",
+                          "pkg1/x.py:1-2 defines what app/kept.py:1-2 uses"])
+
     def test_long_output_goes_over_pages(self):
         body = "".join(f"    value_{n} = '{'x' * 180}'\n" for n in range(150))
         files = {f"app/{name}.py": f"def {name}():\n{body}" for name in ("first", "second")}
@@ -141,8 +187,8 @@ class ScoutTest(GoldenCase, unittest.TestCase):
         pages = ran.stdout.rstrip("\n").split("\f")
         self.assertEqual([page.split("\n")[:3] for page in pages], [
             ["# The lines of the repository this request needs, as they stand on disk; 2 files", "",
-             "=== app/first.py (152 lines)"],
-            ["", "=== app/second.py (152 lines)", "EDIT 1-151 all of it"]])
+             "=== app/first.py (151 lines)"],
+            ["", "=== app/second.py (151 lines)", "EDIT 1-151 all of it"]])
         self.assertEqual(pages[1].split("\n")[-3:], ["", "# Named too, not shown", "app/first.py:3-4 left over"])
 
 

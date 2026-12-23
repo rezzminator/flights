@@ -4,6 +4,7 @@ the scout kit marks with it what its reader has been shown.
 
 shapes.py  what a definition looks like: the line that opens one, where it ends
 """
+import functools
 import json
 import os
 import re
@@ -16,12 +17,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "review")]
 
 from shapes import OUTLINE, argument, block, definition  # noqa: E402
-from textfile import disk  # noqa: E402
+from textfile import disk as _disk  # noqa: E402
+
+disk = functools.cache(_disk)  # one call, one read of each file: what is recorded as shown is what was printed
 
 USAGE = """show.py ROOT NAME|PATH[:A-B] … : the code behind names, in one call.
 
 NAME     every definition of it whole (function, method, class, type, constant), its uses one line each, tests apart
-PATH     a file: whole when short, else its outline (line: definition); PATH:A-B those lines
+PATH     a file: whole when short, else its outline (line definition); PATH:A-B those lines
 --max N      characters printed, default 28000; what did not fit is named with its lines
 --seen FILE  the places its reader has already been shown, [[path, first, last, checksum]]: named, not printed again while they stand as they did; the new ones are added
 """
@@ -89,7 +92,7 @@ class Answer:
 def show_path(answer, root, path, span):
     """The lines asked for, a short file whole, a long one as its outline."""
     lines = disk(root, path)
-    total = len(lines) - (lines[-1:] == [""])
+    total = len(lines)
     if span:
         first, last = int(span[0]), int(span[1])
         if 1 <= first <= min(last, total):

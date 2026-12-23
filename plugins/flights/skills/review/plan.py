@@ -13,7 +13,16 @@ from textfile import read, write
 # Characters. A reader finds more in a small pack; a large change takes larger ones, so the readers grow slower than the
 # change.
 LARGE, SMALL, TWINS, TESTPACK, PAIRED, SHOWN, ONCE, BEYOND = 40_000, 20_000, 6_000, 36_000, 90_000, 60_000, 240_000, 140_000
-READ_USABLE = r"^\W*C\d+ · |NONE"  # an answer holding neither has no entry in it
+READ_USABLE = r"^\W*(?:C\d+ · |NONE\b)|\bNONE\W*$"  # an answer holding neither has no entry in it
+
+
+# What a question asks about, in the few words a lost one is named by.
+ABOUT = {"request": "what the request asks for", "wiring": "whether what is new is connected",
+         "order": "what may happen between two lines", "state": "what the change leaves behind",
+         "claims": "whether its sentences are true and what it costs", "mutation": "what the tests would miss",
+         "seams": "whether the parts fit each other", "left": "removed names still treated as current",
+         "outside": "what was forgotten outside the change"}
+NAMED = 5  # files of its pack a question is named with
 
 
 def plan(worktree, base, out, intents):
@@ -40,6 +49,7 @@ def plan(worktree, base, out, intents):
         path = f"{out}/packs/outside.txt"
         write(path, f"{head}\n\n# Places outside the change\n\n{beyond}\n")
         asks.append({"id": "outside-1", "prefix": path, "ask": OUTSIDE})
+    _describe(asks)
     write(f"{out}/intent.txt", head)
     write(f"{out}/system.txt", READ)
     code_packs = [name for name in packs if name.startswith("code")]
@@ -50,6 +60,27 @@ def plan(worktree, base, out, intents):
     say = (f"{len(changed.names)} files, {len([name for name in packs if name[0] == 'c'])} code parts, "
            f"{len(groups)} test parts, {len(removed)} rows of removed names; unread: {', '.join(changed.unread) or 'none'}{not_read}")
     return {"system": f"{out}/system.txt", "asks": asks, "say": say, "usable": READ_USABLE}
+
+
+def _describe(asks):
+    """Gives each ask `about`: what it asks, and the files of its pack. No reader is sent it."""
+    carried = []  # the file a piece of the whole change goes on with, when it starts inside one
+    for ask in asks:
+        kind = re.match(r"[a-z]+", ask["id"])[0]
+        pack = read(ask["prefix"])
+        if kind in ("left", "outside"):
+            body = pack.split("\n# Places outside the change\n\n", 1)[-1]
+            files = re.findall(r"(?m)^== (\S+)", body)
+        else:
+            body = pack.split("\n# Your part of the change\n\n", 1)[-1]
+            body = body.split("\n# The production change these tests drive", 1)[0]
+            files = re.findall(r"(?m)^=== (.+?)(?: \(new file\))?(?: \(continued\))?$", body)
+            if kind == "seams":
+                files = files if body.startswith("=== ") else carried + files
+                carried = files[-1:]
+        files = list(dict.fromkeys(files))
+        more = f" +{len(files) - NAMED}" if len(files) > NAMED else ""
+        ask["about"] = ABOUT[kind] + (f" in {', '.join(files[:NAMED])}{more}" if files else "")
 
 
 def _texts(worktree, base, changed):

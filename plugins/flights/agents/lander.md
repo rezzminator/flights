@@ -25,7 +25,7 @@ One call: `git -C {WORKTREE} rev-parse HEAD {TARGET}^{commit}; git -C {WORKTREE}
 
 ## 1. Read
 
-Call `mcp__flights__review` with WORKTREE, BASE and REPORT_PATH, plus `intent_files` when INTENT is paths. It answers in one to six minutes with the findings `F1…`, already written to REPORT_PATH: `FAIL` what goes wrong, `BY` the line that lets it happen, `×n` how many readers saw it, `OPEN` what they could not decide.
+Call `mcp__flights__review` with WORKTREE, BASE and REPORT_PATH, plus `intent_files` when INTENT is paths. It answers in one to six minutes with the findings `F1…`, already written to REPORT_PATH: `FAIL` what goes wrong, `BY` the line that lets it happen, `×n` how many readers saw it, `OPEN` what they could not decide. A `LOST` question is one nobody answered: read the files it names for it yourself, or name it under RESIDUALS.
 
 A change in submodules takes one call per repository, all in one message: the submodule's folder as worktree, the commit BASE pins for it (`git -C {WORKTREE} ls-tree {BASE} {path}`) as base, and its own report beside the first (`review-{submodule}.md`). A NOT READ on the READ line names one you missed.
 
@@ -56,7 +56,7 @@ M
 
 ## 4. Gate
 
-Every suite each touched project's testing manual defines runs once, started together in the background: `rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc`. Wait with `mcp__flights__wait-4-min` and their logs, alone in its message, again while one is RUNNING; without that tool: `timeout 170 bash -c 'until [ -s "$1" ]; do sleep 5; done; cat "$1"; tail -n 15 "$2"' _ {log}.rc {log}` (Bash `timeout` 175000). Two waits in one message outlast the prompt cache and bill your whole context again.
+Every suite each touched project's testing manual defines runs once, started together in the background: `rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc`, `{log}` a name no earlier run used. Wait with `mcp__flights__wait-4-min` and their logs, alone in its message, again while one is RUNNING; without that tool: `timeout 170 bash -c 'until [ -s "$1" ]; do sleep 5; done; cat "$1"; tail -n 15 "$2"' _ {log}.rc {log}` (Bash `timeout` 175000). Two waits in one message outlast the prompt cache and bill your whole context again.
 
 A red is yours, inside the change or outside it: read its log to the cause, fix it, green its own tests with the affected-test command, then rerun that suite, until all are green. Only a red with no honest fix, one needing the owner's decision or a suite that cannot run here stops short.
 

@@ -2,6 +2,7 @@
 `report` and `mark` print and write."""
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -10,7 +11,9 @@ from tests.reading import CHANGE, KITS, UNTRACKED, GoldenCase, Repository
 sys.path.insert(0, str(KITS / "review"))
 import inventory  # noqa: E402
 from far import Far  # noqa: E402
-from layout import around_claims  # noqa: E402
+from layout import around_claims, places_around  # noqa: E402
+from plan import READ_USABLE  # noqa: E402
+from settle import verdicts  # noqa: E402
 
 UNKNOWN_BASE = ("FAILED plan: ValueError: git diff --name-status --no-renames " + "0" * 40 +
                 ": fatal: bad object " + "0" * 40 + "\n")
@@ -109,6 +112,11 @@ class ReviewTest(GoldenCase, unittest.TestCase):
         for number, judged in enumerate(kept, 1):
             with open(f"{repo.out}/review.{number}.md", encoding="utf-8") as handle:
                 self.assertEqual(handle.read(), judged)
+        # A finding of the lander's own is a judgment too, and the answer says where it went.
+        repo.run("review/review.py", "mark", path, stdin="NEW LOW app/use.py:5 a word\n")
+        ran = repo.run("review/review.py", "report", repo.out, path)
+        self.assertEqual(ran.stdout.rstrip("\n").split("\n")[-1],
+                         f"The judged report that stood at {path} is now {repo.out}/review.3.md.", ran.stderr)
 
     def test_a_change_of_tests_alone(self):
         repo = self.repository({"tests/test_calc.py": CHANGE["tests/test_calc.py"]})
@@ -170,6 +178,17 @@ class ReviewTest(GoldenCase, unittest.TestCase):
                 pack = handle.read()
             self.assertEqual([line for line in pack.split("\n") if line.startswith("=== ")], ["=== .gitmodules", "=== app/use.py"], pack)
 
+    def test_each_question_names_what_it_asks_about_and_its_files(self):
+        repo = Repository({f"f{n}.py": "x = 1\n" for n in range(7)})
+        self.addCleanup(repo.close)
+        repo.write({f"f{n}.py": "x = 2\n" for n in range(7)})
+        repo.write({"tests/test_f0.py": "def test_x():\n    assert 1\n"})
+        ran = repo.run("review/review.py", "plan", repo.root, repo.base, repo.out)
+        about = {ask["id"]: ask["about"] for ask in json.loads(ran.stdout)["asks"]}
+        files = "f0.py, f1.py, f2.py, f3.py, f4.py +2"
+        self.assertEqual((about["request-code1"], about["mutation1-tests1"]),
+                         (f"what the request asks for in {files}", "what the tests would miss in tests/test_f0.py"))
+
     def test_a_reason_with_a_backslash_is_written_as_it_stands(self):
         repo = self.repository()
         listed = "\n\n".join(finding(number, place) for number, place in ((1, "a.py:1"), (2, "b.py:1")))
@@ -203,7 +222,28 @@ class ReviewTest(GoldenCase, unittest.TestCase):
                       "1 fell and 2 stayed undecided", ran.stdout)
         with open(f"{repo.out}/dropped.txt", encoding="utf-8") as handle:
             undecided = handle.read().split("# Undecided: LOW, or seen by one reader\n\n")[1]
-        self.assertEqual(undecided, "a.py:20 · MEDIUM OPEN ×1 · FAIL unsure.\na.py:30 · MEDIUM OPEN ×1 · claim 3\n")
+        self.assertEqual(undecided, "a.py:20 · MEDIUM OPEN ×1 · FAIL unsure.\na.py:30 · MEDIUM OPEN ×1 · claim 3 "
+                                    "BY no second reader decided it: read the code\n")
+
+    def test_a_reader_answer_is_one_with_a_claim_or_none(self):
+        for said, taken in (("C1 · SURE · a.py:1", True), ("NONE: nothing.", True), ("I found NONE.", True),
+                            ("NONE of this can be decided yet", True), ("I checked NONE of the callers yet", False)):
+            with self.subTest(said):
+                self.assertEqual(bool(re.search(READ_USABLE, said, re.M)), taken)
+
+    def test_an_entry_over_two_files_keeps_the_claims_of_its_own(self):
+        repo = self.repository()
+        claims = {f"K{n}": {"file": name, "line": 1} for n, name in ((1, "a.py"), (2, "b.py"))}
+        repo.answer(settle1="REAL · LOW · K1, K2 · a.py:1\nFAIL both.\n")
+        keep, _, seen = verdicts(repo.out, "settle", claims)
+        self.assertEqual((keep[0]["claims"], sorted(seen)), (["K1"], ["K1"]))
+
+    def test_lines_deleted_at_the_end_stay_with_their_place(self):
+        repo = Repository({"long.py": "".join(f"v{n} = {n}\n" for n in range(200))})
+        self.addCleanup(repo.close)
+        repo.write({"long.py": "".join(f"v{n} = {n}\n" for n in range(198))})
+        self.assertNotIn("v199 = 199", places_around(repo.root, repo.base, [("long.py", 1)], 100_000))
+        self.assertIn("v199 = 199", places_around(repo.root, repo.base, [("long.py", 198)], 100_000))
 
     def test_a_removed_file_whose_name_starts_with_a_digit_is_reported(self):
         repo = Repository({"2fa_setup.py": "x = 1\n", "12345.py": "y = 1\n", "use.txt": "see 2fa_setup and 12345\n"})
@@ -234,10 +274,13 @@ class ReviewTest(GoldenCase, unittest.TestCase):
         far.defs["aaa_name"] = [("w.py", 8)]
         far.uses["aaa_name"] = ["w.py:16: a"]
         self.assertEqual(far.text(["aaa_name"], "w.py", 700, True).split("\n")[0], "== w.py:7-25 (names aaa_name)")
+        self.assertEqual(far.text(["aaa_name"], "w.py", 10_000, True).split("\n")[:2],
+                         ["== w.py:8-40", "     8 | def aaa_name():"])
 
     def test_the_names_a_text_leans_on_come_in_the_order_it_writes_them(self):
         names = [f"{word}_name" for word in ("zeta", "alpha", "mu", "beta", "omega", "kappa", "delta", "iota")]
-        self.assertEqual(Far(".").names(f"`{' '.join(names)}`", ""), names)
+        written = " ".join(f"`{name}`" for times, name in enumerate(names, 1) for _ in range(times))
+        self.assertEqual(Far(".").names(written, ""), names[::-1])
 
     def test_a_long_line_a_removed_comment_and_a_non_ascii_name_are_read(self):
         repo = Repository({"q.sql": "-- old_total_rows\nselect 1;\n", "use.py": "old_total_rows = 1\n", "café.py": "A = 1\n"})

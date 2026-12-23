@@ -11,8 +11,8 @@ Rename `scale` to `scaled` in app/calc.py and keep double_all() working.
 
 # Files that mention its words
 
-- app/calc.py (8 lines) · scale
-- app/use.py (6 lines) · double_all, scale
+- app/calc.py (7 lines) · scale
+- app/use.py (5 lines) · double_all, scale
 
 # Outline of the likeliest
 
@@ -45,7 +45,7 @@ Rename `scale` to `scaled` in app/calc.py and keep double_all() working.
 
 # Files
 
-=== app/calc.py:1-8 of 8 lines
+=== app/calc.py:1-7 of 7 lines
      1 | def scale(value):
      2 |     return value * 2
      3 | 
@@ -53,23 +53,20 @@ Rename `scale` to `scaled` in app/calc.py and keep double_all() working.
      5 | def total(values):
      6 |     """The sum of what `scale` was given."""
      7 |     return sum(values)
-     8 | 
 
-=== app/use.py:1-6 of 6 lines
+=== app/use.py:1-5 of 5 lines
      1 | from app.calc import scale
      2 | 
      3 | 
      4 | def double_all(values):
      5 |     return [scale(value) for value in values]
-     6 | 
 
-=== tests/test_calc.py:1-6 of 6 lines
+=== tests/test_calc.py:1-5 of 5 lines
      1 | from app.calc import total
      2 | 
      3 | 
      4 | def test_total():
      5 |     assert total([1, 2]) == 3
-     6 | 
 
 
 
@@ -85,13 +82,12 @@ Rename `scale` to `scaled` in app/calc.py and keep double_all() working.
 
 # Files
 
-=== app/main.py:1-4 of 4 lines
+=== app/main.py:1-3 of 3 lines
      1 | from app.old import legacy_helper
      2 | 
      3 | print(legacy_helper())
-     4 | 
 
-=== app/old.py:1-2 of 3 lines
+=== app/old.py:1-2 of 2 lines
      1 | def legacy_helper():
      2 |     return 1
 
@@ -129,7 +125,7 @@ NEED 4-5 the caller
 $ scout/scout.py lines OUT OUT/seen.json -> 0
 # The lines of the repository this request needs, as they stand on disk; 3 files
 
-=== app/calc.py (8 lines)
+=== app/calc.py (7 lines)
 EDIT 1-2 rename it
 NEED 5-7 its body
      1 | def scale(value):
@@ -140,13 +136,13 @@ NEED 5-7 its body
      6 |     """The sum of what `scale` was given."""
      7 |     return sum(values)
 
-=== app/main.py (4 lines)
+=== app/main.py (3 lines)
 NEED 1-3 the other caller
      1 | from app.old import legacy_helper
      2 | 
      3 | print(legacy_helper())
 
-=== tests/test_calc.py (6 lines)
+=== tests/test_calc.py (5 lines)
 NEED 4-5 drives total
      4 | def test_total():
      5 |     assert total([1, 2]) == 3
@@ -155,12 +151,10 @@ NEED 4-5 drives total
 --- seen.json
 [["app/calc.py", 1, 7, 1924130373], ["app/main.py", 1, 3, 4202025584], ["tests/test_calc.py", 4, 5, 2899447679]]
 $ show/show.py ROOT app/calc.py --seen OUT/seen.json -> 0
-== app/calc.py:1-8
-      … 1-7: you have these lines
-    8 
+== app/calc.py:1-7: you have these lines
 
 $ show/show.py ROOT app/calc.py --seen OUT/seen.json -> 0
-== app/calc.py:1-8
+== app/calc.py:1-7
     1 def scaled(value):
     2     return value * 2
     3 
@@ -168,4 +162,3 @@ $ show/show.py ROOT app/calc.py --seen OUT/seen.json -> 0
     5 def total(values):
     6     """The sum of what `scale` was given."""
     7     return sum(values)
-    8 

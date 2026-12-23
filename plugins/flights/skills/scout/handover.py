@@ -2,6 +2,7 @@
 import collections
 import glob
 import json
+import os
 import re
 
 import show
@@ -24,14 +25,15 @@ def lines(out, seen=None):
     answers = [read(path) for path in sorted(glob.glob(f"{out}/answers/check*.txt"))]
     held = {(path, first, last): why for path, first, last, why in at}
     ranges = _staying(at, answers)
-    extra, spare = _missing(root, files, answers)
+    extra, spare, strangers = _missing(root, files, answers, at, ranges + left)
     edited = [one for one in ranges if _edits(held[(one[0], one[1], one[2])])]
     rest = [one for one in ranges if one not in edited]
     at, over = places(root, edited + extra + rest + spare, SHOWN)
-    left = [[*one[:4], one[4] or (held.get((one[0], one[1], one[2])) or [""])[0]] for one in left + over]
+    left = [[*one[:4], one[4] or (held.get((one[0], one[1], one[2])) or [""])[0]] for one in left + over + strangers]
     if seen:
-        write(seen, json.dumps([[path, first, last, show.mark(disk(root, path), first - 1, last - 1)]
-                                for path, first, last, _ in at]))
+        before = json.loads(read(seen)) if os.path.exists(seen) else []  # what `show` printed stays on record
+        write(seen, json.dumps(before + [[path, first, last, show.mark(disk(root, path), first - 1, last - 1)]
+                                         for path, first, last, _ in at]))
     return "\f".join(_pages(root, at, held, left, _unread(root, plan, at)))
 
 
@@ -42,8 +44,7 @@ def _unread(root, plan, shown):
     total = {}
     for path, first, last in plan.get("unread", []):
         if path not in total:
-            text = disk(root, path)
-            total[path] = len(text) - (text[-1:] == [""])
+            total[path] = len(disk(root, path))
         gone[path].update(range(first, min(last, total[path]) + 1))
     out = []
     for path, missing in gone.items():
@@ -70,23 +71,34 @@ def _staying(at, answers):
             if n not in gone or _edits(why) and last - first < SHORT]
 
 
-def _missing(root, files, answers):
-    """The ranges the checkers asked for: those that fit REACH lines, shortest first, and the spare ones."""
+def _missing(root, files, answers, at, kept):
+    """The ranges the checkers asked for: those that fit REACH lines, shortest first, the spare ones, and the
+    definitions of a name that may be anyone's: many in the tree, none in or beside a file with a kept place."""
+
+    def place(label):
+        number = int(label[1])
+        return "{}:{}-{}".format(*at[number - 1][:3]) if 0 < number <= len(at) else label[0]
+
     names = {}
     extra = []
     for text in answers:
         for line in text.split("\n"):
             match = re.match(r"^\W*OPEN (.*?)(?:\s·\s*(.*))?$", line)
             if match:
-                _asked(root, files, match[1], match[2] or "", names, extra)
+                why = re.sub(r"\bP(\d+)\b", place, match[2] or "")  # the builder never sees those labels
+                _asked(root, files, match[1], why, names, extra)
     far = Far(root)
     if names:
-        far.find(list(names)[:40])
+        far.find(list(names))
+    folders = {os.path.dirname(one[0]) for one in kept}
+    strangers = []
     for name, why in names.items():
         where = sorted(set(far.defs.get(name, ())), key=lambda spot: (bool(TEST.search(spot[0])), spot))
-        for path, number in where[:2]:
+        close = [spot for spot in where if os.path.dirname(spot[0]) in folders]
+        into = extra if close or len(where) <= 2 else strangers
+        for path, number in (close or where)[:2]:
             first, last = block(disk(root, path), number - 1, 160)
-            extra.append([path, first + 1, last + 1, "NEED", why])
+            into.append([path, first + 1, last + 1, "NEED", why])
     extra.sort(key=lambda one: one[2] - one[1])
     total = 0
     spare = []
@@ -95,7 +107,7 @@ def _missing(root, files, answers):
         if total > REACH:
             extra.remove(one)
             spare.append(one)
-    return extra, spare
+    return extra, spare, strangers
 
 
 def _asked(root, files, opened, why, names, extra):
@@ -125,7 +137,7 @@ def _asked(root, files, opened, why, names, extra):
 
 
 def _fitting(text, most):
-    """An entry longer than a page, cut at line ends into pieces that each fit one."""
+    """An entry longer than a page, cut into pieces that each fit one: at line ends, mid-line where none fits."""
     while len(text) > most:
         cut = text.rfind("\n", 1, most)
         cut = cut if cut > 0 else most

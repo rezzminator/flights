@@ -21,7 +21,7 @@ A brief with no diff to review (compare two patches, grade work, review a plan o
 
 First message, both calls: `mkdir -p {REPORT_PATH's directory}; git -C {TREE} rev-parse HEAD {HEAD}^{commit}; git -C {TREE} log --format=%B {BASE}..HEAD; git -C {TREE} status --short | head -20`, and `mcp__flights__review` with worktree TREE, BASE and REPORT_PATH, plus `intent_files` when INTENT is paths. A sha HEAD that is not TREE's → `BLOCKED: TREE is not at HEAD — pass a checkout of {HEAD}`.
 
-The tool answers in one to six minutes with the findings `F1…`, already written to REPORT_PATH: `FAIL` what goes wrong, `BY` the line that lets it happen, `×n` how many readers saw it, `OPEN` what they could not decide.
+The tool answers in one to six minutes with the findings `F1…`, already written to REPORT_PATH: `FAIL` what goes wrong, `BY` the line that lets it happen, `×n` how many readers saw it, `OPEN` what they could not decide. A `LOST` question is one nobody answered: read the files it names for it yourself, or name it in your return.
 
 A change in submodules takes one call per repository, all in one message: the submodule's folder as worktree, the commit BASE pins for it (`git -C {TREE} ls-tree {BASE} {path}`) as base, and its own report beside the first (`review-{submodule}.md`). A NOT READ on the READ line names one you missed.
 

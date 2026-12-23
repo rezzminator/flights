@@ -1,5 +1,5 @@
 $ review/review.py plan ROOT BASE OUT FOLDER/intent.md -> 0
-{"system": "OUT/system.txt", "say": "4 files, 1 code parts, 1 test parts, 1 rows of removed names; unread: none", "usable": "^\\W*C\\d+ \u00b7 |NONE"}
+{"system": "OUT/system.txt", "say": "4 files, 1 code parts, 1 test parts, 1 rows of removed names; unread: none", "usable": "^\\W*(?:C\\d+ \u00b7 |NONE\\b)|\\bNONE\\W*$"}
 request-code1 · OUT/packs/code1.txt · 'Does the code do each thing the request asks and e'
 wiring-code1 · OUT/packs/code1.txt · 'Is everything new actually connected, everywhere, '
 order-code1 · OUT/packs/code1.txt · 'Can something happen between two lines that makes '
@@ -98,7 +98,6 @@ LEFT legacy_helper · 2 hits in 1 files · 0 in history files · app/main.py:1,3
      1 | from app.old import legacy_helper
      2 | 
      3 | print(legacy_helper())
-     4 | 
 
 --- change.txt
 === app/calc.py
@@ -145,7 +144,6 @@ Rename scale to scaled and drop the old helper.
      5 | def total(values):
      6 |     """The sum of what `scale` was given."""
      7 |     return sum(values)
-     8 | 
 
 # Other code the claims name, as it stands on disk
 
@@ -182,7 +180,6 @@ Rename scale to scaled and drop the old helper.
      3 | 
      4 | def double_all(values):
      5 |     return [scale(value) for value in values]
-     6 | 
 
 # Other code the claims name, as it stands on disk
 
@@ -237,7 +234,7 @@ Rename scale to scaled and drop the old helper.
 # Other code the claims name, as it stands on disk
 
 
-== app/calc.py:1-8 (names scale)
+== app/calc.py:1-7 (names scale)
      1 | def scaled(value):
      2 |     return value * 2
      3 | 
@@ -245,14 +242,12 @@ Rename scale to scaled and drop the old helper.
      5 | def total(values):
      6 |     """The sum of what `scale` was given."""
      7 |     return sum(values)
-     8 | 
-== app/use.py:1-6 (names scale)
+== app/use.py:1-5 (names scale)
      1 | from app.calc import scale
      2 | 
      3 | 
      4 | def double_all(values):
      5 |     return [scale(value) for value in values]
-     6 | 
 
 # The claims
 
@@ -283,7 +278,6 @@ $ review/review.py report OUT OUT/review.md -> 0
      3 | 
      4 | def double_all(values):
      5 |     return [scale(value) for value in values]
-     6 | 
 # 2 findings stand after a check against the code (×n: how many readers brought it); 0 fell and 1 stayed undecided: OUT/dropped.txt
 
 app/calc.py

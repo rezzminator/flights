@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code';
-import { answer, briefOf, nothingSpent, script, spentLine, spentOf, withSpent, type Round } from './ask.ts';
+import { answer, briefOf, keep, nothingSpent, script, spentLine, spentOf, withSpent, type Round } from './ask.ts';
 import { logRow, said } from './plugin-log.ts';
 
 // The `scout` tool: from a request to the lines of the repository its builder needs, in one call. skills/scout/scout.py does
@@ -10,6 +10,7 @@ const NAME = 'scout';
 const TOOL = `mcp__flights__${NAME}`;
 const STEPS = 'scout/scout.py';
 const SHOWN = 46_000; // characters one `show` prints: past 50,000 Claude Code hands the builder a file to open instead
+const SCOUT_MS = 18 * 60_000; // one scouting: Claude Code ends a plugin's tool after 20 minutes and keeps nothing of it
 const BUILDERS = ['flights:foreman', 'flights:foreman-sonnet']; // the agents that are offered it
 
 const DESCRIPTION = `Reads the repository for your request: small readers open every file it touches and keep the lines you need: the places to edit, the contracts and patterns behind them, the tests to extend, the sentences that become untrue. One call, one to two minutes. Returns those lines with their numbers, as they stand on disk, then the places that did not fit. A long answer has a second page and a third: ask for \`page: 2\` in the same message as the first.
@@ -30,17 +31,21 @@ const answers = new Map<string, { pages: Promise<string[]>; isRead: boolean }>()
 const showing = new Map<string, Promise<unknown>>(); // the last `show` of each seen file: they run one after another, or one loses the other's record
 
 async function scouting($: EngineInterface, worktree: string, request: string, seen: string, signal: AbortSignal): Promise<string[]> {
-  const began = await $.clock.now(), out = `/tmp/flights-scout/${worktree.split('/').filter(Boolean).pop()}-${began}`, brief = `${out}/brief.txt`;
+  const began = await $.clock.now(), out = `/tmp/flights-scout/${worktree.split('/').filter(Boolean).pop()}-${began}-${Math.random().toString(36).slice(2, 8)}`, brief = `${out}/brief.txt`;
   await $.fs.write(brief, request);
   const spent = nothingSpent(), lost: string[] = [], done: string[] = [];
   try {
     for (const args of [['seek', worktree, out, brief], ['read', out], ['more', out], ['check', out]]) {
       const round = { effort: 'low', ...(JSON.parse(await script($, STEPS, args)) as Partial<Round>) } as Round;
       done.push(round.say);
-      if (round.asks.length > 0) lost.push(...(await answer($, out, round, spent, signal)));
+      if (round.asks.length > 0) lost.push(...(await answer($, out, round, spent, signal, began + SCOUT_MS - (await $.clock.now()))));
     }
   } catch (error) { throw withSpent(error, spent, (await $.clock.now()) - began); }
-  const pages = (await script($, STEPS, ['lines', out, seen])).split('\f');
+  const before = (showing.get(seen) ?? Promise.resolve()).catch(() => undefined);
+  const lines = before.then(() => script($, STEPS, ['lines', out, seen])); // in line with each `show`: both write the record
+  keep(showing, seen, lines, lines);
+  await untilSettled(before, $, signal);
+  const pages = (await lines).split('\f');
   if (lost.length > 0) void logRow($, 'warning', 'scout-questions-lost', `${lost.length} questions of a scouting got no answer: ${lost.slice(0, 3).join('; ')}`);
   const end = `READ ${done.join('; ')}.${lost.length > 0 ? ` LOST ${lost.length} questions without an answer.` : ''}\n${spentLine(spent, (await $.clock.now()) - began)}`;
   return pages.map((page, i) => `${page}\nPage ${i + 1} of ${pages.length}.${i === 0 ? ` ${end}` : ''}`);
@@ -55,14 +60,14 @@ async function untilSettled(answer: Promise<unknown>, $: EngineInterface, signal
 
 async function scout($: EngineInterface, e: Call, signal: AbortSignal): Promise<string> {
   if (typeof e.worktree !== 'string') throw new Error('it needs `worktree`');
-  const party = e.agentId ?? (await $.session.id()), worktree = e.worktree, seen = `/tmp/flights-scout/seen/${party}-${worktree.replace(/[^\w.-]+/g, '_')}.json`;
+  const party = e.agentId ?? (await $.session.id()), worktree = e.worktree, seen = `/tmp/flights-scout/seen/${party}-${worktree.replace(/[^A-Za-z0-9.-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}.json`; // every other character spelled out: no two paths share a record
   if (Array.isArray(e.show) && e.show.length > 0) {
     const asks = e.show.map(String), before = (showing.get(seen) ?? Promise.resolve()).catch(() => undefined);
     const mine = before.then(async () => {
       if (e.again === true || !(await $.fs.exists(seen))) await $.fs.write(seen, '[]');
       return script($, 'show/show.py', [worktree, ...asks, '--max', String(SHOWN), '--seen', seen]);
     });
-    showing.set(seen, mine);
+    keep(showing, seen, mine, mine);
     await untilSettled(before, $, signal);
     return mine;
   }
@@ -70,14 +75,14 @@ async function scout($: EngineInterface, e: Call, signal: AbortSignal): Promise<
   const last = answers.get(key), held = last !== undefined && !(page === 1 && last.isRead) ? last : undefined; // its first page asked for once more: the tree has moved on
   // Nothing is awaited between the look-up and the set: `page: 2` sent with page 1 finds the scouting under way.
   const mine = held ?? { pages: (async () => scouting($, worktree, about || (await briefOf($, e.agentId)), seen, signal))(), isRead: false };
-  answers.set(key, mine);
+  keep(answers, key, mine, mine.pages);
   if (page === 1) mine.isRead = true;
   try {
     if (held) await untilSettled(mine.pages, $, signal);
     const pages = await mine.pages;
     return pages[page - 1] ?? `Nothing more: the answer has ${pages.length === 1 ? 'one page' : `${pages.length} pages`}.`;
   } catch (error) {
-    answers.delete(key);
+    if (answers.get(key) === mine) answers.delete(key);
     throw error;
   }
 }
