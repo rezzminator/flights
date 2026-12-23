@@ -28,7 +28,7 @@ seek ROOT OUT BRIEF  finds what the brief names, ranks the files, prints the ask
 read OUT             opens the chosen files whole, prints the asks that keep line ranges
 more OUT             the same for what those readers named and did not see
 check OUT            lays the kept lines out as he would get them, prints the asks that take places out and name what is missing
-lines OUT SEEN       prints what is left, with what was missing, in pages parted by a form feed, and names what did not fit; SEEN then holds what he has been shown
+lines OUT [SEEN]     prints what is left, with what was missing, in pages parted by a form feed, and names what did not fit; SEEN, when given, then holds what he has been shown
 
 An ask is {id, prefix, ask}, as in ../review/review.py. Any failure exits 1 with FAILED and the cause.
 """

@@ -56,11 +56,14 @@ def more(out):
     wanted = collections.Counter(match[1].rstrip("()") for _, match in rows(out, OPENS, "read"))
     parts = []
     names = []
+    large = []
     for quoted, _ in wanted.most_common(40):
         named = found(quoted.split(":")[0], files)
         if named:
-            for path in (path for path in named if os.path.getsize(os.path.join(root, path)) < 200_000):
-                if path not in plan["opened"]:
+            for path in named:
+                if os.path.getsize(os.path.join(root, path)) >= 200_000:
+                    large += [] if path in plan["opened"] else [(path, 1, 10 ** 9)]
+                elif path not in plan["opened"]:
                     parts.append((path, 1, 10 ** 9))
                 else:  # of a file only partly read, the ranges there was no room for
                     parts += [tuple(one) for one in plan.get("unread", []) if one[0] == path]
@@ -73,13 +76,13 @@ def more(out):
         far.find(names)
     for name in names:
         for path, number in sorted(set(far.defs.get(name, ())), key=_production_first)[:2]:
-            if any(a <= number <= b for a, b in plan["opened"].get(path, ())):
+            if (path, 1, 10 ** 9) in parts[:12] or any(a <= number <= b for a, b in plan["opened"].get(path, ())):
                 continue
             first, last = block(disk(root, path), number - 1)
             blocks.append((path, first + 1, last + 1))
     parts = list(dict.fromkeys(parts))
     blocks = sorted(set(blocks))
-    step, kept = _packs(out, plan, parts[:12] + blocks, "more", 1, parts[12:])
+    step, kept = _packs(out, plan, parts[:12] + blocks, "more", 1, [*parts[12:], *dict.fromkeys(large)])
     opened = {path for path, _, _ in kept}
     files_ = {path for path, _, _ in parts[:12] if path in opened}
     return {**step, "say": f"{len(files_)} more files, {len(set(blocks) & set(kept))} definitions"}
@@ -102,7 +105,8 @@ def _beside(path, files):
 
 
 class _Packs:
-    """One pack holds files up to PACK characters, a longer file goes over several; past PACKS they are dropped."""
+    """A pack is closed at PACK characters and takes at most 1.15 of that, a longer file goes over several; past PACKS
+    they are dropped."""
 
     def __init__(self, out, plan, kind, draws):
         self.out, self.plan, self.kind, self.draws = out, plan, kind, draws

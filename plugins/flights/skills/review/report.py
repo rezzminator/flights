@@ -15,11 +15,10 @@ LISTED = ANSWER - 5_000  # characters of claim rows one answer lists; the rest s
 def report(out, path=None):
     numbered = json.loads(read(f"{out}/claims.json"))
     keep, drop, weak = _standing(out, numbered)
+    findings = None
     if path:
         findings = "\n\n".join(f"F{i} · {entry['weight']} · {entry['at']} · status: open\n" + "\n".join(entry["says"])
                                for i, entry in enumerate(keep, 1))
-        _keep_judged(path)
-        write(path, f"VERDICT open — {len(keep)} findings to judge\n\n{findings}\n\n# RULED OUT\n")
     listed = []
     last = None
     for number, entry in enumerate(keep, 1):
@@ -30,18 +29,30 @@ def report(out, path=None):
     _write_dropped(out, numbered, drop, weak)
     said = (f"# {len(keep)} findings stand after a check against the code (×n: how many readers brought it); "
             f"{len(drop)} fell and {len(weak)} stayed undecided: {out}/dropped.txt\n" + _fitting(out, listed))
-    return "\n".join([*_code_parts(out, keep, said), said])
+    answer = "\n".join([*_code_parts(out, keep, said), said])
+    if path:  # written last: a call that fails leaves no report that reads as this run's
+        moved = _keep_judged(path)
+        write(path, f"VERDICT open — {len(keep)} findings to judge\n\n{findings}\n\n# RULED OUT\n")
+        answer += f"\nThe judged report that stood at {path} is now {moved}." if moved else ""
+    return answer
 
 
 def _keep_judged(path):
-    """A report that holds judgments moves to the next free `name.N.md` beside it; an unjudged one is written over."""
-    if not os.path.exists(path) or all(status == "open" for status in re.findall(r"(?m)^F\d+ · .*· status: (.*)$", read(path))):
-        return
+    """A report that holds judgments moves to the next free `name.N.md` beside it, whose path is returned; one as
+    `report` wrote it is written over."""
+    if not os.path.exists(path):
+        return ""
+    text = read(path)
+    written = re.match(r"VERDICT open — (\d+) findings to judge\n", text)
+    statuses = re.findall(r"(?m)^F\d+ · .*· status: (.*)$", text)
+    if written and int(written[1]) == len(statuses) and all(status == "open" for status in statuses):
+        return ""
     stem, kind = os.path.splitext(path)
     number = 1
     while os.path.exists(f"{stem}.{number}{kind}"):
         number += 1
     os.replace(path, f"{stem}.{number}{kind}")
+    return f"{stem}.{number}{kind}"
 
 
 def _fitting(out, listed):
@@ -73,7 +84,10 @@ def _standing(out, numbered):
     second, fell, decided = verdicts(out, "open", numbered)
     # What the first round left open, or never named, and the second did not decide stays undecided.
     left = [_undecided(entry, numbered, decided) for entry in first if entry["is"] == "OPEN"]
-    left = [entry for entry in left if entry] + unnamed(numbered, seen | decided)
+    unsaid = unnamed(numbered, seen | decided)
+    for entry in unsaid:
+        entry["says"].append("BY no second reader decided it: read the code")
+    left = [entry for entry in left if entry] + unsaid
     keep = [entry for entry in first if entry["is"] == "REAL"] + second + left
     drop += fell
     for entry in keep:
@@ -91,7 +105,7 @@ def _standing(out, numbered):
 
 
 def _undecided(entry, numbered, decided):
-    """An open entry less the claims since decided, standing where its first remaining one does; None when none is left."""
+    """An open entry less the claims since decided, standing where its first remaining one does; empty when none is left."""
     claims = [key for key in entry["claims"] if key not in decided]
     if claims == entry["claims"]:
         return entry

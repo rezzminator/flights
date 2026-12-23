@@ -24,9 +24,22 @@ class ShowTest(GoldenCase, unittest.TestCase):
         self.assertEqual((ran.returncode, ran.stdout.split("\n")[-2]),
                          (0, "NOT SHOWN, over --max: app/long.py (outline) step_1 · app/long.py:5-6"), ran.stderr)
 
+    def test_uses_past_what_one_answer_lists_are_counted_or_named(self):
+        repo = Repository({**BASE, "app/many.py": "".join(f"total({n})\n" for n in range(40))})
+        self.addCleanup(repo.close)
+        ran = repo.run("show/show.py", repo.root, "total")
+        said = ran.stdout.rstrip("\n").split("\n")
+        start = said.index("-- total: 40 uses")
+        self.assertEqual((said[start + 1], said[start + 30], said[start + 31]),
+                         ("app/many.py:1: total(0)", "app/many.py:30: total(29)", "… 10 more"), ran.stderr)
+        ran = repo.run("show/show.py", repo.root, "total", "--max", "200")
+        self.assertEqual(ran.stdout.rstrip("\n").split("\n")[-1], "NOT SHOWN, over --max: total (uses) total (in tests)",
+                         ran.stderr)
+
     def test_what_is_no_definition_and_what_is_not_there(self):
         files = {
             "app/empty.py": "",
+            "app/sql.py": 'def query():\n    """\nselect 1\n"""\n    return 1\n',
             "app/call.py": "def use(x):\n    return x\n\n\nuse(\n    factor=2,\n)\n",
             "app/wide.py": "def spread(\n    a,\n    b,\n) -> int:\n    return a + b\n\n\nOTHER = 1\n",
             "app/wide.ts": "export function spreadTs(\n  a: number,\n): number {\n  return a;\n}\n",
@@ -44,14 +57,15 @@ class ShowTest(GoldenCase, unittest.TestCase):
             return ran.stdout.rstrip("\n").split("\n")
 
         for ask, first in (("factor", "-- factor: 1 uses"), ("grouped", "== grouped · app/block.go:2-2"), ("kept", "== kept · app/doc.py:4-4"),
-                           ("spread", "== spread · app/wide.py:1-5"), ("spreadTs", "== spreadTs · app/wide.ts:1-5"),
+                           ("held", "== held · app/doc.py:1-4"), ("spread", "== spread · app/wide.py:1-5"), ("spreadTs", "== spreadTs · app/wide.ts:1-5"),
                            ("spreadGo", "== spreadGo · app/wide.go:1-5"),
                            ("app/calc.py:0-3", "== app/calc.py:0-3: the file has 7 lines"),
                            ("app/calc.py:9-12", "== app/calc.py:9-12: the file has 7 lines"),
                            ("app/calc.py:5-2", "== app/calc.py:5-2: the file has 7 lines"),
                            ("app/empty.py", "== app/empty.py: the file has 0 lines"),
                            ("app/empty.py:1-1", "== app/empty.py:1-1: the file has 0 lines"),
-                           ("app/calc.py:7-9", "== app/calc.py:7-8"),
+                           ("app/calc.py:7-9", "== app/calc.py:7-7"),
+                           ("query", "== query · app/sql.py:1-5"),
                            ("missing.py", "== missing.py: no such file"), ("notes.md", "== notes.md: no such file"),
                            ("calc.", "== calc.: no such file"), (".envrc", "== .envrc: no such file"), ("calc.scale", "== calc.scale: looked up as scale")):
             with self.subTest(ask):

@@ -1,5 +1,4 @@
 import type { EngineInterface, Register } from 'claude-code';
-import { script } from './ask.ts';
 import { logRow, said } from './plugin-log.ts';
 
 // The `wait-4-min` tool: one call waits for commands an agent started in the background. Claude Code moves a sub-agent's Bash
@@ -11,7 +10,7 @@ const STEPS = 'wait-4-min/wait-4-min.py';
 const WAITERS = ['flights:lander', 'flights:foreman', 'flights:foreman-sonnet']; // the agents that are offered it; every other loop never sees it
 const SECONDS = 240; // the 4 minutes of the name: one call ends inside the agent's 5-minute prompt cache
 
-const DESCRIPTION = 'Waits for commands you started in the background as rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc. Give their logs: it returns once all have ended, at the latest after 4 minutes, with each exit code and last lines. Call it again, alone in its message, while one is RUNNING.';
+const DESCRIPTION = 'Waits for commands you started in the background as rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc, each {log} a name no earlier run used. Give their logs: it returns once all have ended, at the latest after 4 minutes, with each exit code and last lines. Call it again, alone in its message, while one is RUNNING.';
 const INPUT = {
   type: 'object', additionalProperties: false, required: ['logs'],
   properties: {
@@ -19,9 +18,16 @@ const INPUT = {
   },
 };
 
-async function wait4Min($: EngineInterface, logs: unknown): Promise<string> {
+// Spawned, not run: an interrupted call kills the child of `$.process.spawn`, and only that one.
+async function wait4Min($: EngineInterface, logs: unknown, signal: AbortSignal): Promise<string> {
   if (!Array.isArray(logs) || logs.length === 0 || !logs.every((log): log is string => typeof log === 'string')) throw new Error('it needs `logs`, a list of at least one path');
-  return script($, STEPS, [String(SECONDS), ...logs]);
+  const child = $.process.spawn({ argv: ['python3', '-I', '-B', `${$.plugin.root}/skills/${STEPS}`, String(SECONDS), ...logs], cwd: '/' });
+  let out = '', errors = '';
+  for await (const { stream, text } of child) if (stream === 'stdout') out += text; else errors += text;
+  const { code } = await child.result;
+  if (signal.aborted) throw new Error('the call was interrupted');
+  if (code !== 0) throw new Error(errors.trim() || `${STEPS} exited ${code}`);
+  return out;
 }
 
 /** Offers the tool as the session starts; refused, the agents wait with Bash. */
@@ -39,9 +45,9 @@ export function registerWait4Min(on: Parameters<Register>[0]): void {
     return agent !== undefined && WAITERS.includes(agent) ? next(e) : { ...(await next(e)), isOffered: false };
   });
 
-  on('tool.run', { tool: TOOL }, async ($, e) => {
+  on('tool.run', { tool: TOOL }, async ($, e, next) => {
     try {
-      return { result: await wait4Min($, (e as { logs?: unknown }).logs) };
+      return { result: await wait4Min($, (e as { logs?: unknown }).logs, next.signal) };
     } catch (error) {
       void logRow($, 'error', 'wait-4-min-failed', `the ${NAME} tool failed: ${said(error)}`);
       return { result: `WAIT FAILED: ${said(error)}. Wait with Bash instead.`, isError: true };

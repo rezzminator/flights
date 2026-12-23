@@ -10,9 +10,10 @@ const TRY_MS = 240_000; // one answer
 const ROUND_MS = 480_000; // one round: Claude Code ends a plugin's tool after 20 minutes and keeps nothing of it
 const MAX_TOKENS = 24_000;
 const SCRIPT_TIMEOUT_MS = 600_000; // Claude Code's longest
+const MOST_KEPT = 100; // entries one of the session's maps holds
 
 export type Effort = 'low' | 'medium' | 'high';
-export type Ask = { id: string; prefix: string; ask: string };
+export type Ask = { id: string; prefix: string; ask: string; about?: string };
 export type Round = { effort: Effort; system: string; asks: Ask[]; say: string; usable: string };
 export type Spent = { model?: string; answers: number; input: number; written: number; read: number; output: number };
 
@@ -30,6 +31,23 @@ export const spentOf = (error: unknown): string => {
   const line = (error as { spent?: unknown } | null)?.spent;
   return typeof line === 'string' ? `\n${line}` : '';
 };
+
+const busy = new WeakSet<object>();
+
+/** Files the entry as the newest and drops the oldest past MOST_KEPT, never one whose `until` has not settled. */
+export function keep<V>(map: Map<string, V>, key: string, value: V, until?: Promise<unknown>): void {
+  if (until) {
+    const free = (): void => { busy.delete(value as object); };
+    busy.add(value as object);
+    void until.then(free, free);
+  }
+  map.delete(key);
+  map.set(key, value);
+  for (const [old, held] of map) {
+    if (map.size <= MOST_KEPT) break;
+    if (!busy.has(held as object)) map.delete(old);
+  }
+}
 
 /** At most `most` jobs at once. */
 function slots(most: number) {
@@ -62,9 +80,9 @@ async function within<T>($: EngineInterface, ms: number, signal: AbortSignal, wo
   }
 }
 
-/** Puts every ask of a round to the model and files each answer; one that gets no usable answer is named, and the round goes on without it, unless none got one. The first ask of a pack goes ahead, so the others read the pack from the prompt cache. */
-export async function answer($: EngineInterface, out: string, round: Round, spent: Spent, signal: AbortSignal): Promise<string[]> {
-  const system = await $.fs.read(round.system), usable = new RegExp(round.usable, 'm'), slot = slots(PARALLEL), failed: string[] = [], ends = (await $.clock.now()) + ROUND_MS;
+/** Puts every ask of a round to the model and files each answer; one that gets no usable answer is named, and the round goes on without it, unless none got one in a round that had its full time. The first ask of a pack goes ahead, so the others read the pack from the prompt cache. */
+export async function answer($: EngineInterface, out: string, round: Round, spent: Spent, signal: AbortSignal, ms = ROUND_MS): Promise<string[]> {
+  const system = await $.fs.read(round.system), usable = new RegExp(round.usable, 'm'), slot = slots(PARALLEL), failed: string[] = [], ends = (await $.clock.now()) + Math.min(ms, ROUND_MS);
   const packs = new Map<string, Ask[]>();
   for (const ask of round.asks) packs.set(ask.prefix, [...(packs.get(ask.prefix) ?? []), ask]);
   const count = (usage: ModelUsage): void => { spent.input += usage.input_tokens; spent.written += usage.cache_creation_input_tokens; spent.read += usage.cache_read_input_tokens; spent.output += usage.output_tokens; };
@@ -86,17 +104,18 @@ export async function answer($: EngineInterface, out: string, round: Round, spen
       why = reply.reason === 'api-error' ? `${reply.error} (${reply.status ?? 'no response'})` : reply.reason;
       if (reply.reason === 'empty-reply') { effort = 'low'; continue; } // it thought until nothing was left for the answer
       if (reply.reason === 'api-error' && ['invalid_request', 'authentication_failed'].includes(String(reply.error))) break;
-      await $.clock.sleep(2_000 * 2 ** tried);
+      await $.clock.sleep(Math.max(0, Math.min(2_000 * 2 ** tried, ends - (await $.clock.now()))));
     }
     failed.push(`${ask.id}: ${why}`);
   };
+  const run = (pack: string, shared: boolean, ask: Ask): Promise<void> => slot(() => one(pack, shared, ask)).catch((error: unknown) => { failed.push(`${ask.id}: ${String(error)}`); });
   await Promise.all([...packs].map(async ([file, asks]) => {
     const pack = await $.fs.read(file), [first, ...rest] = asks;
-    if (first !== undefined) await slot(() => one(pack, rest.length > 0, first));
-    await Promise.all(rest.map((ask) => slot(() => one(pack, true, ask))));
+    if (first !== undefined) await run(pack, rest.length > 0, first);
+    await Promise.all(rest.map((ask) => run(pack, true, ask)));
   }));
   if (signal.aborted) throw new Error('the call was interrupted');
-  if (failed.length === round.asks.length && failed.length > 0) throw new Error(`no reader answered: ${failed[0]}`);
+  if (ms >= ROUND_MS && failed.length === round.asks.length && failed.length > 0) throw new Error(`no reader answered: ${failed[0]}`);
   return failed;
 }
 
@@ -109,6 +128,6 @@ export async function briefOf($: EngineInterface, agentId: string | undefined): 
   if (kept !== undefined) return kept;
   const said = await (agentId === undefined ? $.session.messages() : $.session.messages({ agentId }));
   const first = 'deny' in said ? undefined : said.find((m) => m.role === 'user' && m.text.trim() !== '');
-  if (first !== undefined) briefs.set(who, first.text);
+  if (first !== undefined) keep(briefs, who, first.text);
   return first?.text ?? '';
 }

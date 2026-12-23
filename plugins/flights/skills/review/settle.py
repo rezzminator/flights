@@ -111,6 +111,10 @@ def verdicts(out, kind, numbered):
                     current["says"].append(line.strip())
                 continue
             keys = [key for key in re.findall(r"K\d+", entry[3]) if key in numbered and key not in seen]
+            if keys and entry[1] != "FALSE":  # it stands at one place: another file's claim is not its own
+                named = "/" + numbered[keys[0]]["file"]  # a reader may write a file's name without its folders
+                keys = [key for key, path in ((key, "/" + numbered[key]["file"]) for key in keys)
+                        if named.endswith(path) or path.endswith(named)]
             seen |= set(keys)
             current = None
             if not keys:
@@ -171,7 +175,7 @@ def again(out):
     far.find({name for job in jobs for name in job[3]})
     for number, (path, part, near, names, spots) in enumerate(jobs, 1):
         pack = f"{out}/packs/open{number}.txt"
-        other = far.text(names, path, OPEN_FAR - len(spots), True) or "none found"
+        other = far.text(names, path, max(0, OPEN_FAR - len(spots)), True) or "none found"
         body = "\n\n".join(f"{', '.join(entry['claims'])} · {entry['at']}\n" + "\n".join(entry["says"]) for entry in part)
         write(pack, f"{asked}\n\n# {path}, changed parts with the code around them\n\n{near}\n\n"
                     f"# Other code the claims name, as it stands on disk\n\n{spots}\n{other}\n\n# The claims\n\n{body}\n")

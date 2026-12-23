@@ -1,4 +1,5 @@
-"""Waits for commands started as `rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc`, then says how each one stands.
+"""Waits for commands started as `rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc`, `{log}` a name no earlier
+run used, then says how each one stands.
 
     wait-4-min.py SECONDS LOG...
 
@@ -20,18 +21,28 @@ def cut(line):
     return line if len(line) <= WIDTH else line[:WIDTH - 1] + "…"
 
 
-def code(log):
-    """What `{log}.rc` holds; empty while the command runs. A log newer than its `.rc` is a new run's: that exit code
-    is an earlier one's."""
+def exit_file(log):
+    """(what `{log}.rc` holds, when it was written, whether the log grew after it); ("", 0, False) without one."""
     try:
         with open(f"{log}.rc", encoding="utf-8", errors="replace") as f:
             left, written = f.read().strip(), os.fstat(f.fileno()).st_mtime
     except FileNotFoundError:
-        return ""
+        return "", 0, False
     try:
-        return "" if os.stat(log).st_mtime > written + STALE else left
+        return left, written, os.stat(log).st_mtime > written + STALE
     except FileNotFoundError:
-        return left
+        return left, written, False
+
+
+def code(log):
+    """What `{log}.rc` holds; empty while the command runs. A log newer than its `.rc` is a new run's, or one a child
+    of the command still writes: that exit code does not end the wait."""
+    left, _, outgrown = exit_file(log)
+    return "" if outgrown else left
+
+
+def ago(moment):
+    return f"{max(0, int(time.time() - moment))} s ago"
 
 
 def missing(log):
@@ -57,7 +68,8 @@ def state(log):
 def _read_state(log):
     if missing(log):
         return f"NO SUCH LOG {log}", []
-    ended = code(log)  # read before the log: an exit code means the log is complete
+    left, written, outgrown = exit_file(log)  # read before the log: an exit code means the log is complete
+    ended = "" if outgrown else left
     count, last, grew = 0, deque(maxlen=TAIL if ended else 1), None
     try:
         with open(log, encoding="utf-8", errors="replace") as f:
@@ -68,9 +80,12 @@ def _read_state(log):
     except FileNotFoundError:
         pass  # an .rc with no log beside it: no lines to show
     if ended:
-        return f"ENDED {log} · exit {ended}", list(last)
-    age = 0 if grew is None else max(0, int(time.time() - grew))
-    return f"RUNNING {log} · {count} lines, last grew {age} s ago", list(last)
+        return f"ENDED {log} · exit {ended} · {ago(written)}", list(last)
+    head = f"RUNNING {log} · {count} lines, last grew {'0 s ago' if grew is None else ago(grew)}"
+    if outgrown and left:
+        head += (f" · {log}.rc holds exit {left} from {ago(written)} and the log grew after it: a new run, or a child "
+                 "still writing")
+    return head, list(last)
 
 
 def answer(states):

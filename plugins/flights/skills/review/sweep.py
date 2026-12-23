@@ -1,5 +1,6 @@
 """What a change leaves outside itself: removed names still standing, unchanged places that use what it works with."""
 import collections
+import functools
 import os
 import re
 
@@ -12,9 +13,10 @@ from textfile import disk
 def leftovers(worktree, base):
     """Rows of names the change removed that still stand in the tree, each with the lines around the first places."""
     out = []
+    read = functools.cache(disk)
     for row in inventory.rows(worktree, base):
         for path, number in re.findall(r"(?<![\w/.-])((?:[\w.@-]+/)*[\w.@-]+\.\w+):(\d+)", row)[:6]:
-            lines = disk(worktree, path)
+            lines = read(worktree, path)
             number = int(number)
             span = range(max(1, number - 8), min(len(lines), number + 8) + 1)
             row += f"\n== {path}\n" + "\n".join(f"{at:>6} | {lines[at - 1][:200]}" for at in span)

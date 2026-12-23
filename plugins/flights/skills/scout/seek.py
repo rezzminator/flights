@@ -1,4 +1,4 @@
-"""`seek`: what the brief names, the files ranked by it, and the ask that chooses which are opened."""
+"""`seek`: what the brief names, the files ranked by it, and the two asks that choose which are opened."""
 import collections
 import json
 import math

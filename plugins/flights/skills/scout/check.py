@@ -29,7 +29,8 @@ def snap(lines, first, last):
 
 
 def _chosen(out):
-    """The ranges the readers kept, each [file, first, last, EDIT|NEED, why]: what two kept or he edits, best first."""
+    """The ranges the readers kept, each [file, first, last, EDIT|NEED, why], best first: what two kept, what he edits,
+    and every range of the `more` readers."""
     root = json.loads(read(f"{out}/plan.json"))["root"]
     files = tree(root)
     kept = []
@@ -54,8 +55,7 @@ def _chosen(out):
 
 
 def places(root, ranges, most):
-    """The ranges as places without overlap, up to `most` characters: [file, first, last, whys], in the order of the
-    tree, code before pages before tests; then the ranges left out."""
+    """The ranges as places without overlap, up to `most` characters: [file, first, last, whys]: code, then pages, then tests, by path within each; then the ranges left out."""
     taken = collections.defaultdict(set)
     why = collections.defaultdict(list)
     used = 0

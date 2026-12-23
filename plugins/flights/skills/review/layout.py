@@ -1,5 +1,6 @@
 """Code laid out for a reader: numbered lines of a diff with `+` and `-`, or of a file around the places named."""
 import collections
+import os
 import re
 
 from definitions import SPOT
@@ -96,7 +97,7 @@ def around_claims(worktree, base, path, lines, cap):
         shown = "\n".join(f"{number:>6} | {on_disk[number - 1]}" for number in sorted(more))
         text += "\n\n# The same file, unchanged lines a claim points at\n\n" + shown
     bare = "the file is on disk, with no changed lines to show (a mode-only or binary change has none)"
-    return text[:cap + 30_000] or (bare if on_disk else "the file is gone")
+    return text[:cap + 30_000] or (bare if os.path.exists(os.path.join(worktree, path)) else "the file is gone")
 
 
 def places_around(worktree, base, places, cap):
@@ -123,6 +124,8 @@ def _around_file(path, on_disk, rows, lines, reach):
     known = {number for _, number, _ in rows if number}
     # A deleted line stands where the next kept one does.
     stands = [number for _, number, _ in rows]
+    if stands and not stands[-1]:
+        stands[-1] = len(on_disk) + 1
     for index in range(len(stands) - 2, -1, -1):
         stands[index] = stands[index] or stands[index + 1]
     diffed = lay_out(rows, lambda index, _mark, _number, _text: near(stands[index]))

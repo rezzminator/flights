@@ -49,11 +49,15 @@ class Repository:
         self.env = {"PATH": os.environ.get("PATH", ""), "HOME": self.folder, "GIT_CONFIG_NOSYSTEM": "1",
                     "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
                     "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"}
-        self.git("init", "-q")
-        self.write(files)
-        self.git("add", "-A")
-        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
-        self.base = self.git("rev-parse", "HEAD").strip()
+        try:
+            self.git("init", "-q")
+            self.write(files)
+            self.git("add", "-A")
+            self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base")
+            self.base = self.git("rev-parse", "HEAD").strip()
+        except BaseException:
+            self.close()
+            raise
         self.log = []
 
     def close(self):

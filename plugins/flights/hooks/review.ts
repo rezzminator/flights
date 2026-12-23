@@ -29,7 +29,7 @@ const INPUT = {
 async function review($: EngineInterface, e: { agentId?: string; worktree?: unknown; base?: unknown; intent_files?: unknown; report_path?: unknown }, signal: AbortSignal): Promise<string> {
   if (typeof e.worktree !== 'string' || typeof e.base !== 'string') throw new Error('it needs `worktree` and `base`');
   const files = Array.isArray(e.intent_files) ? e.intent_files.filter((f): f is string => typeof f === 'string') : [];
-  const began = await $.clock.now(), out = `/tmp/flights-review/${e.worktree.split('/').filter(Boolean).pop()}-${began}`, brief = `${out}/brief.txt`;
+  const began = await $.clock.now(), out = `/tmp/flights-review/${e.worktree.split('/').filter(Boolean).pop()}-${began}-${Math.random().toString(36).slice(2, 8)}`, brief = `${out}/brief.txt`;
   await $.fs.write(brief, await briefOf($, e.agentId));
   const spent = nothingSpent();
   const round = async (effort: Effort, args: string[]): Promise<Round> => ({ ...(JSON.parse(await script($, STEPS, args)) as Round), effort });
@@ -41,9 +41,10 @@ async function review($: EngineInterface, e: { agentId?: string; worktree?: unkn
     const again = await round(SETTLE_EFFORT, ['again', out]);
     const left = await answer($, out, again, spent, signal);
     const report = await script($, STEPS, ['report', out, ...(typeof e.report_path === 'string' ? [e.report_path] : [])]);
-    const lost = [...unread, ...undecided, ...left];
+    const lost = [...unread, ...undecided, ...left], about = new Map(plan.asks.map((ask) => [ask.id, ask.about]));
+    const named = lost.map((line) => { const id = line.split(':')[0] ?? line, what = about.get(id); return what ? `${id} (${what})` : id; });
     if (lost.length > 0) void logRow($, 'warning', 'review-questions-lost', `${lost.length} of ${plan.asks.length + settle.asks.length + again.asks.length} questions of a review got no answer: ${lost.slice(0, 3).join('; ')}`);
-    return `${report}\nREAD ${plan.say}. ${settle.say}; ${again.say}.${lost.length > 0 ? ` LOST ${lost.length} questions without an answer: ${lost.map((l) => l.split(':')[0]).join(', ')}.` : ''}\n${spentLine(spent, (await $.clock.now()) - began)}`;
+    return `${report}\nREAD ${plan.say}. ${settle.say}; ${again.say}.${lost.length > 0 ? ` LOST ${lost.length} questions without an answer: ${named.join('; ')}.` : ''}\n${spentLine(spent, (await $.clock.now()) - began)}`;
   } catch (error) { throw withSpent(error, spent, (await $.clock.now()) - began); }
 }
 
@@ -80,16 +81,18 @@ export function registerReview(on: Parameters<Register>[0]): void {
   });
 
   on('tool.run', { tool: TOOL }, async ($, e, next) => {
-    const input = e as Input, key = JSON.stringify([input.agentId, input.worktree, input.base, input.report_path]);
+    const input = e as Input, key = JSON.stringify([input.agentId, input.worktree, input.base, input.report_path, input.intent_files]);
     try {
-      const now = await $.clock.now(), held = jobs.get(key);
-      const job = held !== undefined && !(held.over && now - held.ended > KEPT_MS) ? held : begin($, key, input), ends = now + CALL_MS;
+      const now = await $.clock.now();
+      for (const [other, done] of jobs) if (done.over && now - done.ended > KEPT_MS) jobs.delete(other);
+      const held = jobs.get(key);
+      const job = held ?? begin($, key, input), ends = now + CALL_MS;
       while (!job.over) {
         if (next.signal.aborted) { job.stop.abort(); jobs.delete(key); throw new Error('the call was interrupted'); }
         if ((await $.clock.now()) > ends) return { result: 'REVIEW RUNNING: make this call again with the same arguments, alone in its message.' };
         await $.process.run(['sleep', '2']); // an engine call: waiting in this module's own time ends the hook after 40 s
       }
-      jobs.delete(key);
+      if (jobs.get(key) === job) jobs.delete(key);
       if (job.error !== undefined) throw job.error;
       return { result: job.result ?? '' };
     } catch (error) {

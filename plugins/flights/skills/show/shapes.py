@@ -1,4 +1,5 @@
-"""What a definition looks like to the show kit, in any language: the line that opens one, where it ends, and the
+"""What a definition looks like to the show kit, in Go, Python, JavaScript and TypeScript, Rust, the C family and
+shell functions: the line that opens one, where it ends, and the
 indented `name=value` that only passes an argument."""
 import re
 
@@ -11,7 +12,7 @@ MODIFIERS = r"(?:(?:export|default|pub(?:\([^)]*\))?|public|private|protected|in
 
 
 def definition(name):
-    """The pattern of a line that opens the definition of the (escaped) name, in any language the tree may hold."""
+    """The pattern of a line that opens the definition of the (escaped) name, in the languages this module covers."""
     forms = (
         rf"{WORD}\b(?:\s*\([^)]*\))?[\s*]*\b{name}\b",
         rf"{name}\s*(?:=|:)\s*(?:async\s*)?(?:function|\(|\w+\s*=>)",
@@ -45,15 +46,21 @@ def argument(path, lines, index):
 
 def block(lines, start):
     """First and last line of the definition on line `start`. Unlike the review kit's, it is never cut short, and a
-    definition that opens nothing is one line."""
+    definition that opens nothing is one line, under the comment lines that stand right above it."""
     depth = indent(lines[start])
     first = start
     while (first > 0 and lines[first - 1].strip() and indent(lines[first - 1]) == depth
            and re.match(r"\s*(//|#|\*|/\*|@|--)", lines[first - 1])):
         first -= 1
 
+    text = "\n".join(lines)
+    quoted = set()  # lines that go on inside a triple-quoted string: their indent says nothing
+    for found in re.finditer(r'(?s)""".*?"""|\'\'\'.*?\'\'\'', text):
+        opening = text.count("\n", 0, found.start())
+        quoted.update(range(opening + 1, opening + 1 + found[0].count("\n")))
+
     def past_body(at):
-        while at < len(lines) and (not lines[at].strip() or indent(lines[at]) > depth):
+        while at < len(lines) and (at in quoted or not lines[at].strip() or indent(lines[at]) > depth):
             at += 1
         return at
 

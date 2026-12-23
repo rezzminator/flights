@@ -1,5 +1,5 @@
 $ review/review.py plan ROOT BASE OUT -> 0
-{"system": "OUT/system.txt", "say": "1 files, 0 code parts, 1 test parts, 0 rows of removed names; unread: none", "usable": "^\\W*C\\d+ \u00b7 |NONE"}
+{"system": "OUT/system.txt", "say": "1 files, 0 code parts, 1 test parts, 0 rows of removed names; unread: none", "usable": "^\\W*(?:C\\d+ \u00b7 |NONE\\b)|\\bNONE\\W*$"}
 mutation-tests1 · OUT/packs/tests1.txt · 'Which broken product would these tests let through'
 mutation1-tests1 · OUT/packs/tests1.txt · 'Which broken product would these tests let through'
 
