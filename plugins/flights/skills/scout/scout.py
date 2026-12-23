@@ -16,7 +16,9 @@ import traceback
 # `python3 -I` leaves the script's folder off the path; the review and show kits are read from theirs.
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "review"), os.path.join(HERE, "..", "show")]
+sys.path.append(os.path.join(HERE, "..", ".."))  # language_kit
 
+import language_kit  # noqa: E402
 from check import check  # noqa: E402
 from handover import lines  # noqa: E402
 from opening import more, read  # noqa: E402
@@ -34,20 +36,26 @@ An ask is {id, prefix, ask}, as in ../review/review.py. Any failure exits 1 with
 """
 
 
+def _step(said, out):
+    language_kit.carry(out)
+    print(json.dumps(said))
+
+
 def main():
     args = sys.argv[1:]
     verb = args[:1]
     try:
         if verb == ["seek"] and len(args) == 4:
-            print(json.dumps(seek(args[1], os.path.abspath(args[2]), args[3])))
+            _step(seek(args[1], os.path.abspath(args[2]), args[3]), args[2])
         elif verb == ["read"] and len(args) == 2:
-            print(json.dumps(read(os.path.abspath(args[1]))))
+            _step(read(os.path.abspath(args[1])), args[1])
         elif verb == ["more"] and len(args) == 2:
-            print(json.dumps(more(os.path.abspath(args[1]))))
+            _step(more(os.path.abspath(args[1])), args[1])
         elif verb == ["check"] and len(args) == 2:
-            print(json.dumps(check(os.path.abspath(args[1]))))
+            _step(check(os.path.abspath(args[1])), args[1])
         elif verb == ["lines"] and len(args) in (2, 3):
-            print(lines(os.path.abspath(args[1]), *args[2:]))
+            first, *rest = lines(os.path.abspath(args[1]), *args[2:]).split("\f")
+            print("\f".join(["\n".join([first, *language_kit.carry(args[1])]), *rest]))
         else:
             sys.exit(USAGE)
     except Exception as error:

@@ -1,5 +1,6 @@
 """The hook payload in, the hook JSON out: which loops receive the map, and the map of the repository holding the
-loop's folder; in a linked worktree, of the folders it changed."""
+loop's folder; in a linked worktree, of the folders it changed. Beside it, for Claude Code's main chat alone, the
+languages of that repository flights has no language kit for."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ MAP_AGENT_TYPES = frozenset({"flights-foreman", "flights-foreman-sonnet", "fligh
 # deadline too: one second lost the map to a loaded host's slow git start. A folder's place is asked whatever the
 # deadline, twice when HEAD names no commit, so two of these must fit CAP_SECONDS (4.5).
 GIT_TIMEOUT = 2.0
+KITS_UNCHECKED = "Language kits unchecked: "
 
 
 def git_timeout(deadline: float) -> float:
@@ -70,6 +72,29 @@ def map_text(cwd: str, env: dict[str, str], deadline: float, log: PluginLog, ses
     return flight or render.full_map(lines) or None
 
 
+def is_claude_main_chat(payload: dict, env: dict[str, str]) -> bool:
+    """The one loop that can send for a kit: Codex, which sets PLUGIN_ROOT, has none of the tools that read by kits."""
+    return payload.get("hook_event_name") == "SessionStart" and "agent_id" not in payload and not env.get("PLUGIN_ROOT")
+
+
+def kit_lines(payload: dict, env: dict[str, str], timeout: float, log: PluginLog) -> list[str]:
+    """One line for each language without a kit in the repository holding the chat's folder; [] outside one. It raises
+    nothing: what goes wrong here is a line of its own beside the map, logged, info where git was only slow."""
+    try:
+        from language_kit import Languages, census, find  # here alone: no other loop pays for it
+
+        root = find.top(payload.get("cwd") or os.getcwd())
+        if not os.path.lexists(os.path.join(root, ".git")):
+            return []
+        return census.notice(Languages(root), timeout, env)
+    except Exception as error:
+        reason = str(error) if isinstance(error, ValueError) else f"internal error: {type(error).__name__}: {error}"
+        late = type(error).__name__ == "Late"
+        log.record("info" if late else "error", "kits-late" if late else "kits-unchecked", f"{KITS_UNCHECKED}{reason}",
+                   "hook.py#kit_lines", payload.get("session_id"), {"cwd": payload.get("cwd")})
+        return [f"{KITS_UNCHECKED}{reason}"]
+
+
 def response(event: str, text: str) -> str:
     return json.dumps({"hookSpecificOutput": {"hookEventName": event, "additionalContext": text}})
 
@@ -80,6 +105,8 @@ def respond(payload: dict, env: dict[str, str], deadline: float, log: PluginLog)
     with no commit yet) as info: its first commit brings it."""
     if not receives_map(payload):
         return None
+    # One git question beside the map's from the start on, so it gets its bound whatever the deadline.
+    kits = Beside(kit_lines, payload, env, GIT_TIMEOUT, log) if is_claude_main_chat(payload, env) else None
     # Claude Code runs the hook in the session's folder; a payload without cwd means that one.
     cwd = payload.get("cwd") or os.getcwd()
     try:
@@ -90,6 +117,5 @@ def respond(payload: dict, env: dict[str, str], deadline: float, log: PluginLog)
                         if isinstance(error, NoCommit) else ("error", "map-unavailable"))
         log.record(level, event, text, "hook.py#respond", payload.get("session_id"),
                    {"cwd": cwd, "event": payload.get("hook_event_name"), "agentType": payload.get("agent_type")})
-    if text is None:
-        return None
-    return response(payload["hook_event_name"], text)
+    said = ([text] if text else []) + (kits.result() if kits else [])
+    return response(payload["hook_event_name"], "\n\n".join(said)) if said else None

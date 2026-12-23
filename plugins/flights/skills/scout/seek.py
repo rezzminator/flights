@@ -6,21 +6,22 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
+import language_kit
 from common import USABLE, found, tree
 from far import Far
-from gitread import GEN, KIND, git
+from gitread import git
 from prompts import PICKER, STOP
-from textfile import disk, read, write
+from textfile import Paths, disk, read, write
 
 LISTED = 45_000  # characters of the outlines, and of the tree
+SPELLED = re.compile(r"[\w@.-]*[\w@-]/[\w@./-]+|[\w@-][\w@.-]*\.\w{1,5}\b")  # a path or a file name
 
 
 def seek(root, out, brief):
     root = os.path.abspath(root)
     files = tree(root)
     asked = read(brief)
-    named = list(dict.fromkeys(path for quoted in re.findall(r"[\w@.-]*[\w@-]/[\w@./-]+|[\w@-][\w@.-]*\.\w{1,5}\b", asked)
-                               for path in found(quoted, files)))
+    named = list(dict.fromkeys(path for quoted in Paths(files).finditer(SPELLED, asked) for path in found(quoted[0], files)))
     far = Far(root)
     names = _names(asked)
     if names:
@@ -34,7 +35,7 @@ def seek(root, out, brief):
     for path in named:
         score[path] += 5
     for path in list(score):
-        if GEN.search(path):
+        if far.languages.is_generated(path):
             score[path] *= .2
     top = [path for path, value in score.most_common(90) if value > .3]
     pack = f"{out}/packs/pick.txt"
@@ -83,9 +84,14 @@ def _score(root, files, asked, names):
     return score, why
 
 
-def _outline(lines, cap):
-    head = rf"^(?:\s{{0,4}}|\t)(?:(?:export|default|pub|public|private|protected|static|async|abstract|declare)\s+)*{KIND}\b\s*[\w(*]"
-    return "\n".join(f"{n + 1:>6} | {line.rstrip()[:130]}" for n, line in enumerate(lines) if re.match(head, line))[:cap]
+def _outline(root, path, cap):
+    """The outline of a file as numbered lines in one text; one past the cap goes without what stands inside functions."""
+    rows = language_kit.of(root).outline(path, disk(root, path))
+    for kept in (rows, [row for row in rows if not row[2]]):
+        text = "\n".join(f"{n + 1:>6} | {line[:130].rstrip()}" for n, line, _ in kept)
+        if len(text) <= cap:
+            break
+    return text[:cap]
 
 
 def _request(root, files, asked, top, why):
@@ -96,7 +102,7 @@ def _request(root, files, asked, top, why):
     outlines = []
     used = 0
     for path in top[:12]:
-        outline = _outline(disk(root, path), 5000)
+        outline = _outline(root, path, 5000)
         if outline and used + len(outline) < LISTED:
             used += len(outline)
             outlines.append(f"=== {path}\n{outline}")

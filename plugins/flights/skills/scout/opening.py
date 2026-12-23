@@ -4,10 +4,9 @@ import json
 import os
 import re
 
+import language_kit
 from common import OPENS, USABLE, found, rows, tree
-from definitions import block
 from far import Far
-from gitread import TEST
 from prompts import READER
 from textfile import disk, read as read_text, write
 
@@ -29,7 +28,7 @@ def read(out):
             votes[path] += 2
             order.setdefault(path, len(order))
     for path in list(votes):
-        for test in _beside(path, files)[:2]:
+        for test in _beside(plan["root"], path, files)[:2]:
             votes[test] += votes[path] * .5
     chosen = [path for path, vote in sorted(votes.items(), key=lambda item: (-item[1], order.get(item[0], 99)))
               if vote >= 1]
@@ -75,10 +74,10 @@ def more(out):
     if names:
         far.find(names)
     for name in names:
-        for path, number in sorted(set(far.defs.get(name, ())), key=_production_first)[:2]:
+        for path, number in sorted(set(far.defs.get(name, ())), key=lambda spot: (language_kit.of(root).is_test(spot[0]), spot))[:2]:
             if (path, 1, 10 ** 9) in parts[:12] or any(a <= number <= b for a, b in plan["opened"].get(path, ())):
                 continue
-            first, last = block(disk(root, path), number - 1)
+            first, last = far.span((path, number))
             blocks.append((path, first + 1, last + 1))
     parts = list(dict.fromkeys(parts))
     blocks = sorted(set(blocks))
@@ -88,20 +87,13 @@ def more(out):
     return {**step, "say": f"{len(files_)} more files, {len(set(blocks) & set(kept))} definitions"}
 
 
-def _production_first(spot):
-    return bool(TEST.search(spot[0])), spot
-
-
-def _beside(path, files):
+def _beside(root, path, files):
     """The tests that carry a source file's name."""
-    if TEST.search(path):
+    languages = language_kit.of(root)
+    if languages.is_test(path):
         return []
     stem = os.path.basename(path).split(".")[0]
-
-    def tested(test):
-        return re.sub(r"(^test_|_test$|[._-](test|spec)$)", "", re.sub(r"\.\w+$", "", os.path.basename(test)))
-
-    return [test for test in files if TEST.search(test) and tested(test) == stem]
+    return [test for test in files if language_kit.stem(test) == stem and languages.is_test(test)]
 
 
 class _Packs:

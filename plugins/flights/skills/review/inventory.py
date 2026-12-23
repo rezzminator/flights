@@ -9,11 +9,12 @@ import collections
 import re
 import subprocess
 
+import language_kit
+
 TOKEN = re.compile(r"[A-Za-z_][A-Za-z0-9_\-]*[A-Za-z0-9_]")
 HISTORY = re.compile(r"(^|/)(CHANGELOG[^/]*|releases/|testdata/|\.professor/RR/)|retired", re.I)
 HEX = re.compile(r"^[0-9a-f]{6,}$")
 PROSE = re.compile(r"\.(md|txt|rst)$")
-TEST = re.compile(r"(_test\.go|\.test\.[mc]?[jt]s|_test\.py|test_[^/]*\.py|/tests?/)")
 MAX_LEFT, MAX_LOC, MAX_SWAP = 60, 6, 120
 
 
@@ -30,7 +31,7 @@ def rows(worktree, base):
     patterns = set()
     for name in gone:
         patterns |= {part for part in _segments(name) if part not in added}
-    out = _left(worktree, patterns) + _gone(worktree, base) + _literal(swaps, added_in)
+    out = _left(worktree, patterns) + _gone(worktree, base) + _literal(worktree, swaps, added_in)
     return [row for row in out if not re.match(r"(LEFT|GONE|LITERAL) [\d_]+ ", row)]  # a bare number names nothing
 
 
@@ -39,7 +40,7 @@ def _fail(message):
 
 
 def _git(worktree, *args):
-    done = subprocess.run(["git", "-C", worktree, *args], capture_output=True, text=True)
+    done = subprocess.run(["git", "-C", worktree, "-c", "core.quotepath=off", *args], capture_output=True, text=True)
     if done.returncode not in (0, 1):
         _fail(f"FAILED git {' '.join(args)[:120]}: {done.stderr.strip()[:300]}")
     return done.stdout
@@ -70,10 +71,11 @@ def _read(diff):
     in_hunk = False  # inside one, `--- ` is a removed `-- ` line and `+++ ` an added `++ ` one
     for line in diff.splitlines():
         if not in_hunk and line.startswith("--- "):
-            old_path = line[6:] if line.startswith("--- a/") else None
+            # git ends a name that holds a blank with a tab
+            old_path = line[6:].rstrip("\t") if line.startswith("--- a/") else None
         elif not in_hunk and line.startswith("+++ "):
             # A deleted file (+++ /dev/null) keeps its old path: the names it held were removed too.
-            path = line[6:] if line.startswith("+++ b/") else old_path
+            path = line[6:].rstrip("\t") if line.startswith("+++ b/") else old_path
             minus = []
         elif line.startswith("diff --git") or (not in_hunk and line.startswith("index ")):
             in_hunk = False
@@ -115,7 +117,7 @@ def _hits(out):
 def _left(worktree, patterns):
     if not patterns:
         return []
-    command = ["git", "-C", worktree, "grep", "-n", "-o", "-w", "-F", "-I", "--untracked", "-f", "/dev/stdin", "--"]
+    command = ["git", "-C", worktree, "-c", "core.quotepath=off", "grep", "-n", "-o", "-w", "-F", "-I", "--untracked", "-f", "/dev/stdin", "--"]
     done = subprocess.run(command, input="\n".join(sorted(patterns)) + "\n", capture_output=True, text=True)
     if done.returncode not in (0, 1):
         _fail(f"FAILED git grep: {done.stderr.strip()[:300]}")
@@ -163,7 +165,7 @@ def _gone(worktree, base):
 
 def _still_named(worktree, stem, name, how):
     # The stem catches prose and comments that name the thing without its extension.
-    command = ["git", "-C", worktree, "grep", "-n", "-I", "-F", "--untracked", *([] if "/" in stem else ["-w"]), stem, "--"]
+    command = ["git", "-C", worktree, "-c", "core.quotepath=off", "grep", "-n", "-I", "-F", "--untracked", *([] if "/" in stem else ["-w"]), stem, "--"]
     done = subprocess.run(command, capture_output=True, text=True)
     if done.returncode not in (0, 1):
         _fail(f"FAILED git grep {name}: {done.stderr.strip()[:200]}")
@@ -174,7 +176,7 @@ def _still_named(worktree, stem, name, how):
     return [f"GONE {stem} ({name}) · {how} · {len(live)} lines · {' '.join(live[:2 * MAX_LOC])}{more}"]
 
 
-def _literal(swaps, added_in):
+def _literal(worktree, swaps, added_in):
     """One row per (name, non-test file): a big row hides the one matcher that reads old text."""
     lost = collections.defaultdict(list)
     for path, number, name in swaps:
@@ -182,11 +184,13 @@ def _literal(swaps, added_in):
             lost[name].append(f"{path}:{number}")
     split = []
     for name, places in lost.items():
-        files = collections.defaultdict(list)
+        files, tests = collections.defaultdict(list), 0
         for place in places:
-            if not TEST.search(place):
-                files[place.rsplit(":", 1)[0]].append(place)
-        tests = sum(1 for place in places if TEST.search(place))
+            path = place.rsplit(":", 1)[0]
+            if language_kit.of(worktree).is_test(path):
+                tests += 1
+            else:
+                files[path].append(place)
         split += [(name, in_file, tests) for in_file in files.values()]
     split.sort(key=lambda row: (len(row[1]), row[0]))
     out = []

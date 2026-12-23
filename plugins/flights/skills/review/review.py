@@ -12,7 +12,7 @@ definitions.py  where a definition starts and ends
 far.py        definitions, uses and cited places elsewhere in the tree
 sweep.py      removed names still standing, unchanged users of what changed
 inventory.py  the names and files a change removed
-textfile.py   files as text
+textfile.py   files as text, and the paths a text names
 """
 import json
 import os
@@ -20,8 +20,11 @@ import sys
 import traceback
 
 # `python3 -I` leaves the script's folder off the path.
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.append(os.path.join(HERE, "..", ".."))  # language_kit
 
+import language_kit  # noqa: E402
 from judgment import mark  # noqa: E402
 from plan import plan  # noqa: E402
 from report import report  # noqa: E402
@@ -40,18 +43,23 @@ plan, settle and again print {"system": file, "asks": [...], "say": one line}. A
 """
 
 
+def _step(said, out):
+    language_kit.carry(out)
+    print(json.dumps(said))
+
+
 def main():
     args = sys.argv[1:]
     verb = args[:1]
     try:
         if verb == ["plan"] and len(args) >= 4:
-            print(json.dumps(plan(args[1], args[2], os.path.abspath(args[3]), args[4:])))
+            _step(plan(args[1], args[2], os.path.abspath(args[3]), args[4:]), args[3])
         elif verb == ["settle"] and len(args) == 2:
-            print(json.dumps(settle(os.path.abspath(args[1]))))
+            _step(settle(os.path.abspath(args[1])), args[1])
         elif verb == ["again"] and len(args) == 2:
-            print(json.dumps(again(os.path.abspath(args[1]))))
+            _step(again(os.path.abspath(args[1])), args[1])
         elif verb == ["report"] and len(args) in (2, 3):
-            print(report(os.path.abspath(args[1]), args[2] if len(args) > 2 else None))
+            print("\n".join([report(os.path.abspath(args[1]), args[2] if len(args) > 2 else None), *language_kit.carry(args[1])]))
         elif verb == ["mark"] and len(args) == 2:
             print(mark(args[1], sys.stdin.read()))
         else:

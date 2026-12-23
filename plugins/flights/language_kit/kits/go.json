@@ -1,0 +1,67 @@
+{
+ "language": "Go",
+ "endings": [
+  ".go"
+ ],
+ "comments": [
+  "//[^\\n]*",
+  "/\\*[\\s\\S]*?\\*/"
+ ],
+ "strings": [
+  "\"[^\"\\\\\\n]*(?:\\\\[\\s\\S][^\"\\\\\\n]*)*\"",
+  "'(?:\\\\[^\\n]{1,9}?|[^'\\\\\\n])'",
+  "`[^`]*`"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "func (?:\\(\\) ?)?(?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "type (?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?P<name>\\w+)(?:\\[\\])? ?=? ?[\\w*\\[(]",
+   "inside": "\\btype \\($"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:var|const) (?P<name>\\w+)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?P<name>\\w+)",
+   "inside": "\\b(?:var|const) \\($"
+  }
+ ],
+ "above": [],
+ "control": [
+  "if",
+  "for",
+  "switch",
+  "select",
+  "return",
+  "go",
+  "defer",
+  "case",
+  "_"
+ ],
+ "body": "bracket",
+ "joins": "nothing",
+ "tests": [
+  "(?:_test|\\.test|\\.spec)\\.\\w+$",
+  "(?:^|/)test_[^/]*$",
+  "(?:^|/)(?:tests?|testing|__tests__|testdata|fixtures|e2e)/"
+ ],
+ "generated": {
+  "paths": [
+   "\\.pb(?:\\.gw)?\\.go$",
+   "(?:^|/)zz_generated[^/]*\\.go$"
+  ],
+  "heads": [
+   "^// Code generated .* DO NOT EDIT"
+  ]
+ }
+}

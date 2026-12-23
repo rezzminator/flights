@@ -16,7 +16,7 @@ def mark(path, orders):
     newest = max([int(key[1:]) for key in found] + [int(n) for n in re.findall(r"(?m)^F(\d+) · ", out)] + [0])
     for line in orders.split("\n"):
         order = re.match(r"^((?:F\d+[ ,]*)+)(fixed|out|same|waived|open)\b[ :—-]*(.*)$", line.strip())
-        new = re.match(r"^NEW (HIGH|MEDIUM|LOW) (\S+:\d+)\s*(.*)$", line.strip())
+        new = re.match(r"^NEW (HIGH|MEDIUM|LOW) (\S+:\d+|[^:]+?(?:\.\w+|/[^/:]+):\d+)\s*(.*)$", line.strip())
         if line.startswith("VERDICT "):
             verdict = line.strip()
             current = None
@@ -40,7 +40,7 @@ def mark(path, orders):
 
 def _near(first, second):
     """Do two findings stand in the same file, at most 60 lines apart?"""
-    a, b = (re.match(r"F\d+ · \w+ · (\S+):(\d+)", finding) for finding in (first, second))
+    a, b = (re.match(r"F\d+ · \w+ · (.+?):(\d+)(?= · |$)", finding.split("\n")[0]) for finding in (first, second))
     return bool(a and b) and a[1] == b[1] and abs(int(a[2]) - int(b[2])) <= 60
 
 

@@ -1,0 +1,83 @@
+{
+ "language": "PHP",
+ "endings": [
+  ".php"
+ ],
+ "comments": [
+  "//(?:(?!\\?>)[^\\n])*",
+  "/\\*[\\s\\S]*?\\*/",
+  "#(?!\\[)(?:(?!\\?>)[^\\n])*"
+ ],
+ "strings": [
+  "<<<[ \\t]*[\\\"']?(?P<heredoc>[A-Za-z_]\\w*)[\\\"']?\\r?\\n(?:[\\s\\S]*?\\n)??[ \\t]*(?P=heredoc)(?!\\w)",
+  "\\\"[^\\\"\\\\]*(?:\\\\[\\s\\S][^\\\"\\\\]*)*\\\"",
+  "'[^'\\\\]*(?:\\\\[\\s\\S][^'\\\\]*)*'",
+  "`[^`\\\\]*(?:\\\\[\\s\\S][^`\\\\]*)*`"
+ ],
+ "definitions": [
+  {
+   "kind": "type",
+   "pattern": "(?:#\\[\\] ?)*(?:(?:abstract|final|readonly) )*(?:class|interface|trait|enum) (?P<name>\\w+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:#\\[\\] ?)*(?:(?:public|protected|private|static|abstract|final|readonly)(?:\\(\\))? )*function (?:& ?)?(?P<name>\\w+) ?\\("
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:#\\[\\] ?)*(?:(?:public|protected|private|static|abstract|final|readonly)(?:\\(\\))? )*const (?:(?:[\\w\\\\|?&]|\\(\\))+ )?(?P<name>\\w+) ?="
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:#\\[\\] ?)*case (?P<name>\\w+) ?(?:=(?!=)|;)",
+   "inside": "\\benum \\w+[^;]*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:#\\[\\] ?)*(?:(?:public|protected|private|static|readonly|final|abstract|var)(?:\\(\\))? )+(?:(?:[\\w\\\\|?&]|\\(\\))+ )?\\$(?P<name>\\w+)",
+   "inside": "\\b(?:class|trait|interface|enum)\\b[^;]*\\{$"
+  }
+ ],
+ "outlined": [
+  "(?:it|test|describe|beforeEach|afterEach|beforeAll|afterAll|dataset) ?\\("
+ ],
+ "above": [
+  "#\\["
+ ],
+ "control": [
+  "if",
+  "elseif",
+  "else",
+  "for",
+  "foreach",
+  "while",
+  "switch",
+  "catch",
+  "return",
+  "extends",
+  "implements"
+ ],
+ "body": "bracket",
+ "joins": "deeper",
+ "continues": [
+  "extends\\b",
+  "implements\\b"
+ ],
+ "tests": [
+  "(?:Test|TestCase|Cest|Spec)\\.php$",
+  "(?:^|/)(?:tests|Tests|test|spec|fixtures|Fixtures)/"
+ ],
+ "generated": {
+  "paths": [
+   "(?:^|/)vendor/composer/",
+   "(?:^|/)(?:var|bootstrap)/cache/",
+   "\\.generated\\.php$",
+   "(?:^|/)_ide_helper[^/]*\\.php$"
+  ],
+  "heads": [
+   "@generated",
+   "DO NOT EDIT",
+   "(?i:auto-?generated (?:by|file))"
+  ]
+ }
+}

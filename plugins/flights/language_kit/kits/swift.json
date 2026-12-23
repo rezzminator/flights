@@ -1,0 +1,120 @@
+{
+ "language": "Swift",
+ "endings": [
+  ".swift"
+ ],
+ "comments": [
+  "//[^\\n]*",
+  "/\\*(?:(?!/\\*|\\*/)[\\s\\S]|/\\*(?:(?!\\*/)[\\s\\S])*\\*/)*\\*/"
+ ],
+ "strings": [
+  "#\"\"\"[\\s\\S]*?\"\"\"#",
+  "##\"[^\\n]*?\"##",
+  "#\"[^\\n]*?\"#",
+  "\"\"\"(?:(?!\"\"\")(?:[^\\\\\"]|\"|\\\\\\((?:\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\\\n]|\\\\\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\")*\\))*\\))*\\)|\\\\[^(\\n])*\"|[^()\"]|\\((?:\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\\\n]|\\\\\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\")*\\))*\\))*\\)|\\\\[^(\\n])*\"|[^()\"]|\\((?:\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\\\n]|\\\\\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\")*\\))*\\))*\\)|\\\\[^(\\n])*\"|[^()\"]|\\((?:\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\\\n]|\\\\\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\")*\\))*\\))*\\)|\\\\[^(\\n])*\"|[^()\"])*\\))*\\))*\\))*\\)|\\\\[^(]))*\"\"\"",
+  "\"(?:[^\"\\\\\\n]|\\\\\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\"|\\((?:[^()\"\\n]|\"(?:[^\"\\\\\\n]|\\\\[^\\n])*\")*\\))*\\))*\\)|\\\\[^(\\n])*\""
+ ],
+ "definitions": [
+  {
+   "kind": "type",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*(?:struct|class|enum|protocol|actor|typealias|associatedtype|precedencegroup) (?!(?:func|var|let|subscript)\\b)`?(?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*extension (?:\\w+(?:<.*?>)?\\.)*`?(?P<name>\\w+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*(?:func|macro) `?(?P<name>\\w+|[-+*/%<>=!&|^~?.]+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*(?P<name>init)[?!]? ?(?:<.*?> ?)?\\(\\)(?=[^{}]*\\{)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*(?P<name>init)[?!]? ?(?:<.*?> ?)?\\(\\)",
+   "inside": "(?<![\\w.])protocol [\\w.]+(?!.*\\b(?:func|var|let|init)\\b).*\\{$"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*(?P<name>deinit)(?= ?\\{)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*(?P<name>subscript) ?(?:<.*?> ?)?\\(\\)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*case (?!(?:let|var)\\b)`?(?P<name>\\w+)",
+   "inside": "(?<![\\w.])enum [\\w.]+(?!.*\\b(?:func|var|let|init)\\b).*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|nonisolated(?:\\(\\))?|unowned(?:\\(\\))?|static|final|override|required|convenience|mutating|nonmutating|consuming|borrowing|indirect|dynamic|lazy|weak|optional|distributed|prefix|postfix|infix|isolated|sending|class(?= (?:override |final )?(?:func|var|let|subscript)\\b)) )*(?:let|var) `?(?P<name>\\w+)",
+   "inside": "(?<![\\w.])(?:struct|enum|protocol|actor|extension|class(?! (?:func|var|let)\\b)) [\\w.]+(?!.*\\b(?:func|var|let|init)\\b).*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:@[\\w.]+(?:\\(\\))?|nonisolated(?:\\(\\))?|override|final|lazy|weak|class) )*(?:(?:public|private|fileprivate|internal|package|open)(?:\\(\\))?|static) (?:(?:lazy|weak|final|override|static|unowned(?:\\(\\))?|nonisolated(?:\\(\\))?) )*(?:let|var) `?(?P<name>\\w+)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:let|var) (?P<name>package)(?= ?= ?Package\\b)"
+  }
+ ],
+ "outlined": [
+  "#(?:Preview|Playground)\\b"
+ ],
+ "above": [
+  "@"
+ ],
+ "control": [
+  "if",
+  "for",
+  "while",
+  "switch",
+  "catch",
+  "return",
+  "else",
+  "do",
+  "guard",
+  "defer",
+  "repeat",
+  "try",
+  "await",
+  "throw",
+  "break",
+  "continue",
+  "fallthrough",
+  "where",
+  "import",
+  "_"
+ ],
+ "body": "bracket",
+ "joins": "deeper",
+ "continues": [
+  "where\\b",
+  "throws\\b",
+  "rethrows\\b",
+  "async\\b"
+ ],
+ "tests": [
+  "(?:^|/)Tests/",
+  "Tests?\\.swift$",
+  "(?:^|/)[^/]*Tests/"
+ ],
+ "generated": {
+  "paths": [
+   "\\.pb\\.swift$",
+   "\\.grpc\\.swift$",
+   "\\.generated\\.swift$",
+   "(?:^|/)(?:Generated|GeneratedSources)/"
+  ],
+  "heads": [
+   "Code generated .* DO NOT EDIT",
+   "@generated",
+   "(?i:(?:auto-?)?generated (?:by|from) .*do not (?:edit|modify))"
+  ]
+ }
+}

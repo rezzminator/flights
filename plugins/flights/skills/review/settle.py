@@ -6,15 +6,14 @@ import os
 import re
 
 from far import Far
-from gitread import git
+from gitread import git, paths
 from layout import around_claims
 from questions import SETTLE
-from textfile import read, write
+from textfile import PLACE, Paths, read, write
 
 SETTLE_CODE, SETTLE_FAR, CLAIMS = 90_000, 50_000, 30
 OPEN_CODE, OPEN_FAR, OPENS = 50_000, 110_000, 8
 SETTLE_USABLE = r"^\W*(REAL|OPEN|FALSE) · "
-PLACE = re.compile(r"(?<![\w/.-])((?:[\w.@-]+/)*[\w.@-]+\.\w+):(\d+)")
 # A claim on a file with no extension, which PLACE cannot see: Makefile, Dockerfile, LICENSE, a dotfile.
 BARE = re.compile(r"(?<![\w/.-])((?:[\w.@-]+/)*(?:[A-Z][\w-]*file|LICENSE|\.\w[\w-]*)):(\d+)")
 VERDICT = re.compile(r"^\W*(REAL|OPEN|FALSE) · (?:(HIGH|MEDIUM|LOW) · )?([K\d, ]+?) · (.*)$")
@@ -26,6 +25,8 @@ def claims(out):
 
     found = []
     bad = []
+    plan = json.loads(read(f"{out}/plan.json"))
+    named = Paths([*paths(plan["worktree"]), *(path for path, _ in plan["files"])])
     for answer in sorted(glob.glob(f"{out}/answers/*.txt")):
         reader = os.path.basename(answer)[:-4]
         if reader.startswith(("settle", "open")):
@@ -36,7 +37,7 @@ def claims(out):
             bad.append(reader)
         for line in text.split("\n"):
             if re.match(r"^\W*C\d+ · ", line):
-                place = PLACE.search(line) or BARE.search(line)
+                place = named.search(PLACE, line) or named.search(BARE, line)
                 current = {"by": reader, "file": place[1], "line": int(place[2]), "sure": "UNSURE" not in line,
                            "says": ""} if place else None
                 if current:
@@ -77,7 +78,7 @@ def settle(out):
                 body.append(f"{key} · {sure} · {path}:{claim['line']}\n{claim['says'][:700]}")
             near = around_claims(worktree, plan["base"], path, [claim["line"] for claim in part], SETTLE_CODE)
             said = " ".join(claim["says"] + " " + claim.get("quote", "") for claim in part)
-            jobs.append((path, body, near, far.names(said, near)))
+            jobs.append((path, body, near, far.names(said, path, near)))
     far.find({name for job in jobs for name in job[3]})
     for number, (path, body, near, names) in enumerate(jobs, 1):
         pack = f"{out}/packs/settle{number}.txt"
@@ -128,8 +129,8 @@ def verdicts(out, kind, numbered):
 
 
 def _standing(entry, keys, numbered):
-    said = PLACE.search(entry[4])
     first = numbered[keys[0]]
+    said = Paths([first["file"]]).search(PLACE, entry[4])
     lines = [numbered[key]["line"] for key in keys if numbered[key]["file"] == first["file"]]
     line = int(said[2]) if said and said[1] == first["file"] else first["line"]
     return {"is": entry[1], "weight": entry[2] or "MEDIUM", "claims": keys,
@@ -169,7 +170,7 @@ def again(out):
             said = [" ".join(entry["says"]) + " " + " ".join(numbered[key]["says"][:400] for key in entry["claims"][:3])
                     for entry in part]
             # The first name of every claim, then the second.
-            columns = zip(*(far.names(text, "") + [""] * 18 for text in said))
+            columns = zip(*(far.names(text) + [""] * 18 for text in said))
             names = list(dict.fromkeys(name for column in columns for name in column if name))
             jobs.append((path, part, near, names, far.spots(" ".join(said), path, sorted(set(tracked)))))
     far.find({name for job in jobs for name in job[3]})

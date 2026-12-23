@@ -44,9 +44,9 @@ def head(top: str, env: dict[str, str], timeout: float) -> str:
 
 
 def tracked_paths(top: str, env: dict[str, str], timeout: float) -> list[str]:
-    """The lines `git ls-files` prints, the paths git tracks relative to top, quoted as git quotes them; the work tree may
-    no longer hold some."""
-    return _lines(["git", "ls-files"], top, env, timeout)
+    """The lines `git ls-files` prints, the paths git tracks relative to top, quoted as git quotes them but for letters beyond
+    ASCII, which stay as written; the work tree may no longer hold some."""
+    return _lines(["git", "-c", "core.quotepath=off", "ls-files"], top, env, timeout)
 
 
 def _lines(argv: list[str], top: str, env: dict[str, str], timeout: float, end: str = "\n") -> list[str]:
@@ -54,7 +54,8 @@ def _lines(argv: list[str], top: str, env: dict[str, str], timeout: float, end: 
     command."""
     result = run(argv, top, _git_env(env), timeout)
     if result.code != 0:
-        raise Unavailable(f"git {' '.join(argv[1:3])} failed (exit {result.code}): {result.last_error_line()}")
+        said = argv[3:] if argv[1] == "-c" else argv[1:]  # a setting of the call is no part of the command's name
+        raise Unavailable(f"git {' '.join(said[:2])} failed (exit {result.code}): {result.last_error_line()}")
     return [line for line in result.stdout.split(end) if line]
 
 

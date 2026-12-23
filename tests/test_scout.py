@@ -16,6 +16,21 @@ class ScoutTest(GoldenCase, unittest.TestCase):
         repo.write({"brief.md": BRIEF}, repo.folder)
         return repo
 
+    def test_a_path_with_a_blank_is_named_opened_and_kept(self):
+        repo = Repository({"Parsable Properties/Option.swift": "struct Option {\n}\n", "Side Kit/My File.swift": "struct Mine {\n}\n"})
+        self.addCleanup(repo.close)
+        repo.write({"brief.md": "Change Parsable Properties/Option.swift and `My File.swift`.\n"}, repo.folder)
+        repo.run("scout/scout.py", "seek", repo.root, repo.out, f"{repo.folder}/brief.md")
+        with open(f"{repo.out}/plan.json", encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["named"], ["Parsable Properties/Option.swift", "Side Kit/My File.swift"])
+        repo.answer(pick1="OPEN Side Kit/My File.swift \u00b7 it\n")
+        repo.run("scout/scout.py", "read", repo.out)
+        repo.answer(**{"read1_1": "KEEP Parsable Properties/Option.swift:1-2 \u00b7 EDIT \u00b7 the type\n"})
+        repo.run("scout/scout.py", "more", repo.out)
+        repo.run("scout/scout.py", "check", repo.out)
+        with open(f"{repo.out}/places.json", encoding="utf-8") as handle:
+            self.assertEqual([one[:3] for one in json.load(handle)[0]], [["Parsable Properties/Option.swift", 1, 2]])
+
     def test_from_the_brief_to_the_lines(self):
         repo = self.repository()
         repo.run("scout/scout.py", "seek", repo.root, repo.out, f"{repo.folder}/brief.md")

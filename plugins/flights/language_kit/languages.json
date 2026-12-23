@@ -1,0 +1,538 @@
+{
+ "no_kit": {
+  "Vue": [
+   ".vue"
+  ],
+  "Svelte": [
+   ".svelte"
+  ],
+  "Astro": [
+   ".astro"
+  ],
+  "Objective-C": [
+   ".m",
+   ".mm"
+  ],
+  "Perl": [
+   ".pl",
+   ".pm"
+  ],
+  "R": [
+   ".r",
+   ".R"
+  ],
+  "Julia": [
+   ".jl"
+  ],
+  "Haskell": [
+   ".lhs"
+  ],
+  "Clojure": [
+   ".clj",
+   ".cljs",
+   ".cljc"
+  ],
+  "Erlang": [
+   ".erl",
+   ".hrl"
+  ],
+  "OCaml": [
+   ".ml",
+   ".mli"
+  ],
+  "F#": [
+   ".fs",
+   ".fsi",
+   ".fsx"
+  ],
+  "Nim": [
+   ".nim"
+  ],
+  "Crystal": [
+   ".cr"
+  ],
+  "Groovy": [
+   ".groovy",
+   ".gradle"
+  ],
+  "Solidity": [
+   ".sol"
+  ],
+  "PowerShell": [
+   ".ps1",
+   ".psm1"
+  ],
+  "Batch": [
+   ".bat",
+   ".cmd"
+  ],
+  "Visual Basic": [
+   ".vb"
+  ],
+  "Pascal": [
+   ".pas",
+   ".pp"
+  ],
+  "Fortran": [
+   ".f",
+   ".f90",
+   ".f95"
+  ],
+  "Ada": [
+   ".adb",
+   ".ads"
+  ],
+  "D": [
+   ".d"
+  ],
+  "Common Lisp": [
+   ".lisp",
+   ".lsp",
+   ".cl"
+  ],
+  "Emacs Lisp": [
+   ".el"
+  ],
+  "Scheme": [
+   ".scm",
+   ".ss"
+  ],
+  "Racket": [
+   ".rkt"
+  ],
+  "Tcl": [
+   ".tcl"
+  ],
+  "Assembly": [
+   ".asm",
+   ".s",
+   ".S"
+  ],
+  "Verilog": [
+   ".v",
+   ".sv"
+  ],
+  "VHDL": [
+   ".vhd",
+   ".vhdl"
+  ],
+  "Starlark": [
+   ".bzl",
+   ".star"
+  ],
+  "Fish": [
+   ".fish"
+  ],
+  "CoffeeScript": [
+   ".coffee"
+  ],
+  "Gleam": [
+   ".gleam"
+  ],
+  "Odin": [
+   ".odin"
+  ],
+  "Vala": [
+   ".vala"
+  ],
+  "Haxe": [
+   ".hx"
+  ],
+  "COBOL": [
+   ".cob",
+   ".cbl"
+  ],
+  "Apex": [
+   ".cls"
+  ],
+  "Move": [
+   ".move"
+  ],
+  "Cuda": [
+   ".cu",
+   ".cuh"
+  ],
+  "GLSL": [
+   ".glsl",
+   ".vert",
+   ".frag"
+  ],
+  "WGSL": [
+   ".wgsl"
+  ],
+  "Metal": [
+   ".metal"
+  ],
+  "ABAP": [
+   ".abap"
+  ],
+  "Smalltalk": [
+   ".st"
+  ],
+  "Prolog": [
+   ".pro"
+  ],
+  "ReScript": [
+   ".res",
+   ".resi"
+  ],
+  "Elm": [
+   ".elm"
+  ],
+  "PureScript": [
+   ".purs"
+  ],
+  "Hack": [
+   ".hack"
+  ],
+  "GDScript": [
+   ".gd"
+  ],
+  "Awk": [
+   ".awk"
+  ],
+  "Vim script": [
+   ".vim"
+  ],
+  "Nix": [
+   ".nix"
+  ]
+ },
+ "not_code": [
+  ".md",
+  ".mdx",
+  ".markdown",
+  ".rst",
+  ".txt",
+  ".text",
+  ".adoc",
+  ".asciidoc",
+  ".org",
+  ".tex",
+  ".bib",
+  ".json",
+  ".jsonc",
+  ".json5",
+  ".jsonl",
+  ".ndjson",
+  ".yaml",
+  ".yml",
+  ".toml",
+  ".ini",
+  ".cfg",
+  ".conf",
+  ".config",
+  ".properties",
+  ".env",
+  ".xml",
+  ".xsd",
+  ".xsl",
+  ".xslt",
+  ".dtd",
+  ".plist",
+  ".csv",
+  ".tsv",
+  ".parquet",
+  ".sql",
+  ".graphql",
+  ".gql",
+  ".proto",
+  ".pb",
+  ".thrift",
+  ".avsc",
+  ".html",
+  ".htm",
+  ".xhtml",
+  ".css",
+  ".scss",
+  ".sass",
+  ".less",
+  ".styl",
+  ".svg",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".avif",
+  ".ico",
+  ".icns",
+  ".bmp",
+  ".tif",
+  ".tiff",
+  ".psd",
+  ".ai",
+  ".eps",
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".xls",
+  ".xlsx",
+  ".ppt",
+  ".pptx",
+  ".odt",
+  ".mp3",
+  ".mp4",
+  ".m4a",
+  ".wav",
+  ".ogg",
+  ".flac",
+  ".mov",
+  ".avi",
+  ".webm",
+  ".mkv",
+  ".ttf",
+  ".otf",
+  ".woff",
+  ".woff2",
+  ".eot",
+  ".zip",
+  ".gz",
+  ".tgz",
+  ".tar",
+  ".bz2",
+  ".xz",
+  ".7z",
+  ".rar",
+  ".jar",
+  ".war",
+  ".class",
+  ".so",
+  ".dylib",
+  ".dll",
+  ".a",
+  ".o",
+  ".obj",
+  ".lib",
+  ".exe",
+  ".bin",
+  ".wasm",
+  ".dat",
+  ".data",
+  ".db",
+  ".sqlite",
+  ".sqlite3",
+  ".lock",
+  ".sum",
+  ".mod",
+  ".snap",
+  ".map",
+  ".log",
+  ".out",
+  ".diff",
+  ".patch",
+  ".pem",
+  ".crt",
+  ".cer",
+  ".key",
+  ".pub",
+  ".csr",
+  ".p12",
+  ".pfx",
+  ".asc",
+  ".sig",
+  ".po",
+  ".pot",
+  ".mo",
+  ".pyc",
+  ".tmpl",
+  ".tpl",
+  ".template",
+  ".j2",
+  ".jinja",
+  ".jinja2",
+  ".erb",
+  ".ejs",
+  ".hbs",
+  ".handlebars",
+  ".mustache",
+  ".liquid",
+  ".haml",
+  ".slim",
+  ".pug",
+  ".jade",
+  ".twig",
+  ".njk",
+  ".gotmpl",
+  ".tf",
+  ".tfvars",
+  ".hcl",
+  ".bazel",
+  ".cmake",
+  ".mk",
+  ".am",
+  ".ac",
+  ".m4",
+  ".in",
+  ".inc",
+  ".gyp",
+  ".gypi",
+  ".csproj",
+  ".fsproj",
+  ".vbproj",
+  ".vcxproj",
+  ".sln",
+  ".slnx",
+  ".props",
+  ".targets",
+  ".nuspec",
+  ".resx",
+  ".xaml",
+  ".razor",
+  ".cshtml",
+  ".storyboard",
+  ".xib",
+  ".pbxproj",
+  ".xcconfig",
+  ".xcscheme",
+  ".strings",
+  ".entitlements",
+  ".modulemap",
+  ".ipynb",
+  ".rmd",
+  ".api",
+  ".test",
+  ".golden",
+  ".expected",
+  ".input",
+  ".output",
+  ".fixture",
+  ".txtar",
+  ".cast",
+  ".http",
+  ".rest",
+  ".feature",
+  ".example",
+  ".sample",
+  ".dist",
+  ".bak",
+  ".orig",
+  ".rej",
+  ".swp",
+  ".keep",
+  ".gitkeep",
+  ".gitignore",
+  ".gitattributes",
+  ".dockerignore",
+  ".editorconfig",
+  ".service",
+  ".socket",
+  ".timer",
+  ".desktop",
+  ".rules",
+  ".spec",
+  ".bnf",
+  ".ebnf",
+  ".g4",
+  ".y",
+  ".l",
+  ".lark",
+  ".peg",
+  ".puml",
+  ".plantuml",
+  ".dot",
+  ".mmd",
+  ".drawio",
+  ".excalidraw",
+  ".fig",
+  ".sketch",
+  ".glb",
+  ".gltf",
+  ".stl",
+  ".usd",
+  ".usda",
+  ".blend",
+  ".mtl",
+  ".ply",
+  ".hdr",
+  ".exr",
+  ".ktx",
+  ".dds",
+  ".pack",
+  ".idx",
+  ".webmanifest",
+  ".rss",
+  ".atom",
+  ".ics",
+  ".vcf",
+  ".eml",
+  ".har",
+  ".crx",
+  ".xpi",
+  ".apk",
+  ".ipa",
+  ".deb",
+  ".rpm",
+  ".dmg",
+  ".msi",
+  ".iso",
+  ".img",
+  ".sha256",
+  ".md5",
+  ".checksum",
+  ".version",
+  ".stub",
+  ".testcase",
+  ".prompt",
+  ".cursorrules",
+  ".mdc",
+  ".code-workspace",
+  ".tsbuildinfo",
+  ".nvmrc",
+  ".npmrc",
+  ".sublime-project",
+  ".iml",
+  ".caddyfile",
+  ".nginx",
+  ".zst",
+  ".br",
+  ".lz4",
+  ".onnx",
+  ".pt",
+  ".pth",
+  ".safetensors",
+  ".gguf",
+  ".h5",
+  ".npy",
+  ".npz",
+  ".pkl",
+  ".pickle",
+  ".rds",
+  ".arrow",
+  ".orc",
+  ".feather",
+  ".bcmap",
+  ".pfb",
+  ".bdf",
+  ".pcf",
+  ".afm",
+  ".ttc",
+  ".aiff",
+  ".aac",
+  ".opus",
+  ".mid",
+  ".srt",
+  ".vtt",
+  ".sub",
+  ".ass",
+  ".pgn",
+  ".fen",
+  ".gpx",
+  ".kml",
+  ".geojson",
+  ".topojson",
+  ".shp",
+  ".dbf",
+  ".prj",
+  ".wkt",
+  ".las",
+  ".laz",
+  ".nc",
+  ".grib",
+  ".hdf",
+  ".mat",
+  ".sav",
+  ".por",
+  ".dta"
+ ]
+}

@@ -658,6 +658,105 @@ CHECK_SH = ["#!/usr/bin/env bash", "set -euo pipefail", "", "main() {", "  go te
 GUIDE = ["# Guide", "", "## Run", "", "```bash", "# not a heading", "make test", "```"]
 
 
+class BlankPathTest(Repo):
+    PATHS = ("Parsable Properties/Option.swift", "Properties/Option.swift", "app/[id]/page.tsx", "src/Gr\u00f6\u00dfe.cs", "t/A+B.swift")
+
+    def setUp(self):
+        super().setUp()
+        for rel in self.PATHS:
+            path = os.path.join(self.root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(f"one\nlet theValueOf = \"{rel}\"\n")
+
+    def test_hops_cites_and_ranges_keep_a_path_with_a_blank_whole(self):
+        lines = []
+        for rel in self.PATHS:
+            lines += [f"@ {rel}:2", f"> let theValueOf = \"{rel}\"", "= bound"]
+        self.write("1", hops("1", [f"- bound [{rel}:2]" for rel in self.PATHS], lines,
+                             [f"NOT READ: {rel}:1-2" for rel in self.PATHS]
+                             + [f"END returned: done @ {self.PATHS[0]}:2"]))
+        got = tt(["check", self.run_dir])
+        self.assertEqual(got.returncode, 0, got.stderr)
+        waited = tt(["wait", self.run_dir, "1", "--timeout", "1"])
+        for rel in self.PATHS:
+            self.assertIn(f"bound [{rel}:2]", got.stdout)
+            self.assertIn(f"NOT READ: {rel}:1-2 \u2014 run: node 1 (held: node 1 verified {rel}:2)", waited.stdout)
+        self.assertNotIn("grep only", waited.stdout)
+        self.assertNotIn("no such file", got.stdout)
+        self.assertNotIn("unbacked", got.stdout)
+        self.assertNotIn("BAD ADDRESS", got.stdout + waited.stdout)
+        self.assertNotIn("no [path:N] cite", got.stdout)
+        shown = tt(["map", self.run_dir])
+        for rel in self.PATHS:
+            self.assertIn(f"\n{rel}\n", shown.stdout)
+        page = os.path.join(self.run_dir, "page.html")
+        self.assertEqual(tt(["map", self.run_dir, "--html", page]).returncode, 0)
+
+
+class AddressTest(unittest.TestCase):
+    def test_a_line_that_names_two_places_is_no_path_with_a_blank(self):
+        sys.path.insert(0, os.path.join(PLUGIN_DIR, "skills", "tracetree"))
+        self.addCleanup(sys.path.remove, os.path.join(PLUGIN_DIR, "skills", "tracetree"))
+        import loom
+        import tracemap
+        import tracetree
+
+        self.assertEqual(tracetree.ADDR.search("@ A B/c.go:3").group(1), "A B/c.go")
+        self.assertIsNone(tracetree.ADDR.search("@ a.go:3 see b.go:4"))
+        self.assertIsNone(loom.STRUCT.match("\u00b7 LEAD 1: check @ src/a.go:3 and then note:5").group(4))
+        # A type and its method open on one line: the component named after the method ends where the method does.
+        outer, inner = (type("One", (), {"first": 0, "last": last}) for last in (3, 1))
+        self.assertEqual(tracemap.extent(list("abcd"), 0, tracemap.KIT, [outer, inner]), ["a", "b"])
+
+
+class DoorMapTest(Repo):
+    def test_a_language_of_the_door_has_its_definitions_as_components(self):
+        source = ["class Svc {", "    // not a call: Missing()", "    void Run() {", "        Help();", "    }", "",
+                  "    void Help() {", "        Console.WriteLine(\"x\");", "    }", "}"]
+        os.makedirs(os.path.join(self.root, "svc"))
+        with open(os.path.join(self.root, "svc", "Svc.groovy"), "w") as f:
+            f.write("\n".join(source) + "\n")
+        self.write("1", hops("1", ["- x [svc/Svc.groovy:4]"],
+                             ["@ svc/Svc.groovy:4", "> \t\tHelp();".replace("\t\t", "        "), "= calls Help",
+                              "@ svc/Svc.groovy:8", ">         Console.WriteLine(\"x\");", "= prints"],
+                             ["END printed: x @ svc/Svc.groovy:8"]))
+        got = tt(["map", self.run_dir])
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn("\nsvc/Svc.groovy\n  Run :3 \u00b7 hops 4 \u00b7 threads 1\n    \u2192 svc/Svc.groovy::Help \u2014 prints\n"
+                      "  Help :7 \u00b7 hops 8 \u00b7 threads 1\n    \u25a0 printed \u2014 x\n", got.stdout)
+        self.assertIn("NO KIT Groovy: read with general patterns", got.stdout)
+
+    def test_the_shipped_kits_name_the_component_and_tell_a_method_from_a_function(self):
+        files = {"svc/store.ts": ["export class Store {", "    private load(id: string): Promise<void> {",
+                                  "        return this.db.fetch(id);", "    }", "}"],
+                 "svc/job.py": ["class Job:", "    def a(self):", "        pass", "", "    @cached",
+                                "    def b(self):", "        pass"],
+                 "svc/pane/pane.go": ["package pane", "", "func (p *Pane) Close() {", "\tp.done = true", "}"],
+                 "svc/use/use.go": ["package use", "", "// Use closes it.", "func Use(p *pane.Pane) {", "\tp.Close()", "}"],
+                 "svc/run.sh": ["stop() {", "  kill \"$1\"", "}", "", "boot() {", "  # not a call: gone", "  stop -q", "}",
+                                "", "gone() {", "  true", "}"]}
+        for rel, lines in files.items():
+            os.makedirs(os.path.dirname(os.path.join(self.root, rel)), exist_ok=True)
+            with open(os.path.join(self.root, rel), "w") as f:
+                f.write("\n".join(lines) + "\n")
+        at = [("svc/store.ts", 3), ("svc/job.py", 5), ("svc/use/use.go", 3), ("svc/use/use.go", 5),
+              ("svc/pane/pane.go", 4), ("svc/run.sh", 7), ("svc/run.sh", 2), ("svc/run.sh", 11)]
+        hop_lines = [row for rel, line in at for row in (f"@ {rel}:{line}", f"> {files[rel][line - 1]}", "= x")]
+        self.write("1", hops("1", ["- x [svc/store.ts:3]"], hop_lines, ["END printed: x @ svc/run.sh:11"]))
+        got = tt(["map", self.run_dir, "--json"])
+        self.assertEqual(got.returncode, 0, got.stderr)
+        data = json.loads(got.stdout)
+        self.assertEqual([(c["id"], c["kind"], c["line"], c["end"]) for c in data["components"]],
+                         [("svc/job.py::Job", "class", 1, 7), ("svc/pane/pane.go::Close", "func", 3, 5),
+                          ("svc/run.sh::boot", "func", 5, 8), ("svc/run.sh::gone", "func", 10, 12),
+                          ("svc/run.sh::stop", "func", 1, 3), ("svc/store.ts::load", "func", 2, 4),
+                          ("svc/use/use.go", "file", None, None), ("svc/use/use.go::Use", "func", 4, 6)])
+        self.assertEqual([(e["from"], e["to"]) for e in data["edges"] if e["kind"] == "call"],
+                         [("svc/run.sh::boot", "svc/run.sh::stop"), ("svc/use/use.go", "svc/use/use.go::Use"),
+                          ("svc/use/use.go::Use", "svc/pane/pane.go::Close")])
+
+
 class MapTest(Repo):
     def setUp(self):
         super().setUp()

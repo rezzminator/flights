@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """The show kit's one entry: the code behind names, in one call. `scout`'s `show` argument runs it, and
-the scout kit marks with it what its reader has been shown.
-
-shapes.py  what a definition looks like: the line that opens one, where it ends
+the scout kit marks with it what its reader has been shown. What a definition, a test or code is, language_kit says.
 """
 import functools
 import json
@@ -12,11 +10,12 @@ import subprocess
 import sys
 import zlib
 
-# Run as `python3 -I`, or imported by the scout kit: the text helpers live in the review kit.
+# Run as `python3 -I`, or imported by the scout kit: the text helpers live in the review kit, language_kit in the plugin.
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "review")]
+sys.path.append(os.path.join(HERE, "..", ".."))
 
-from shapes import OUTLINE, argument, block, definition  # noqa: E402
+import language_kit  # noqa: E402
 from textfile import disk as _disk  # noqa: E402
 
 disk = functools.cache(_disk)  # one call, one read of each file: what is recorded as shown is what was printed
@@ -28,11 +27,8 @@ PATH     a file: whole when short, else its outline (line definition); PATH:A-B 
 --max N      characters printed, default 28000; what did not fit is named with its lines
 --seen FILE  the places its reader has already been shown, [[path, first, last, checksum]]: named, not printed again while they stand as they did; the new ones are added
 """
-# These differ from the review kit's patterns (more definition words, e2e folders count as tests): a name is looked up
-# here, a change is read there.
-CODE = re.compile(r"\.(go|py|[mc]?[jt]sx?|rs|java|kt|swift|rb|php|c|h|cc|cpp|hpp|cs|scala|sh|bash|lua|ex|exs|zig|dart|vue|svelte)$")
-TEST = re.compile(r"(_test\.\w+$|\.(test|spec)\.\w+$|(^|/)test_[^/]*$|(^|/)(tests?|__tests__|testdata|fixtures|e2e)/)")
-# A missing path ending or starting so is a file, not a dotted name; CODE's endings count too.
+OUTLINE = 9_000  # characters of one file's outline
+# A missing path ending or starting so is a file, not a dotted name; a code file's endings count too.
 PLAIN = re.compile(r"\.(md|txt|rst|json|ya?ml|toml|ini|cfg|lock|html|css|sql|xml|csv|mod|sum|proto)$|\.$|^\.")
 HISTORY = re.compile(r"(^|/)(CHANGELOG|HISTORY|CHANGES)[^/]*$|(^|/)releases/", re.I)
 
@@ -104,35 +100,43 @@ def show_path(answer, root, path, span):
     elif len(lines) <= 300:
         answer.put("", path, 0, len(lines) - 1, lines)
     else:
-        rows = [f"{n + 1:>5} {line.rstrip()[:140]}" for n, line in enumerate(lines) if OUTLINE.match(line)]
-        text = f"== {path}: {len(lines)} lines, outline\n" + "\n".join(rows)
-        answer.note(text[:9000], f"{path} (outline)")
+        answer.note(f"== {path}: {len(lines)} lines, outline\n" + _outline(root, path, lines), f"{path} (outline)")
+
+
+def _outline(root, path, lines):
+    """Its types and functions, one row each; past OUTLINE characters without those inside functions, then cut, and said so."""
+    rows = [(f"{n + 1:>5} {line[:140]}", is_local) for n, line, is_local in language_kit.of(root).outline(path, lines)]
+    kept = [row for row, _ in rows]
+    if sum(len(row) + 1 for row in kept) > OUTLINE:
+        kept = [row for row, is_local in rows if not is_local]
+        while sum(len(row) + 1 for row in kept) > OUTLINE:
+            kept = kept[:len(kept) * 9 // 10]
+    more = [f"… {len(rows) - len(kept)} more, ask PATH:A-B"] if len(kept) < len(rows) else []
+    return "\n".join(kept + more)
 
 
 def show_name(answer, root, tree, name, asked):
     """Every definition of the name whole, then its uses and its tests, one line each."""
-    opens = definition(re.escape(name))
+    languages = language_kit.of(root)
     named = re.compile(rf"(?<![\w$]){re.escape(name)}(?![\w$])")
     definitions, uses, tests = [], [], []
     for path in (path for path in tree if not HISTORY.search(path)):
         lines = disk(root, path)
-        for index, line in enumerate(lines):
-            if not named.search(line):
-                continue
-            if CODE.search(path) and opens.match(line) and not re.match(r"\s*(return|if|for|while|else|import|from)\b", line):
-                if not argument(path, lines, index):
-                    definitions.append((bool(TEST.search(path)), path, index, lines))
-                    continue
-                (tests if TEST.search(path) else uses).append(f"{path}:{index + 1}: {line.strip()[:150]}")
-            else:
-                (tests if TEST.search(path) else uses).append(f"{path}:{index + 1}: {line.strip()[:150]}")
+        held = [index for index, line in enumerate(lines) if named.search(line)]
+        if not held:
+            continue
+        is_test = languages.is_test(path)
+        here = languages.definitions(path, lines, {name}) if languages.is_code(path) else []
+        definitions += [(is_test, path, one.line, one.top, one.last, lines) for one in here]
+        defined = {one.line for one in here}
+        (tests if is_test else uses).extend(f"{path}:{index + 1}: {lines[index].strip()[:150]}" for index in held if index not in defined)
     if asked != name:
         answer.out.append(f"== {asked}: looked up as {name}" + ("" if definitions else ", defined nowhere"))
     definitions.sort(key=lambda found: found[:3])
-    for _, path, index, lines in definitions[:12]:
-        answer.put(f"{name} · ", path, *block(lines, index), lines)
+    for _, path, _, top, last, lines in definitions[:12]:
+        answer.put(f"{name} · ", path, top, last, lines)
     if len(definitions) > 12:
-        rest = " ".join(f"{path}:{index + 1}" for _, path, index, _ in definitions[12:])
+        rest = " ".join(f"{path}:{index + 1}" for _, path, index, *_ in definitions[12:])
         answer.note(f"-- {name}: {len(definitions) - 12} more definitions, ask PATH:A-B for one: {rest}",
                     f"{name} ({len(definitions) - 12} more definitions)")
     for title, found, most in (("uses", uses, 30), ("in tests", tests, 15)):
@@ -141,6 +145,13 @@ def show_name(answer, root, tree, name, asked):
             answer.note(f"-- {name}: {len(found)} {title}\n" + "\n".join(found[:most]) + more, f"{name} ({title})")
     if not definitions and not uses and not tests:
         answer.out.append(f"== {name}: nowhere in the tree")
+
+
+def _spells_code(root, tree, ask):
+    """Does the ask end like a code file: in a language with a kit, or in an ending the tree has?"""
+    ending = os.path.splitext(ask)[1]
+    languages = language_kit.of(root)
+    return bool(ending) and languages.is_code(ask) and (languages.kit(ask) is not None or any(path.endswith(ending) for path in tree))
 
 
 def take_option(args, name):
@@ -177,11 +188,13 @@ def main():
         path = os.path.relpath(parts[1], root) if os.path.isabs(parts[1]) else parts[1]
         if path in held or os.path.isfile(os.path.join(root, path)):
             show_path(answer, root, path, (parts[2], parts[3]) if parts[2] else None)
-        elif "/" in ask or not re.fullmatch(r"[\w$.\-]+", ask) or CODE.search(ask) or PLAIN.search(ask):
+        elif "/" in ask or not re.fullmatch(r"[\w$.\-]+[?!]?", ask) or PLAIN.search(ask) or _spells_code(root, tree, ask):
             answer.out.append(f"== {ask}: no such file")
         else:
-            show_name(answer, root, tree, ask.rsplit(".", 1)[-1], ask)
+            show_name(answer, root, tree, ask.rsplit(".", 1)[-1].rstrip("?!"), ask)
     print("\n".join(answer.out))
+    for note in language_kit.spoken():
+        print(note)
     if answer.left:
         print("NOT SHOWN, over --max:", " ".join(answer.left))
     if seen:

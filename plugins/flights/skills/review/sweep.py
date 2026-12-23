@@ -5,17 +5,19 @@ import os
 import re
 
 import inventory
+import language_kit
 from far import USES, Far
-from gitread import GEN, TEST
-from textfile import disk
+from gitread import paths
+from textfile import PLACE, Paths, disk
 
 
 def leftovers(worktree, base):
     """Rows of names the change removed that still stand in the tree, each with the lines around the first places."""
     out = []
     read = functools.cache(disk)
+    named = Paths(paths(worktree))
     for row in inventory.rows(worktree, base):
-        for path, number in re.findall(r"(?<![\w/.-])((?:[\w.@-]+/)*[\w.@-]+\.\w+):(\d+)", row)[:6]:
+        for path, number in [found.groups() for found in named.finditer(PLACE, row)][:6]:
             lines = read(worktree, path)
             number = int(number)
             span = range(max(1, number - 8), min(len(lines), number + 8) + 1)
@@ -35,8 +37,10 @@ def outside(worktree, change, texts, cap):
             if re.match(r"^\s*\d+\+\| ", line):
                 written.update(list(dict.fromkeys(re.findall(r"\b(?:[a-z]+(?:[A-Z]\w+)|[A-Z]\w*[a-z]\w*[A-Z]\w+|\w+_\w+)\b", line))))
     names = [name for name, _ in written.most_common(400) if len(name) > 7]
-    far = Far(worktree, lambda path: path in touched or TEST.search(path) or GEN.search(path))
-    far.find(names)
+    languages = language_kit.of(worktree)
+    skipped = functools.cache(lambda path: path in touched or languages.is_test(path) or languages.is_generated(path))
+    far = Far(worktree, skipped)
+    far.find(names, uses_only=True)
     ranked = []
     for name in names:
         uses = [(path, int(number)) for path, number, _ in (use.split(":", 2) for use in far.uses.get(name, []))]

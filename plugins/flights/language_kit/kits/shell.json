@@ -1,0 +1,64 @@
+{
+ "language": "Shell",
+ "endings": [
+  ".sh",
+  ".bash",
+  ".zsh",
+  ".ksh"
+ ],
+ "comments": [
+  "#(?:(?<=[\\s;(]#)|(?<=^#))[^\\n]*"
+ ],
+ "strings": [
+  "\\\\[^\\n]",
+  "<<-?[ \\t]*(?P<quote>['\\\"\\\\]?)(?P<tag>[A-Za-z_]\\w*)[^\\n]*\\n(?:[\\s\\S]*?\\n)??[ \\t]*(?P=tag)(?=\\n|\\Z)",
+  "\"[^\"\\\\]*(?:\\\\[\\s\\S][^\"\\\\]*)*\"",
+  "'[^']*'"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "function (?P<name>[\\w:.+-]+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?P<name>[\\w:.+-]+) ?\\(\\)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:export|readonly|local|declare|typeset|-\\w+) )*(?P<name>[A-Za-z_]\\w*)\\+?="
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:export|readonly|local|declare|typeset) )(?:-\\w+ )*(?P<name>[A-Za-z_]\\w*)$"
+  }
+ ],
+ "above": [],
+ "control": [
+  "if",
+  "for",
+  "while",
+  "until",
+  "case",
+  "elif",
+  "then",
+  "do",
+  "else",
+  "select",
+  "time",
+  "_"
+ ],
+ "body": "bracket",
+ "joins": "nothing",
+ "tests": [
+  "(?:_test|\\.test|\\.spec)\\.\\w+$",
+  "(?:^|/)test_[^/]*$",
+  "(?:^|/)(?:tests?|testing|__tests__|testdata|fixtures|e2e)/",
+  "(?:^|/)test[^/]*\\.sh$",
+  "\\.bats$"
+ ],
+ "generated": {
+  "paths": [],
+  "heads": []
+ }
+}

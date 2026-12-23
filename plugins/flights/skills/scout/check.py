@@ -4,27 +4,25 @@ import collections
 import json
 import re
 
+import language_kit
 from common import found, numbered, rows, tree
-from definitions import block
-from gitread import KIND, SOURCE, TEST
 from prompts import CHECKER
 from textfile import disk, read, write
 
 DRAFT, WHOLE = 125_000, 60  # characters laid out; lines of a definition that is kept whole
-ROW = re.compile(r"^\W*KEEP `?([^\s`]+?):(\d+)(?:\s*[-–]\s*(\d+))?`?\s*·\s*(EDIT|NEED)\s*·?\s*(.*)$")
+ROW = re.compile(r"^\W*KEEP `?([^\s`][^`]*?):(\d+)(?:\s*[-–]\s*(\d+))?`?\s*·\s*(EDIT|NEED)\s*·?\s*(.*)$")
 
 
-def snap(lines, first, last):
-    """The range with the short definition it cuts through made whole."""
+def snap(root, path, first, last):
+    """The range with the short definition it cuts through made whole: the nearest type, function or non-local value that starts in or above
+    its first line."""
+    lines = disk(root, path)
     first = max(1, min(first, len(lines)))
     last = min(len(lines), last)
-    head = rf"^(?:\s{{0,4}}|\t)(?:(?:export|default|pub|public|private|protected|static|async|abstract|declare)\s+)*{KIND}\b"
-    for index in range(first - 1, max(-1, first - WHOLE - 1), -1):
-        if re.match(head, lines[index]):
-            top, bottom = block(lines, index, 400)
-            if bottom - top < WHOLE and bottom + 1 >= first:
-                first, last = min(first, top + 1), max(last, bottom + 1)
-            break
+    above = [one for one in language_kit.of(root).definitions(path, lines)
+             if one.first < first and one.first >= first - WHOLE - 1 and not (one.local and one.kind == "value")]
+    if above and above[-1].last - above[-1].top < WHOLE and above[-1].last + 1 >= first:
+        first, last = min(first, above[-1].top + 1), max(last, above[-1].last + 1)
     return first, last
 
 
@@ -40,7 +38,7 @@ def _chosen(out):
         last = int(match[3] or match[2])
         lines = disk(root, path) if path else []
         if path and first <= last and first <= len(lines):  # a range past the file's end names nothing
-            first, last = snap(lines, first, min(last, first + 260))
+            first, last = snap(root, path, first, min(last, first + 260))
             kept.append([path, first, last, match[4], match[5], reader])
 
     def readers(one, among):
@@ -72,7 +70,8 @@ def places(root, ranges, most):
         taken[path] |= set(new)
         why[path].append((first, last, kind, said))
     out = []
-    for path in sorted(taken, key=lambda path: (bool(TEST.search(path)), not SOURCE.search(path), path)):
+    languages = language_kit.of(root)
+    for path in sorted(taken, key=lambda path: (languages.is_test(path), not languages.is_code(path), path)):
         for first, last in _runs(sorted(taken[path])):
             reasons = {}
             for start, end, kind, said in why[path]:

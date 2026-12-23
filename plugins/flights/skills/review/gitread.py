@@ -1,17 +1,12 @@
-"""What git says of the checkout: the change's files, which of them are generated, the patterns that tell tests and
-source apart, and the submodules that hold changes of their own."""
+"""What git says of the checkout: the change's files, which of them are generated, and the submodules that hold changes of
+their own."""
 import collections
 import os
-import re
 import subprocess
 
+import language_kit
 from textfile import disk
 
-TEST = re.compile(r"(_test\.\w+$|\.(test|spec)\.\w+$|(^|/)test_[^/]*$|(^|/)(tests?|testing|__tests__|testdata|fixtures)/)")
-GEN = re.compile(r"((^|/)(zz_generated|generated)[^/]*|\.pb\.go$|_pb2\.py$|package-lock\.json$|\.lock$|\.sum$|\.min\.\w+$"
-                 r"|(^|/)(openapi|swagger)[^/]*\.json$|openapi-spec/|\.snap$)")
-SOURCE = re.compile(r"\.(go|py|[mc]?[jt]sx?|rs|java|kt|swift|rb|php|c|h|cc|cpp|hpp|cs|scala|sh|bash|lua|ex|exs|zig|dart|vue|svelte)$")
-KIND = r"(?:func|function|def|class|type|interface|struct|enum|const|let|var|val|fn|trait|module|namespace)"
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 # files: (path, is untracked) of each one with code to read; names: (path, what happened); unread: the generated ones;
 # pointers: the paths whose diff against base ends in a submodule commit, none of them a file to read.
@@ -26,8 +21,14 @@ def git(worktree, *args, ok=(0, 1)):
     return done.stdout
 
 
+def paths(worktree):
+    """Every path of the tree, tracked or new: what decides where a path with a blank in a text begins."""
+    listed = git(worktree, "ls-files", "-z", "--cached", "--others", "--exclude-standard", ok=(0,))
+    return [path for path in listed.split("\0") if path]
+
+
 def is_untracked(worktree, path):
-    return not git(worktree, "ls-files", "--", path, ok=(0,)).strip()
+    return not git(worktree, "ls-files", "--", f":(literal){path}", ok=(0,)).strip()
 
 
 def change(worktree, base):
@@ -75,5 +76,4 @@ def submodules(worktree, base):
 
 
 def _is_generated(worktree, path):
-    head = "\n".join(disk(worktree, path, 2000))
-    return GEN.search(path) or re.search(r"Code generated .* DO NOT EDIT|@generated", head)
+    return language_kit.of(worktree).is_generated(path, "\n".join(disk(worktree, path, 2000)))

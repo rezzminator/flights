@@ -9,7 +9,7 @@ from textfile import read
 HISTORY = re.compile(r"(^|/)(CHANGELOG|HISTORY|CHANGES|NEWS)[^/]*$|(^|/)(releases|CHANGELOG)/", re.I)
 BINARY = re.compile(r"\.(png|jpe?g|gif|ico|webp|pdf|zip|gz|tar|woff2?|ttf|eot|mp[34]|mov|wasm|so|dylib|exe|bin|po|mo|svg|jsonl|csv|parquet)$", re.I)
 USABLE = r"^\W*((KEEP|OPEN) |NOTHING\W*$)"  # an answer holding none of these has no entry in it
-OPENS = re.compile(r"^\W*OPEN `?([^\s`·]+)`?\s*(?:·\s*(.*))?$")
+OPENS = re.compile(r"^\W*OPEN `?([^\s`·](?:[^`·]*[^\s`·])?)`?\s*(?:·\s*(.*))?$")
 
 
 def tree(root):

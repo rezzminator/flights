@@ -18,7 +18,7 @@ SKILLS = PLUGIN / "skills"
 
 # Claude Code names a plugin agent `flights:{frontmatter name}`, a command `flights:{file name}` shown as its
 # frontmatter name when that already starts with `flights:`, a skill `flights:{folder}`.
-AGENT_NAMES = ["foreman", "foreman-sonnet", "lander", "reviewer", "speccer", "sub-tracer", "tracer"]
+AGENT_NAMES = ["foreman", "foreman-sonnet", "kit-writer", "lander", "reviewer", "speccer", "sub-tracer", "tracer"]
 COMMAND_NAMES = {"doctor": "flights:doctor", "spec": "flights:spec"}
 SKILL_NAMES = {"trace-guide": "trace-guide", "tracetree": "tracetree"}
 
@@ -110,7 +110,7 @@ class FlightContractsTest(unittest.TestCase):
     def test_cast_tiers(self):
         cast = {
             "foreman": ("opus", "medium"), "foreman-sonnet": ("sonnet", "medium"), "lander": ("sonnet", "medium"),
-            "speccer": ("opus", "xhigh"), "reviewer": ("sonnet", "medium"),
+            "speccer": ("opus", "xhigh"), "reviewer": ("sonnet", "medium"), "kit-writer": ("sonnet", "medium"),
             "tracer": ("sonnet", "high"), "sub-tracer": ("haiku", "low"),
         }
         self.assertEqual(sorted(cast), AGENT_NAMES, "every shipped agent has its tier")

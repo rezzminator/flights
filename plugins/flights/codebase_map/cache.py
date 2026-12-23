@@ -19,7 +19,7 @@ from .plugin_log import PluginLog
 # Bumped when the entry format changes, so an older cache is never read: 1 was 0.2.0's (folder, synopsis) pairs, 2 the
 # names-only tree's (name, children), 3 ponytail's map text per top level and HEAD, 4 its folder lines per HEAD. It is
 # part of the key and stored in the entry, which load checks.
-FORMAT = 4
+FORMAT = 5
 # How often a waiting hook looks for the build's result.
 POLL_SECONDS = 0.05
 # A cache file last written longer ago than this goes at the next build: an entry of a commit long left or of an older

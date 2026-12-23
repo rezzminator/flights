@@ -3,9 +3,10 @@ import collections
 import os
 import re
 
+import language_kit
 from definitions import SPOT
-from gitread import git, is_untracked
-from textfile import disk
+from gitread import git, is_untracked, paths
+from textfile import Paths, disk
 
 FAR, NEAR = 45, 12  # unchanged lines kept on each side of a change: in production code, in a test
 
@@ -16,7 +17,7 @@ def diff_rows(worktree, base, path, new, whole):
         diff = git(worktree, "diff", "--no-color", "--no-index", "/dev/null", path)
     else:
         width = ["-W"] if whole else [f"-U{NEAR}"]
-        diff = git(worktree, "diff", "--no-color", *width, base, "--", path)
+        diff = git(worktree, "diff", "--no-color", *width, base, "--", f":(literal){path}")
     rows = []
     number = 0
     for line in diff.split("\n"):
@@ -66,9 +67,11 @@ def changed_text(worktree, base, path, new, whole):
             nearest += 1
         near[index] = abs(hot[nearest] - index) <= FAR
 
-    def keep(index, mark, number, text):
-        head = r"^(func|def|class|type|async def|export|\s{4}def|\s{4}async def)\b"
-        return near[index] or mark == " " and re.match(head, text)
+    defined = language_kit.of(worktree).definitions(path, disk(worktree, path)) if not all(near) else ()
+    heads = {one.line + 1 for one in defined if one.kind != "value" and not one.local}
+
+    def keep(index, mark, number, _text):
+        return near[index] or mark == " " and number in heads
 
     return lay_out(rows, keep)
 
@@ -139,7 +142,7 @@ def shown_lines(laid):
     shown = {}
     path = None
     for line in laid.split("\n"):
-        head = re.match(r"^=== (\S+)", line)
+        head = re.match(r"^=== (.+?)(?: \(new file\))?(?: \(continued\))?$", line)
         numbered = re.match(r"^\s*(\d+)[+ ]?\| ", line)
         if head:
             path = head[1]
@@ -151,9 +154,12 @@ def shown_lines(laid):
 def cited_places(worktree, says):
     """The places a claim names, as (file, line), where its name fits one file of the tree."""
     places = []
-    for name, number in SPOT.findall(says):
-        listed = git(worktree, "ls-files", "--cached", "--others", "--exclude-standard", "--", name, f"*/{name}")
-        hit = [path for path in listed.split("\n") if path]
+    if not re.search(r":\d", says):
+        return places
+    known = paths(worktree)
+    for found in Paths(known).finditer(SPOT, says):
+        name, number = found[1], found[2]
+        hit = [path for path in known if path == name or path.endswith("/" + name)]  # no pathspec: `[id]` is a glob to git
         if len(hit) == 1 and int(number) <= len(disk(worktree, hit[0])):
             places.append((hit[0], int(number)))
     return places

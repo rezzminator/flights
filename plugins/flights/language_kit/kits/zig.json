@@ -1,0 +1,46 @@
+{
+ "language": "Zig",
+ "endings": [
+  ".zig"
+ ],
+ "comments": [
+  "//[^\\n]*"
+ ],
+ "strings": [
+  "\"[^\"\\\\\\n]*(?:\\\\[\\s\\S][^\"\\\\\\n]*)*\"",
+  "'(?:\\\\[^\\n]{1,9}?|[^'\\\\\\n])'",
+  "\\\\\\\\[^\\n]*"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "(?:(?:pub|export|extern|inline|noinline|threadlocal|comptime|\\\"\\\") )*fn (?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:(?:pub|export|extern|inline|noinline|threadlocal|comptime|\\\"\\\") )*const (?P<name>\\w+)(?: ?: ?type)? = (?:(?:extern|packed)(?:\\(\\))? )?(?:struct|enum|union|opaque|error)\\b(?! ?\\.)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:pub|export|extern|inline|noinline|threadlocal|comptime|\\\"\\\") )*(?:const|var) (?P<name>\\w+)"
+  }
+ ],
+ "outlined": [
+  "test\\b"
+ ],
+ "above": [],
+ "control": [
+  "_"
+ ],
+ "body": "bracket",
+ "joins": "nothing",
+ "tests": [
+  "(?:_test|\\.test|\\.spec)\\.\\w+$",
+  "(?:^|/)test_[^/]*$",
+  "(?:^|/)(?:tests?|testing|__tests__|testdata|fixtures|e2e)/"
+ ],
+ "generated": {
+  "paths": [],
+  "heads": []
+ }
+}

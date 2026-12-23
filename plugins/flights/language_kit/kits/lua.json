@@ -1,0 +1,83 @@
+{
+ "language": "Lua",
+ "endings": [
+  ".lua"
+ ],
+ "comments": [
+  "\\A#![^\\n]*",
+  "--\\[\\[[\\s\\S]*?\\]\\]",
+  "--\\[=\\[[\\s\\S]*?\\]=\\]",
+  "--\\[==\\[[\\s\\S]*?\\]==\\]",
+  "--(?!\\[=*\\[)[^\\n]*"
+ ],
+ "strings": [
+  "\\[\\[[\\s\\S]*?\\]\\]",
+  "\\[=\\[[\\s\\S]*?\\]=\\]",
+  "\\[==\\[[\\s\\S]*?\\]==\\]",
+  "\"[^\"\\\\\\n]*(?:\\\\[\\s\\S][^\"\\\\\\n]*)*\"",
+  "'[^'\\\\\\n]*(?:\\\\[\\s\\S][^'\\\\\\n]*)*'"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "(?:(?:local|global) )?function (?:\\w+ ?[.:] ?)*(?P<name>\\w+)(?= ?[(<])"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:local|global) )?(?:\\w+(?:\\[\\])?\\.)*(?P<name>\\w+)(?: ?<\\w+>)? ?= ?function\\b"
+  },
+  {
+   "kind": "value",
+   "pattern": "local (?P<name>\\w+)(?: ?<\\w+>)?(?: ?, ?\\w+(?: ?<\\w+>)?)* ?=(?!=)(?! ?require\\b)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:\\w+\\.)+(?P<name>\\w+) ?=(?!=) ?(?=\\{\\}|\\\"\\\"|\\d)"
+  }
+ ],
+ "outlined": [
+  "(?:describe|context|it|pending|setup|teardown|lazy_setup|lazy_teardown|before_each|after_each|insulate|expose)\\b ?\\("
+ ],
+ "control": [
+  "and",
+  "break",
+  "do",
+  "else",
+  "elseif",
+  "end",
+  "false",
+  "for",
+  "goto",
+  "if",
+  "in",
+  "nil",
+  "not",
+  "or",
+  "repeat",
+  "return",
+  "then",
+  "true",
+  "until",
+  "while"
+ ],
+ "body": "any",
+ "joins": "nothing",
+ "ends": "end\\b|[)\\]}]",
+ "tests": [
+  "_spec\\.lua$",
+  "_test\\.lua$",
+  "(?:^|/)test_[^/]*\\.lua$",
+  "(?:^|/)spec/",
+  "^tests?/"
+ ],
+ "generated": {
+  "paths": [
+   "\\.min\\.lua$"
+  ],
+  "heads": [
+   "DO NOT EDIT",
+   "@generated",
+   "(?i)automatically generated"
+  ]
+ }
+}

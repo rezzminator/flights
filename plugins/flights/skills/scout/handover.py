@@ -5,12 +5,11 @@ import json
 import os
 import re
 
+import language_kit
 import show
 from check import listing, places, snap
 from common import found, numbered, tree
-from definitions import block
 from far import Far
-from gitread import TEST
 from textfile import disk, read, write
 
 SHOWN, SHORT, REACH = 104_000, 25, 500  # characters printed; lines under which EDIT outlasts OUT; lines of the missing
@@ -93,11 +92,11 @@ def _missing(root, files, answers, at, kept):
     folders = {os.path.dirname(one[0]) for one in kept}
     strangers = []
     for name, why in names.items():
-        where = sorted(set(far.defs.get(name, ())), key=lambda spot: (bool(TEST.search(spot[0])), spot))
+        where = sorted(set(far.defs.get(name, ())), key=lambda spot: (language_kit.of(root).is_test(spot[0]), spot))
         close = [spot for spot in where if os.path.dirname(spot[0]) in folders]
         into = extra if close or len(where) <= 2 else strangers
         for path, number in (close or where)[:2]:
-            first, last = block(disk(root, path), number - 1, 160)
+            first, last = far.span((path, number), 160)
             into.append([path, first + 1, last + 1, "NEED", why])
     extra.sort(key=lambda one: one[2] - one[1])
     total = 0
@@ -130,7 +129,7 @@ def _asked(root, files, opened, why, names, extra):
         if first > len(text):  # a range past the file's end names nothing
             continue
         if first:
-            first, last = snap(text, first, min(last, first + 260))
+            first, last = snap(root, path, first, min(last, first + 260))
             extra.append([path, first, last, "NEED", why])
         elif len(text) <= 260 and not any(name in "\n".join(text) for name in named):
             extra.append([path, 1, len(text), "NEED", why])

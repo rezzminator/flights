@@ -11,8 +11,11 @@ from tests.reading import CHANGE, KITS, UNTRACKED, GoldenCase, Repository
 sys.path.insert(0, str(KITS / "review"))
 import inventory  # noqa: E402
 from far import Far  # noqa: E402
-from layout import around_claims, places_around  # noqa: E402
+from layout import around_claims, cited_places, places_around, shown_lines  # noqa: E402
+from definitions import SPOT  # noqa: E402
+from textfile import Paths  # noqa: E402
 from plan import READ_USABLE  # noqa: E402
+from sweep import leftovers  # noqa: E402
 from settle import verdicts  # noqa: E402
 
 UNKNOWN_BASE = ("FAILED plan: ValueError: git diff --name-status --no-renames " + "0" * 40 +
@@ -271,7 +274,7 @@ class ReviewTest(GoldenCase, unittest.TestCase):
         self.assertEqual(far.text(["aaa_name", "bbb_name"], "v.py", 100), "== every line that names bbb_name\nv.py:1: y")
         far.uses["aaa_name"] = ["v.py:10: a", "v.py:18: a"]
         self.assertEqual(far.text(["aaa_name"], "v.py", 700, True).split("\n")[0], "== v.py:9-27 (names aaa_name)")
-        far.defs["aaa_name"] = [("w.py", 8)]
+        far.find(["aaa_name"])
         far.uses["aaa_name"] = ["w.py:16: a"]
         self.assertEqual(far.text(["aaa_name"], "w.py", 700, True).split("\n")[0], "== w.py:7-25 (names aaa_name)")
         self.assertEqual(far.text(["aaa_name"], "w.py", 10_000, True).split("\n")[:2],
@@ -282,6 +285,21 @@ class ReviewTest(GoldenCase, unittest.TestCase):
         written = " ".join(f"`{name}`" for times, name in enumerate(names, 1) for _ in range(times))
         self.assertEqual(Far(".").names(written, ""), names[::-1])
 
+    def test_a_language_without_a_kit_is_named_and_its_test_files_are_tests(self):
+        files = {f"src/Cart{n}.groovy": f"class Cart{n}\n{{\n    int Add(int a)\n    {{\n        return a;\n    }}\n}}\n" for n in range(5)}
+        repo = Repository(files)
+        self.addCleanup(repo.close)
+        repo.write({"src/Cart0.groovy": files["src/Cart0.groovy"].replace("return a", "return a + 1"), "src/CartTests.groovy": "class CartTests { }\n"})
+        ran = repo.run("review/review.py", "plan", repo.root, repo.base, repo.out)
+        self.assertEqual((ran.returncode, ran.stderr), (0, ""))
+        with open(f"{repo.out}/packs/tests1.txt", encoding="utf-8") as handle:
+            self.assertEqual(re.findall(r"src/\w+\.groovy", handle.read().split("class ")[0])[-1:], ["src/CartTests.groovy"])
+        for verb in ("settle", "again", "report"):
+            ran = repo.run("review/review.py", verb, repo.out)
+            self.assertEqual(ran.returncode, 0, (verb, ran.stderr))
+        self.assertEqual(ran.stdout.rstrip("\n").split("\n")[-1], "NO KIT Groovy: read with general patterns, definitions may be missing"
+                         " here; tell the main chat to spawn flights:kit-writer.", ran.stderr)
+
     def test_a_long_line_a_removed_comment_and_a_non_ascii_name_are_read(self):
         repo = Repository({"q.sql": "-- old_total_rows\nselect 1;\n", "use.py": "old_total_rows = 1\n", "café.py": "A = 1\n"})
         self.addCleanup(repo.close)
@@ -291,6 +309,54 @@ class ReviewTest(GoldenCase, unittest.TestCase):
                          "2 files, 4 code parts, 0 test parts, 1 rows of removed names; unread: none")
         with open(f"{repo.out}/packs/code1.txt", encoding="utf-8") as handle:
             self.assertIn("\n=== café.py\n", handle.read())
+
+    def test_a_path_with_a_blank_is_read_whole_by_every_step(self):
+        places = ["Parsable Properties/Option.swift", "app/[id]/page.tsx", "src/Gr\u00f6\u00dfe.cs", "t/A+B.swift",
+                  "Side Kit/My File.swift"]
+        repo = self.repository()
+        repo.write({path: "old\n" for path in places})
+        repo.git("add", "-A")
+        repo.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "paths")
+        base = repo.git("rev-parse", "HEAD").strip()
+        repo.write({path: "let oneNewName = 1\n" for path in places})
+        self.assertEqual(repo.run("review/review.py", "plan", repo.root, base, repo.out).returncode, 0)
+        repo.answer(request_code1="".join(f"C{n} \u00b7 SURE \u00b7 {path}:1\nFAIL wrong\n" for n, path in enumerate(places, 1)))
+        self.assertEqual(repo.run("review/review.py", "settle", repo.out).returncode, 0)
+        with open(f"{repo.out}/claims.json", encoding="utf-8") as handle:
+            self.assertEqual(sorted(claim["file"] for claim in json.load(handle).values()), sorted(places))
+        rows = [f"REAL \u00b7 LOW \u00b7 K{n} \u00b7 {path}:1\nFAIL wrong\n" for n, path in enumerate(sorted(places), 1)]
+        repo.answer(settle1="".join(rows), settle2="".join(rows), settle3="".join(rows), settle4="".join(rows), settle5="".join(rows))
+        path = f"{repo.out}/review.md"
+        self.assertEqual(repo.run("review/review.py", "report", repo.out, path).returncode, 0)
+        ran = repo.run("review/review.py", "mark", path, stdin="NEW MEDIUM Parsable Properties/Option.swift:558 late\n"
+                                                               "F1 same F6\nF2 same F1\n")
+        self.assertEqual(ran.stdout.split("\n")[1:], ["NOT TAKEN F1 stays open: F6 stands at another place, and a test that "
+                                                      "hides a defect is a defect of its own; F2 stays open: F1 stands at another "
+                                                      "place, and a test that hides a defect is a defect of its own", ""], ran.stderr)
+        with open(path, encoding="utf-8") as handle:
+            self.assertIn("F6 \u00b7 MEDIUM \u00b7 Parsable Properties/Option.swift:558 \u00b7 status: open\nlate", handle.read())
+        # A quoted name only one file held: its LITERAL row is that file's, read whole.
+        repo.write({"src/Gr\u00f6\u00dfe.cs": 'let a = "sizeOfName"\nlet oneNewName = 1\n',
+                    "Side Kit/My File.swift": 'let oneNewName = 1\nlet b = "blankFileName"\n'})
+        repo.git("add", "-A")
+        repo.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "new names")
+        base = repo.git("rev-parse", "HEAD").strip()
+        repo.write({"Parsable Properties/Option.swift": "let other = 1\n", "src/Gr\u00f6\u00dfe.cs": "let other = 1\n",
+                    "Side Kit/My File.swift": 'let oneNewName = 1\nlet b = ""\n'})
+        self.assertEqual([row for row in inventory.rows(repo.root, base) if row.startswith("LITERAL ")],
+                         ["LITERAL blankFileName \u00b7 1 lines here, 0 in tests \u00b7 Side Kit/My File.swift:2",
+                          "LITERAL sizeOfName \u00b7 1 lines here, 0 in tests \u00b7 src/Gr\u00f6\u00dfe.cs:1"])
+        row = [row for row in inventory.rows(repo.root, base) if row.startswith("LEFT oneNewName ")]
+        self.assertEqual(len(row), 1, inventory.rows(repo.root, base))
+        self.assertIn("Side Kit/My File.swift:1", row[0])
+        repo.write({"app/[id]/page.tsx": "one\n", "My Docs/a.md": "one\n"})
+        self.assertEqual(cited_places(repo.root, "see app/[id]/page.tsx:1"), [("app/[id]/page.tsx", 1)])
+        self.assertEqual(Paths(["My Docs/a.md"]).search(SPOT, "My Docs/a.md.orig:1")[1], "a.md.orig")
+        left = [row for row in leftovers(repo.root, base) if row.startswith("LEFT oneNewName ")]
+        self.assertIn("\n== Side Kit/My File.swift\n     1 | let oneNewName = 1", left[0])
+        self.assertEqual(shown_lines("=== Side Kit/My File.swift (new file)\n     1+| x\n"), {"Side Kit/My File.swift": {1}})
+        self.assertEqual(cited_places(repo.root, "see My File.swift:1 and app/[id]/page.tsx:1"),
+                         [("Side Kit/My File.swift", 1), ("app/[id]/page.tsx", 1)])
 
     def test_mark_takes_each_order_and_refuses_the_unfounded(self):
         repo = self.repository()

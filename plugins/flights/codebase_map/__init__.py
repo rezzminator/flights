@@ -4,13 +4,14 @@ classes and types, within 2000 characters.
 Claude Code runs `python3 -I -B {plugin}/codebase_map` (hooks/hooks.json) at the main chat's
 SessionStart and at each sub-agent's SubagentStart, with the hook payload on stdin; the map
 reaches the main chat and the flights builder agent types only (the SubagentStart matcher starts no process for any
-other type, and MAP_AGENT_TYPES decides). `main` is the entry point: with
+other type, and MAP_AGENT_TYPES decides). Beside the map the main chat in Claude Code hears which languages of the
+repository have no language kit (`language_kit/`). `main` is the entry point: with
 no argument it answers the hook, with `build {toplevel} {head}` it is the background builder a
 cache miss starts.
 
 - __main__.py: puts the package's parent on sys.path, which `python3 -I` leaves out, and calls main.
 - hook.py: the hook payload in, the hook JSON out; which loops receive the map (MAP_AGENT_TYPES); a linked worktree's
-  changed paths.
+  changed paths; the languages without a kit, beside the map.
 - cache.py: the per-commit cache of a repository's folder lines, one per HEAD; a miss starts the background build and
   waits for it; a landed build prunes week-old files.
 - build.py: the folder lines, ponytail's buildMap ported: the names each tracked source file defines, one line per folder.
@@ -72,7 +73,9 @@ def main(argv: list[str]) -> int:
         log.record("error", "hook-threw", text, "__init__.py#main", payload.get("session_id"), {"traceback": traceback.format_exc()})
         if not hook.receives_map(payload):
             return 0
-        out = hook.response(str(payload.get("hook_event_name")), text)
+        # A bug in the map takes nothing from the main chat but the map.
+        kits = hook.kit_lines(payload, env, hook.git_timeout(deadline), log) if hook.is_claude_main_chat(payload, env) else []
+        out = hook.response(str(payload.get("hook_event_name")), "\n\n".join([text, *kits]))
     if out is not None:
         print(out)
     return 0

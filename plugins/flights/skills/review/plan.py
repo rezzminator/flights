@@ -3,8 +3,9 @@ import json
 import os
 import re
 
+import language_kit
 from definitions import twins
-from gitread import TEST, change, submodules
+from gitread import change, submodules
 from layout import changed_text
 from questions import CODE, LEFT, OUTSIDE, READ, TESTS, WHOLE
 from sweep import leftovers, outside
@@ -70,7 +71,7 @@ def _describe(asks):
         pack = read(ask["prefix"])
         if kind in ("left", "outside"):
             body = pack.split("\n# Places outside the change\n\n", 1)[-1]
-            files = re.findall(r"(?m)^== (\S+)", body)
+            files = re.findall(r"(?m)^== (.+?)(?: \(uses [^)]*\))?$", body)
         else:
             body = pack.split("\n# Your part of the change\n\n", 1)[-1]
             body = body.split("\n# The production change these tests drive", 1)[0]
@@ -87,8 +88,8 @@ def _texts(worktree, base, changed):
     """{file: its changed text under a heading}, production and tests apart."""
     production, tests = {}, {}
     for path, new in changed.files:
-        is_test = TEST.search(path)
-        text = changed_text(worktree, base, path, new, is_test is None)
+        is_test = language_kit.of(worktree).is_test(path)
+        text = changed_text(worktree, base, path, new, not is_test)
         if text and not is_test:
             text += twins(worktree, path, text, TWINS)
         if text:
@@ -120,21 +121,14 @@ def _code_packs(production, limit):
     return packs
 
 
-def _stem(path):
-    """The name a source file and its test share."""
-    name = os.path.basename(path)
-    bare = re.sub(r"\.(test|spec)\..*$", "", name) if re.search(r"\.(test|spec)\.", path) else name.split(".")[0]
-    return re.sub(r"(^test_|_test$|[._-](test|spec|e2e)$)", "", bare)
-
-
 def _test_groups(production, tests, total):
     """[the production files a test pack is shown beside, the pack's text]. What a test proves shows beside the
     code it drives (every file of a small change): the same name first, then the same folder, then a name the test mentions."""
     groups = []
     for path, text in sorted(tests.items()):
         def rank(other):
-            return (_stem(other) != _stem(path), os.path.dirname(other) != os.path.dirname(path),
-                    re.search(rf"\b{re.escape(_stem(other))}\b", text) is None, other)
+            return (language_kit.stem(other) != language_kit.stem(path), os.path.dirname(other) != os.path.dirname(path),
+                    re.search(rf"\b{re.escape(language_kit.stem(other))}\b", text) is None, other)
 
         near = sorted((other for other in production if not all(rank(other)[:3]) or total <= PAIRED), key=rank)
         for part, piece in enumerate(_slices(text, TESTPACK)):

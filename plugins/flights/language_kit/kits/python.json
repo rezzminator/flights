@@ -1,0 +1,68 @@
+{
+ "language": "Python",
+ "endings": [
+  ".py",
+  ".pyi"
+ ],
+ "comments": [
+  "#[^\\n]*"
+ ],
+ "strings": [
+  "\"\"\"[\\s\\S]*?\"\"\"",
+  "'''[\\s\\S]*?'''",
+  "\"[^\"\\\\\\n]*(?:\\\\[\\s\\S][^\"\\\\\\n]*)*\"",
+  "'[^'\\\\\\n]*(?:\\\\[\\s\\S][^'\\\\\\n]*)*'"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "(?:async )?def (?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "class (?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "type (?P<name>\\w+)(?:\\[\\])? ?="
+  },
+  {
+   "kind": "value",
+   "pattern": "(?P<name>\\w+)(?: ?: ?[^=]+?)? ?=(?!=)"
+  }
+ ],
+ "above": [
+  "@"
+ ],
+ "control": [
+  "if",
+  "elif",
+  "else",
+  "for",
+  "while",
+  "with",
+  "return",
+  "yield",
+  "assert",
+  "lambda",
+  "del",
+  "except",
+  "try",
+  "case",
+  "_"
+ ],
+ "body": "indent",
+ "joins": "nothing",
+ "tests": [
+  "(?:_test|\\.test|\\.spec)\\.\\w+$",
+  "(?:^|/)test_[^/]*$",
+  "(?:^|/)(?:tests?|testing|__tests__|testdata|fixtures|e2e)/",
+  "(?:^|/)(?:tests|conftest)\\.py$"
+ ],
+ "generated": {
+  "paths": [
+   "_pb2(?:_grpc)?\\.pyi?$"
+  ],
+  "heads": []
+ }
+}

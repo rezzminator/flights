@@ -6,14 +6,20 @@ notice is in the plugin's THIRD_PARTY_NOTICES.md. The port keeps its behaviour: 
 exports of the tracked source files, one line per folder, inside a 2000-character budget, shared code first. Each JS
 regex is rewritten so Python matches what V8 does: ASCII \\w, JS's \\s and trim set, and multiline ^ after \\r, \\u2028
 and \\u2029 too.
+
+Beyond the port: a language ponytail does not list is read through the plugin's language_kit, its files filling what is
+left of MAX_FILES after ponytail's own, so that theirs are the ones ponytail would take.
 """
 
 from __future__ import annotations
 
+import itertools
 import os
 import posixpath
 import re
 import stat
+
+import language_kit
 
 from . import repo
 from .render import folder_of, full_map
@@ -37,11 +43,15 @@ def _js(pattern: str, flags: int = 0) -> re.Pattern:
     return re.compile(pattern.replace(r"\s", _S), flags | re.A)
 
 
-SRC = _js(r"\.(py|js|jsx|mjs|cjs|ts|tsx|go|rs|rb|java|kt|php|swift|cs)\Z")
+SRC = _js(r"\.(py|js|jsx|mjs|cjs|ts|tsx|go|rs|rb)\Z")
 SKIP_DIR = _js(r"(^|/)(node_modules|\.git|dist|build|out|vendor|venv|\.venv|__pycache__|coverage|\.next|target|migrations|versions|fixtures|tests?|__tests__|spec)(/|\Z)")
 SKIP_FILE = _js(r"(^|/)(test_[^/]*|[^/]*(_test|\.test|\.spec|\.gen|\.min|\.d)\.[a-z]+)\Z")
 NAME = _js(r"^(?:type\s+)?(?:[\w$]+\s+as\s+)?([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?)\Z")
-SAFE_PATH = _js(r"^[\w.@+$()\[\]/-]+\Z")
+# A guard for text that reaches a prompt: letters of any script, a blank and these marks; no quote, control or line break.
+SAFE_PATH = re.compile(r"^[\w\u0300-\u036f.@+$()\[\]/# -]+\Z")  # macOS may hold an umlaut as letter and mark
+# The same guard for a name a kit's pattern chose, and the word by which a language marks a definition as not for others.
+SAFE_NAME = re.compile(r"[\w$][\w$.:?!-]{0,79}\Z")
+PRIVATE = re.compile(r"(?<![\w$])(?:private|fileprivate)(?![\w$])")
 SHARED = _js(r"(util|helper|lib|common|shared|service|component|hook|core|model|schema|api)", re.I)
 
 _M = re.M
@@ -52,18 +62,25 @@ PATTERNS = {
     "go": [_js(r"^func\s+(?:\([^)]*\)\s*)?([A-Z]\w*)", _M), _js(r"^type\s+([A-Z]\w*)", _M)],
     "rs": [_js(r"^pub\s+(?:async\s+)?(?:fn|struct|enum|trait|type)\s+(\w+)", _M)],
     "rb": [_js(r"^\s*(?:def|class|module)\s+([A-Za-z][\w.]*)", _M)],
-    "jvm": [_js(r"^\s*(?:public\s+)?(?:static\s+)?(?:final\s+)?(?:class|interface|enum|record)\s+(\w+)", _M)],
 }
 LANG = {"py": "py", "js": "js", "jsx": "js", "mjs": "js", "cjs": "js", "ts": "js", "tsx": "js", "go": "go", "rs": "rs",
-        "rb": "rb", "java": "jvm", "kt": "jvm", "swift": "jvm", "cs": "jvm", "php": "jvm"}
+        "rb": "rb"}
 
-# Approximates JS localeCompare (ICU, en-US) on the ASCII SAFE_PATH allows: primary weights in this order, a letter's
+# Approximates JS localeCompare (ICU, en-US) on ASCII (a letter beyond it sorts after): primary weights in this order, a letter's
 # cases sharing one, then lowercase before uppercase; other locales' tailorings are not emulated.
-_COLLATION = "_-.()[]@/+$0123456789abcdefghijklmnopqrstuvwxyz"
+_COLLATION = " _-.()[]@/#+$0123456789abcdefghijklmnopqrstuvwxyz"
 
 
 def _collation_key(path: str) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    return tuple(_COLLATION.index(c.lower()) for c in path), tuple(int(c.isupper()) for c in path)
+    def weight(char: str) -> int:
+        at = _COLLATION.find(char)
+        return at if at >= 0 else len(_COLLATION) + ord(char)  # a letter beyond ASCII, after every other
+
+    try:
+        weights = tuple(map(_COLLATION.index, path.lower()))
+    except ValueError:
+        weights = tuple(weight(c.lower()[0]) for c in path)
+    return weights, tuple(int(c.isupper()) for c in path)
 
 
 def _extname(path: str) -> str:
@@ -101,27 +118,58 @@ def _read(full: str) -> str | None:
     return text.encode("utf-16-le", "surrogatepass")[:65536 * 2].decode("utf-16-le", "surrogatepass")
 
 
-def source_files(paths: list[str]) -> list[str]:
+def defined(languages: language_kit.Languages, path: str, text: str) -> list[str]:
+    """The types of a door's file and the functions outside every type, in the order of their lines; nothing from inside
+    a function, no name its own first line marks as private, no `_` name, no duplicate."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    found = languages.definitions(path, lines)
+    types = [one for one in found if one.kind == "type"]
+    names: list[str] = []
+    for one in found:
+        is_method = one.kind == "function" and any(t.first <= one.line <= t.last and t.line != one.line for t in types)
+        if one.kind == "value" or one.local or is_method or PRIVATE.search(lines[one.first].partition(one.name)[0]):
+            continue
+        if SAFE_NAME.match(one.name) and not one.name.startswith("_") and one.name not in names:
+            names.append(one.name)
+    return names
+
+
+def source_files(paths: list[str], languages: language_kit.Languages | None = None) -> list[str]:
     """buildMap's file list: safe source paths, no test, generated or vendored one, cut at MAX_FILES, shared first."""
-    kept = [p for p in paths if SAFE_PATH.match(p) and SRC.search(p) and not SKIP_DIR.search(p) and not SKIP_FILE.search(p)]
-    return sorted(kept[:MAX_FILES], key=lambda p: (not SHARED.search(p), _collation_key(p)))
+    safe = [p for p in paths if SAFE_PATH.match(p) and not SKIP_DIR.search(p) and not SKIP_FILE.search(p)]
+    kept = [p for p in safe if SRC.search(p)][:MAX_FILES]
+    if languages:
+        others = (p for p in safe if not SRC.search(p) and languages.is_code(p)
+                  and not languages.is_test(p) and not languages.is_generated(p))
+        kept += itertools.islice(others, MAX_FILES - len(kept))
+    return sorted(kept, key=lambda p: (not SHARED.search(p), _collation_key(p)))
 
 
 def folder_lines(top: str, paths: list[str]) -> list[tuple[str, str]]:
     """buildMap's folder lines over paths relative to top, before its budget: (folder, line) in its order, the folder as
     folder_of names it."""
-    folders: dict[str, list[list[str]]] = {}
-    for path in source_files(paths):
+    # Per folder, the names of each file of a listed language and of each other one: what the first gave a folder stays.
+    folders: dict[str, tuple[list[list[str]], list[list[str]]]] = {}
+    places: dict[str, tuple[bool, int]] = {}  # a folder stands where its first listed file puts it
+    languages = language_kit.Languages(top)
+    for at, path in enumerate(source_files(paths, languages)):
         text = _read(os.path.join(top, path))
         if text is None:
             continue
-        names = names_in(path, text)
+        other = not SRC.search(path)
+        if not other:
+            names = names_in(path, text)
+        else:
+            names = [] if languages.is_generated(path, text[:2000]) else defined(languages, path, text)
         if names:
-            folders.setdefault(folder_of(path), []).append(names)
+            folder = folder_of(path)
+            folders.setdefault(folder, ([], []))[other].append(names)
+            places[folder] = min(places.get(folder, (other, at)), (other, at))
     lines: list[tuple[str, str]] = []
-    for folder, per_file in folders.items():
+    for folder in sorted(folders, key=lambda folder: places[folder][1]):
         # The first exports say what a file is; in a folder of many files one name each.
-        names = list(dict.fromkeys(n for file_names in per_file for n in file_names[:1 if len(per_file) > 8 else 3]))
+        names = list(dict.fromkeys(n for group in folders[folder] for file_names in group
+                                   for n in file_names[:1 if len(group) > 8 else 3]))
         lines.append((folder, f"{folder}/: {', '.join(names[:30])}{', ...' if len(names) > 30 else ''}"))
     return lines
 
