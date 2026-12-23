@@ -18,6 +18,7 @@ import json
 import os
 import re
 import sys
+import traceback
 from datetime import datetime, timezone
 
 from codebase_map.plugin_log import PluginLog, log_dir, plugin_version

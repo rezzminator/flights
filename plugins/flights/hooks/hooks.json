@@ -32,7 +32,7 @@
     ],
     "SubagentStart": [
       {
-        "matcher": "^flights[:-](foreman|foreman-sonnet|lander)$",
+        "matcher": "^flights-(foreman|foreman-sonnet|lander)$",
         "hooks": [
           {
             "type": "command",

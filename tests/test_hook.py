@@ -211,7 +211,8 @@ class HookTest(unittest.TestCase):
             entry, = json.load(source)["hooks"]["SubagentStart"]
         for agent_type in hook.MAP_AGENT_TYPES:
             self.assertIsNotNone(re.search(entry["matcher"], agent_type), agent_type)
-        for agent_type in ("general-purpose", "flights:tracer", "flights:foreman-haiku", "my-flights:lander"):
+        for agent_type in ("general-purpose", "flights:tracer", "flights:foreman", "flights:lander", "flights-foreman-haiku",
+                           "flights-landers", "my-flights-lander"):
             self.assertIsNone(re.search(entry["matcher"], agent_type), agent_type)
 
     def test_payload_not_utf8_is_said(self):

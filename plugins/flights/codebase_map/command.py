@@ -65,7 +65,11 @@ class Beside:
         self._lines: list[str] = []
         self._failure: Unavailable | None = None
         self._thread = threading.Thread(target=self._run, args=(call, args), daemon=True)
-        self._thread.start()
+        try:
+            self._thread.start()
+        except RuntimeError:  # the host refuses a thread: ask in turn instead
+            self._thread = None
+            self._run(call, args)
 
     def _run(self, call: Callable[..., list[str]], args: tuple[object, ...]) -> None:
         try:
@@ -75,7 +79,8 @@ class Beside:
 
     def result(self) -> list[str]:
         """The call's lines, waited for; its Unavailable raised here."""
-        self._thread.join()
+        if self._thread is not None:
+            self._thread.join()
         if self._failure is not None:
             raise self._failure
         return self._lines
