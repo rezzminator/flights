@@ -161,6 +161,32 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(len(cached), 10, cached)
         self.assertEqual(self.run_scan(), expected)
 
+    def test_the_reading_tools_spend_is_added_to_the_agents_price(self):
+        def tool(ts, use_id, name, answer):
+            use = assistant(ts, "/r/other")
+            use["message"]["content"] = [{"type": "tool_use", "id": use_id, "name": name, "input": {}}]
+            result = {"type": "tool_result", "tool_use_id": use_id, "content": [{"type": "text", "text": answer}]}
+            return [use, {"type": "user", "timestamp": ts, "cwd": "/r/other", "message": {"role": "user", "content": [result]}}]
+
+        def spent(millions_in, millions_written, millions_read, millions_out):
+            return (f"report\nSPENT haiku 7 answers, tokens: {millions_in * MILLION} input, {millions_written * MILLION} cache write, "
+                    f"{millions_read * MILLION} cache read, {millions_out * MILLION} output, 12 s")
+
+        lines = (tool(NEXT_DAY + "09:10:00Z", "r1", "mcp__flights__review", spent(1, 0, 10, 1))
+                 + tool(NEXT_DAY + "09:11:00Z", "s1", "mcp__flights__scout", spent(0, 4, 0, 0))
+                 + tool(NEXT_DAY + "09:12:00Z", "b1", "Bash", spent(9, 9, 9, 9))
+                 + tool(NEXT_DAY + "09:14:00Z", "s3", "mcp__flights__scout",
+                        spent(1, 0, 0, 0).replace("haiku", "claude-haiku-4-5-20251001"))
+                 + tool(NEXT_DAY + "09:15:00Z", "s4", "mcp__flights__scout", spent(9, 9, 9, 9).replace("haiku", "who-knows"))
+                 + tool(NEXT_DAY + "09:13:00Z", "s2", "mcp__flights__scout", spent(9, 9, 9, 9) + "\nquoted above its end"))
+        with open(os.path.join(self.projects, "-r-other", "s-b", "subagents", "agent-x1.jsonl"), "a") as out:
+            out.writelines(json.dumps(line) + "\n" for line in lines)
+        # $0.50 of calls, then at Haiku's short rates whatever the totals: 0.10 + 0.10 + 0.50 and 4 x 0.125 of writes;\n        # $1.00 for the model a reply named (Haiku 4.5), nothing for one the table does not price.
+        want = {"key": "/r/other#gamma", "status": "no lander",
+                "cells": ["2026-11-21 09:00", "other", "gamma", "no lander", "1", "$2.70 + unpriced"]}
+        self.assertEqual(self.run_scan()["rows"][0], want)
+        self.assertEqual(self.run_scan()["rows"][0], want)
+
     def test_changed_transcript_is_read_again(self):
         self.run_scan()
         path = os.path.join(self.projects, "-r-other", "s-b", "subagents", "agent-x1.jsonl")

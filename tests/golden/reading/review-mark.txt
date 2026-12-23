@@ -1,0 +1,48 @@
+$ review/review.py mark OUT/review.md -> 0
+10 findings, 8 open: F5, F7, F8, F9, F10, F11, F12, F13
+NOT TAKEN F7 stays open: F8 stands at another place, and a test that hides a defect is a defect of its own; F9 stays open: F2 stands at another place, and a test that hides a defect is a defect of its own; F99: no such finding; F10 stays open: F11 stands at another place, and a test that hides a defect is a defect of its own; nonsense before any finding
+
+--- review.md
+VERDICT DO NOT MERGE — F1 stays
+
+F1 · MEDIUM · a.py:10 · status: resolved — the guard is in
+FAIL 1 goes wrong.
+
+F4 · MEDIUM · b.py:1 · status: waived — later
+FAIL 4 goes wrong.
+
+F5 · MEDIUM · b.py:2 · status: open — undecided: a log
+FAIL 5 goes wrong.
+
+F7 · MEDIUM · c.py:1 · status: open
+FAIL 7 goes wrong.
+
+F8 · MEDIUM · d.py:1 · status: open
+FAIL 8 goes wrong.
+
+F9 · MEDIUM · a.py:25 · status: open
+FAIL 9 goes wrong.
+
+F10 · MEDIUM · e.py:100 · status: open
+FAIL 10 goes wrong.
+
+F11 · MEDIUM · e.py:161 · status: open
+FAIL 11 goes wrong.
+
+F12 · HIGH · app/calc.py:7 · status: open
+FAIL an empty list → zero
+and a second line
+
+F13 · LOW · app/use.py:5 · status: open
+a short word
+
+# RULED OUT
+
+F2 · MEDIUM · a.py:20 · status: out — the line above rules it out
+FAIL 2 goes wrong.
+
+F3 · MEDIUM · a.py:30 · status: out — the line above rules it out
+FAIL 3 goes wrong.
+
+F6 · MEDIUM · a.py:70 · status: out — same as F1
+FAIL 6 goes wrong.

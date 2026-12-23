@@ -1,0 +1,23 @@
+$ review/review.py plan ROOT BASE OUT -> 0
+{"system": "OUT/system.txt", "say": "1 files, 0 code parts, 1 test parts, 0 rows of removed names; unread: none", "usable": "^\\W*(?:C\\d+ \u00b7 |NONE\\b)|\\bNONE\\W*$"}
+mutation-tests1 · OUT/packs/tests1.txt · 'Which broken product would these tests let through'
+mutation1-tests1 · OUT/packs/tests1.txt · 'Which broken product would these tests let through'
+
+--- plan.json
+{"worktree": "ROOT", "base": "BASE", "code": [], "files": [["tests/test_calc.py", "changed"]], "asks": 2}
+$ review/review.py settle OUT -> 0
+{"system": "OUT/settle.txt", "usable": "^\\W*(REAL|OPEN|FALSE) \u00b7 ", "say": "0 claims in 0 files"}
+
+$ review/review.py again OUT -> 0
+{"system": "OUT/settle.txt", "usable": "^\\W*(REAL|OPEN|FALSE) \u00b7 ", "say": "0 of them looked at again with the code they name"}
+
+$ review/review.py report OUT OUT/review.md -> 0
+# 0 findings stand after a check against the code (×n: how many readers brought it); 0 fell and 0 stayed undecided: OUT/dropped.txt
+
+
+--- review.md
+VERDICT open — 0 findings to judge
+
+
+
+# RULED OUT

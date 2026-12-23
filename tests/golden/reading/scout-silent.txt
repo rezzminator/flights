@@ -1,0 +1,19 @@
+$ scout/scout.py seek ROOT OUT FOLDER/brief.md -> 0
+{"system": "OUT/system.txt", "usable": "^\\W*((KEEP|OPEN) |NOTHING\\W*$)", "say": "6 files, 1 named"}
+pick1 · OUT/packs/pick.txt · 'Which files are opened?'
+pick2 · OUT/packs/pick.txt · 'Which files are opened?'
+
+$ scout/scout.py read OUT -> 0
+{"system": "OUT/keep.txt", "usable": "^\\W*((KEEP|OPEN) |NOTHING\\W*$)", "say": "3 files opened, 0k characters"}
+read1-1 · OUT/packs/read1.txt · 'Which lines does he need for the request at the to'
+read1-2 · OUT/packs/read1.txt · 'Which lines does he need for the request at the to'
+
+$ scout/scout.py more OUT -> 0
+{"system": "OUT/keep.txt", "usable": "^\\W*((KEEP|OPEN) |NOTHING\\W*$)", "say": "0 more files, 0 definitions"}
+
+$ scout/scout.py check OUT -> 0
+{"system": "OUT/check.txt", "usable": "^\\W*(OPEN|OUT|ENOUGH)\\b", "effort": "medium", "say": "0 places kept"}
+
+$ scout/scout.py lines OUT -> 0
+# The lines of the repository this request needs, as they stand on disk; 0 files
+

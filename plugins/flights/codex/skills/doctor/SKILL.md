@@ -25,14 +25,13 @@ Each row names its transcript `path:line` (`pfm transcript show {id}`).
 
 | Check | Finding |
 | --- | --- |
-| Tier fit | a foreman tier above or below its brief's difficulty (judged against the `flights-foreman*` descriptions: difficulty and ambiguity, never size); a lander spawn off its inventory PLAN — a child added, dropped or re-cut |
+| Tier fit | a foreman tier above or below its brief's difficulty (judged against the `flights-foreman*` descriptions: difficulty and ambiguity, never size) |
 | Re-reads | a file an agent read again after a tracer answer citing it reached that agent |
 | Store hits | tracer questions answered `TRACE Q{n} · none` from the store, and questions walked again whose cited files were unchanged |
 | Full suites outside the lander | any full suite or gate a foreman ran |
 | Gate repeats | a lander full gate run again with no red gate between, or a red gate's fix checked by rerunning the gate instead of its failing tests |
 | Idle gaps | a gap over 5 minutes between an agent's records, with who waited on what |
-| Reading rounds | a foreman's requests before its first edit, past the third; a read-only request of its that carries one command |
-| Unprobed returns | a foreman return whose `PROBES` line carries no printed result over a change that runs code |
+| Reading rounds | a foreman offered `scout` that opened files itself before it answered, called `scout` with `show` more than once for one group of work, or read in single-command requests |
 | Silent agents | agents that wrote nothing, ranked by input tokens |
 
 ## 3 The report

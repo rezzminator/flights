@@ -2,6 +2,25 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## Unreleased
+
+### Added
+
+- two tools the plugin registers in Claude Code, read by small Haiku readers: `scout`, offered to `flights:foreman` and `flights:foreman-sonnet`, brings the lines of the repository a request needs (and with `show` prints named definitions, files and ranges without a model); `review`, offered to `flights:lander` and `flights:reviewer`, reads a whole change and brings the defects that stand against the code, naming each submodule with changes of its own as NOT READ. Claude Code's plugin tools must be on; without them those agents read by themselves. Codex has neither tool.
+- a `wait-4-min` tool in Claude Code, offered to `flights:lander`, `flights:foreman` and `flights:foreman-sonnet`: it waits for commands started in the background and returns each exit code and last lines, at the latest after 4 minutes, where a Bash wait ends at 170. Codex has not got it.
+- the `/flights` panel adds what the two tools spent to the calling agent's price.
+
+### Changed
+
+- CI runs on Go 1.27.5 and Claude Code 2.1.355 with current GitHub Actions.
+- `flights:lander` and `flights:reviewer` run on Sonnet and judge what `review` found instead of spawning reviewers.
+- in Claude Code, `flights:foreman`, `flights:foreman-sonnet` and `flights:lander` no longer receive the codebase map; their Codex roles still do.
+
+### Removed
+
+- the agents `flights:diff-checker`, `flights:spec-checker` and `flights:usage-checker`: spawn `flights:reviewer`, or `flights:lander`, which read the change through `review`.
+- the skill `flights:lander-inventory`: the removed names it listed are part of what `review` reads.
+
 ## [2.9.1] — 2026-12-22
 
 ### Changed

@@ -12,12 +12,9 @@ from .command import UNAVAILABLE, Beside, Late, NoCommit, Unavailable
 from .plugin_log import PluginLog
 
 # The sub-agent types that receive the map at their start, matched exactly; every other sub-agent receives nothing.
-# Each is named twice: Claude Code's plugin agent id, and the Codex role the plugin ships for it (codex/agents).
-MAP_AGENT_TYPES = frozenset({
-    "flights:foreman", "flights-foreman",
-    "flights:foreman-sonnet", "flights-foreman-sonnet",
-    "flights:lander", "flights-lander",
-})
+# Codex role names only (codex/agents): Codex has no plugin tools. The same agents in Claude Code get none of it, they
+# read through the `scout` and `review` tools.
+MAP_AGENT_TYPES = frozenset({"flights-foreman", "flights-foreman-sonnet", "flights-lander"})
 # Each git question the hook asks itself is bounded by this many seconds, the worktree's by what is left of the hook's
 # deadline too: one second lost the map to a loaded host's slow git start. A folder's place is asked whatever the
 # deadline, twice when HEAD names no commit, so two of these must fit CAP_SECONDS (4.5).
