@@ -49,7 +49,7 @@ export function registerWait4Min(on: Parameters<Register>[0]): void {
     try {
       return { result: await wait4Min($, (e as { logs?: unknown }).logs, next.signal) };
     } catch (error) {
-      void logRow($, 'error', 'wait-4-min-failed', `the ${NAME} tool failed: ${said(error)}`);
+      if (!next.signal.aborted) void logRow($, 'error', 'wait-4-min-failed', `the ${NAME} tool failed: ${said(error)}`);
       return { result: `WAIT FAILED: ${said(error)}. Wait with Bash instead.`, isError: true };
     }
   });

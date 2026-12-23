@@ -88,7 +88,7 @@ export function registerReview(on: Parameters<Register>[0]): void {
       const held = jobs.get(key);
       const job = held ?? begin($, key, input), ends = now + CALL_MS;
       while (!job.over) {
-        if (next.signal.aborted) { job.stop.abort(); jobs.delete(key); throw new Error('the call was interrupted'); }
+        if (next.signal.aborted) throw new Error('the call was interrupted');
         if ((await $.clock.now()) > ends) return { result: 'REVIEW RUNNING: make this call again with the same arguments, alone in its message.' };
         await $.process.run(['sleep', '2']); // an engine call: waiting in this module's own time ends the hook after 40 s
       }
@@ -96,7 +96,8 @@ export function registerReview(on: Parameters<Register>[0]): void {
       if (job.error !== undefined) throw job.error;
       return { result: job.result ?? '' };
     } catch (error) {
-      void logRow($, 'error', 'review-failed', `the review tool failed: ${said(error)}`);
+      // The sleep above throws too when the call is interrupted: either way the readers stop here.
+      if (next.signal.aborted) { jobs.get(key)?.stop.abort(); jobs.delete(key); } else void logRow($, 'error', 'review-failed', `the review tool failed: ${said(error)}`);
       return { result: `REVIEW FAILED: ${said(error)}. Read the change yourself: git diff ${String(input.base ?? 'BASE')}, the untracked files, then the code each changed line calls.${spentOf(error)}`, isError: true };
     }
   });
