@@ -106,7 +106,7 @@ export function registerScout(on: Parameters<Register>[0]): void {
     try {
       return { result: await scout($, e as Parameters<typeof scout>[1], next.signal) };
     } catch (error) {
-      void logRow($, 'error', 'scout-failed', `the scout tool failed: ${said(error)}`);
+      if (!next.signal.aborted) void logRow($, 'error', 'scout-failed', `the scout tool failed: ${said(error)}`);
       return { result: `SCOUT FAILED: ${said(error)}. Open the files yourself with show.${spentOf(error)}`, isError: true };
     }
   });
