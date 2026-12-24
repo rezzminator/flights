@@ -6,7 +6,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Changed
 
-- the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it.
+- the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it. Beyond `commit` and `list` the script needs the project's committed `.claude/scripts/worktree.conf`, and refuses without it.
 
 ## [3.0.0] — 2026-12-24
 
