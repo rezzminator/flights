@@ -4,9 +4,9 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ## [Unreleased]
 
-### Added
+### Changed
 
-- `/flights:tailor`: finds in the transcripts a job this project's agents keep repeating, replays past runs of it in a sandbox by the standard agent and by a cheaper way, and keeps that way only when it wins on runs held back from whoever wrote it. The replays need Linux with bubblewrap.
+- the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it.
 
 ## [3.0.0] — 2026-12-24
 

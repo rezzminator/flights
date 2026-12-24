@@ -16,7 +16,7 @@ that way is the easiest to merge.
 
 ## Set up
 
-Python 3.9 or later and git on `PATH`, plus bubblewrap (`bwrap`) on Linux (where AppArmor keeps unprivileged user namespaces closed, as on recent Ubuntu, `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0` opens them); the `claude` CLI for `make validate`.
+Python 3.9 or later and git on `PATH`; the `claude` CLI for `make validate`.
 
 ```sh
 make test               # every test; a missing git fails the run

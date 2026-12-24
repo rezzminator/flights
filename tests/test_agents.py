@@ -19,7 +19,7 @@ SKILLS = PLUGIN / "skills"
 # Claude Code names a plugin agent `flights:{frontmatter name}`, a command `flights:{file name}` shown as its
 # frontmatter name when that already starts with `flights:`, a skill `flights:{folder}`.
 AGENT_NAMES = ["foreman", "foreman-sonnet", "kit-writer", "lander", "reviewer", "speccer", "sub-tracer", "tracer"]
-COMMAND_NAMES = {"doctor": "flights:doctor", "spec": "flights:spec", "tailor": "flights:tailor"}
+COMMAND_NAMES = {"doctor": "flights:doctor", "spec": "flights:spec"}
 SKILL_NAMES = {"trace-guide": "trace-guide", "tracetree": "tracetree"}
 
 # The frontmatter lines in which the Sonnet foreman differs from the foreman, whole.

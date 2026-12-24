@@ -106,19 +106,6 @@ def priced(calls: list) -> tuple[list[int], float, int]:
     return tokens, usd, unpriced
 
 
-def cost(summary: dict) -> tuple[list[int], float, int]:
-    """What one transcript spent, its reading tools' models with it: its own tokens, the priced USD, how many calls went unpriced."""
-    tokens, usd, unpriced = priced(summary["calls"])
-    readers = [price.spent_usd(spent) for spent in summary["spent"]]
-    return tokens, usd + sum(cost for cost in readers if cost is not None), unpriced + readers.count(None)
-
-
-def model_of(summary: dict) -> str:
-    """The model that answered most of a transcript's calls, "" without one."""
-    models = Counter(call[1] for call in summary["calls"])
-    return models.most_common(1)[0][0] if models else ""
-
-
 def status_of(agents: list[dict]) -> str:
     landers = sorted((agent for agent in agents if agent["type"] == LANDER), key=lambda agent: agent["end_ms"])
     if not landers:
@@ -134,8 +121,12 @@ def session_rows(item, read) -> tuple[str, list, list | None]:
     session = os.path.basename(main)[: -len(".jsonl")]
     rows = []
     for stem, (key, summary, kind) in session_agents(agents, read).items():
-        tokens, usd, unpriced = cost(summary)
-        rows.append((key, {"id": stem, "type": kind, "model": model_of(summary),
+        tokens, usd, unpriced = priced(summary["calls"])
+        readers = [price.spent_usd(spent) for spent in summary["spent"]]
+        usd += sum(cost for cost in readers if cost is not None)
+        unpriced += readers.count(None)
+        models = Counter(call[1] for call in summary["calls"])
+        rows.append((key, {"id": stem, "type": kind, "model": models.most_common(1)[0][0] if models else "",
                            "tokens": tokens, "usd": usd, "unpriced": unpriced, "start_ms": summary["first_ms"],
                            "end_ms": summary["last_ms"], "last_text": summary["last_text"], "session": session}))
     summary = read(main) if rows else None
