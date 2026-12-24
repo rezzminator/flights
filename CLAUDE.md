@@ -10,7 +10,7 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 - installable plugin: the folder the install copies whole, Claude Code's and Codex's alike · `plugins/flights/`
 - Codex manifest: what Codex reads instead of `plugins/flights/.claude-plugin/plugin.json`: no commands, skills from `plugins/flights/skills/` and `plugins/flights/codex/skills/`, the Codex hooks · `plugins/flights/.codex-plugin/plugin.json`
 - marketplace: this repository's own listing of its one plugin, named `professor` · `.claude-plugin/marketplace.json`
-- flights family: the `flights:*` agents, the `/flights:{spec|doctor}` commands and the `flights:{tracetree|trace-guide}` skills · `plugins/flights/agents/`, `plugins/flights/commands/`, `plugins/flights/skills/`
+- flights family: the `flights:*` agents, the `/flights:{spec|doctor|tailor}` commands and the `flights:{tracetree|trace-guide}` skills · `plugins/flights/agents/`, `plugins/flights/commands/`, `plugins/flights/skills/`
 - rules: the persona, testing and life-cycle rules the plugin ships · `plugins/flights/rules/`
 - rule links: the package linking each rule as `{config}/rules/flights-{stem}.md` (`{config}` = `$CLAUDE_CONFIG_DIR`, else `~/.claude`), owner of every `flights-*.md` symlink there and nothing else; a rule linked loads from the next chat · `plugins/flights/rule_links/`
 - hooks: the `SessionStart` and `SubagentStart` command hooks, both running the map package, `SessionStart` the rule links and the anonymous install count (`install_ping`) too; the map package answers a Claude Code sub-agent with nothing · `plugins/flights/hooks/hooks.json`
@@ -27,6 +27,9 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 - project kit: a language kit a repository brings, written by `flights:kit-writer` into `{project}/.professor/flights/kit/` where the project has a `.professor` folder, else `{project}/.flights/kit/`; untrusted data, left out until the score the kit package wrote into it reaches `BAR` · `plugins/flights/language_kit/find.py` (`FOLDERS`), `plugins/flights/language_kit/kit.py` (`BAR`)
 - kit package: the one door `scout`, `show`, `review`, the codebase map and the tracer's map ask about a language; `__init__.py`'s menu names every other file · `plugins/flights/language_kit/__init__.py`
 - kit notice: beside the map, in Claude Code's main chat alone, a line per language with a real share of the repository and no kit, or `Language kits unchecked: {reason}` when the count failed · `plugins/flights/language_kit/census.py` (`NOTICE`), `plugins/flights/codebase_map/hook.py` (`KITS_UNCHECKED`)
+- lane: a job a project's agents keep repeating, studied by `/flights:tailor`; its arm, a tailored agent or a script, is kept only when it beats the standard agent on held past runs, an agent then installed in the project's `.claude/agents/`, a script in its scripts; the folder (`lane.json` with the verdict, `check`, `arms/`) is `{project}/.professor/flights/lanes/{lane}/` where the project has a `.professor` folder, else `{project}/.flights/lanes/{lane}/` · `plugins/flights/tailor/lane.py`, `plugins/flights/commands/tailor.md`
+- tailor package: mines the transcripts for lanes, rebuilds each past run's starting state, replays an arm on a private clone in a bubblewrap sandbox (Linux only) and rules KEPT or DROPPED in code, never by a model; `__main__.py`'s docstring lists the verbs, `__init__.py`'s menu every other file · `plugins/flights/tailor/__main__.py`
+- lane state: the jobs cut from past runs, the replays and each run's result, under `${XDG_STATE_HOME:-$HOME/.local/state}/flights/tailor/{project}/{lane}/`, never in the project · `plugins/flights/tailor/lane.py` (`state_folder`)
 - cache: the map cache, a commit's folder lines per `HEAD`, one build shared by every work tree at that commit, under `${XDG_CACHE_HOME:-$HOME/.cache}/flights/map/` · `plugins/flights/codebase_map/cache.py`
 - port: ponytail's `{ponytail}/hooks/ponytail-map.js` map, ported behaviour-identical to stdlib Python; beyond it, paths with a blank, `#` or a letter outside ASCII are mapped, and a language the port holds no pattern of is read through the kit package; its MIT notice ships beside it · `plugins/flights/codebase_map/build.py`, `plugins/flights/THIRD_PARTY_NOTICES.md`
 - plugin-log: the logging library: level files, bounded rows, rotation · `plugins/flights/codebase_map/plugin_log.py`
@@ -47,7 +50,7 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 
 ## Local
 
-- Python 3.9 or later and git on `PATH`; a missing one fails the tests, never skips them.
+- Python 3.9 or later, git and, on Linux, bubblewrap (`bwrap`) on `PATH`; a missing one fails the tests, never skips them.
 - Done gate, green before every commit: `make check` (the tests, `make validate` with the `claude` CLI, `make codex-check` with `engine-sync`), `scripts/release-check.sh`.
 - Narrowest test: `python3 -B -m unittest tests.{file}.{Class}.{test}`.
 
@@ -68,7 +71,7 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 
 - A failure never reads as absence: a loop that should receive the map receives it or the unavailable line, Claude Code's main chat the kit notice too, and each reason is logged; only outside a git repository, or in one whose tracked source files name nothing (ponytail adds no map there either), does it receive no map.
 - No hook command blocks the session: each exits 0 on every path; the map package answers within `CAP_SECONDS` and finishes a slow build in the background.
-- The map package, the kit package, the rule links and `codex_setup` are stdlib Python only, run as `python3 -I -B`; each source file at most 240 lines, named in its `__init__.py`'s menu; a skill's kit (`skills/*/`) is stdlib Python too.
+- The map package, the kit package, the rule links, the tailor package and `codex_setup` are stdlib Python only, run as `python3 -I -B`; each source file at most 240 lines, named in its `__init__.py`'s menu; a skill's kit (`skills/*/`) is stdlib Python too.
 - A pattern of a language goes into its language kit, not into a tool; the port keeps its own for Python, JavaScript, TypeScript, Go, Rust and Ruby.
 - A new shipped kit brings its row in `SHIPPED` (`tests/test_language_kit.py`) and takes its endings out of `plugins/flights/language_kit/languages.json`; an ending belongs to one shipped kit, `.h` to the C++ kit, which reads C headers too.
 - After adding, editing, renaming or removing a file in `plugins/flights/agents/` or `plugins/flights/commands/`, run `scripts/codex-render.sh`, else `make codex-check` fails on the stale Codex render; render with CI's `ENGINE_SYNC_REF` engine-sync when another version's render differs. A rule edit needs no render: `codex_setup` reads `plugins/flights/rules/` at each session start.

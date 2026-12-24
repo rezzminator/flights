@@ -2,6 +2,12 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [Unreleased]
+
+### Added
+
+- `/flights:tailor`: finds in the transcripts a job this project's agents keep repeating, replays past runs of it in a sandbox by the standard agent and by a cheaper way, and keeps that way only when it wins on runs held back from whoever wrote it. The replays need Linux with bubblewrap.
+
 ## [3.0.0] — 2026-12-24
 
 - The tracer's map reads every programming language through its language kit (Makefiles and markdown keep their own patterns), and the codebase map every one but Python, JavaScript, TypeScript, Go, Rust and Ruby; a language without a kit is read by the general patterns.

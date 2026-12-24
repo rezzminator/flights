@@ -2,7 +2,7 @@
 
 # flights
 
-**Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, a kit writer, /flights:spec and /flights:doctor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit**
+**Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, a kit writer, /flights:spec, /flights:doctor and /flights:tailor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit**
 
 [![CI](https://github.com/rezzminator/flights/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/rezzminator/flights/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-3.0.0-blue)](./CHANGELOG.md)
@@ -10,7 +10,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [Tailored agents](#tailored-agents) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -42,7 +42,7 @@ Codex runs a plugin's hooks only once you trust them: start `codex`, open `/hook
 
 - **The roles.** Codex loads no roles from a plugin, so the plugin ships them pre-rendered (`codex/agents/flights-*.toml`, one per agent: `flights-foreman`, `flights-lander`, `flights-speccer`, …) and its `SessionStart` hook copies them into `$CODEX_HOME/agents` (else `~/.codex/agents`). It writes only a file that is missing or carries its own `# managed-by: flights` header, removes its own roles the plugin no longer ships, and leaves every other file there untouched, engine-sync's twins on a Professor host included. Codex reads roles when a session starts: they appear from the next session.
 - **The rules.** Codex has no always-on plugin instructions, so the same hook hands the persona, testing and life-cycle rules to the main chat at each start (startup, resume, clear and compact) as session context, agent names in their Codex spelling (`flights-lander`); a rule `$CODEX_HOME/AGENTS.md` already carries, as engine-sync writes it on a Professor host, is left out.
-- **The skills.** The plugin's skills, plus `$flights:spec` and `$flights:doctor` (the two commands, as skills). `$flights:doctor` reads runs through Professor's `pfm`.
+- **The skills.** The plugin's skills, plus `$flights:spec`, `$flights:doctor` and `$flights:tailor` (the three commands, as skills). `$flights:doctor` reads runs through Professor's `pfm`.
 - **The map.** The main chat at each start, and the `flights-foreman`, `flights-foreman-sonnet` and `flights-lander` roles at theirs.
 - **Not in Codex.** The rule links, the `/flights` panel and the install count are Claude Code's alone.
 
@@ -65,6 +65,7 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | --- | --- |
 | `/flights:spec [work \| file]` | grills the request until nothing stays open; returns the `requirements.md` and `spec.md` paths, ready to build |
 | `/flights:doctor [session or agent id]` | measures a flight: landed lines per million input tokens, written and read per agent, the silent share, then where the reading went |
+| `/flights:tailor [lane \| status]` | finds a job this project's agents keep repeating and keeps a cheaper way to do it only when it beats the standard agent on real past runs, see [Tailored agents](#tailored-agents) |
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
@@ -95,6 +96,17 @@ flights knows a language by its kit: one JSON file of patterns saying where the 
 - **Where it goes.** `.professor/flights/kit/{language}.json` in a project that has a `.professor/` folder, else `.flights/kit/{language}.json`. The agent leaves it uncommitted; commit it and everybody on the project has it. A linked worktree also reads the one of its main checkout. A project's kit comes before a shipped one.
 - **A kit left out.** A project's kit that is unproven, unreadable or too slow is not used, and the answer names it: `KIT LEFT OUT {file}: {reason}.`
 - **By hand.** `python3 -I -B {plugin}/language_kit missing {repository}` names the languages with a real share of the repository and no kit; `python3 -I -B {plugin}/language_kit definitions {file}` prints what a file's definitions are read as.
+
+## Tailored agents
+
+`/flights:tailor` studies what this project's agents did before. A job that keeps coming back (a *lane*) may not need the agent that does it today: a script, or a smaller model with a script, can be enough. The command finds such a job in your transcripts, rebuilds the state each past run started from, and lets a cheaper way (an *arm*) do the same jobs again beside the standard agent.
+
+- **Kept only when it wins.** Half of the past runs are held back, and nobody writing the arm sees them. On those, three times each, the arm must pass at least as often as the standard agent with its dearest round below the standard's cheapest, or pass more often at no higher price. It must hold again without the jobs the standard agent failed every time, since their rebuilt start may lack something. A script counts it, no model does. Anything else is dropped, and the verdict stays on file so that the same idea is not studied twice.
+- **What it costs.** Mining, rebuilding and script arms are free; a replay by an agent costs what that agent costs. You are told the price before the judged replays start.
+- **Your project is safe.** Each replay works in a private copy laid over the project's own path, inside a bubblewrap sandbox: the real files are out of its sight, every git remote is a local copy, and `gh` has no login. Linux only; without `bwrap` a replay is refused.
+- **What is left in the project.** `.professor/flights/lanes/{lane}/`, or `.flights/lanes/{lane}/` without a `.professor/` folder: the lane's settings, its check and the verdict, plus the kept arm. Briefs, transcripts and results stay on your machine, outside the repository.
+- **When it grows old.** `/flights:tailor status` names a lane whose check, arm or standard agent changed since its verdict.
+- **By hand.** `python3 -I -B {plugin}/tailor mine {repository}` prints what your agents did in the last 60 days and what it cost.
 
 ## The map
 
@@ -180,7 +192,7 @@ Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `
 ## Limits
 
 - OpenCode receives no map, and loads none of the agents, commands or skills from this plugin; Codex gets what [Codex](#codex) lists.
-- The agents hand work on to Professor's agents (`gitter` for every git write, `pcm`, `documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
+- The agents hand work on to Professor's agents (`gitter` for every git write but the worktree script's, `pcm`, `documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
 - The map is read from the work tree when its commit is first seen; edits made after that show at the next commit.
 - Work trees at one commit share one build, read from whichever tree asked first: when that tree held uncommitted edits, the others see its names rather than the commit's — names it added, and none it removed — until the next commit.
 - Patterns, not a parser: a nested or dynamically made definition is missed, as in ponytail; the reading tools go by patterns too.

@@ -59,10 +59,15 @@ def main_checkout(root):
     return os.path.dirname(common) if os.path.basename(common) == ".git" else root
 
 
-def new_folder(root):
-    """Where a kit written for this repository goes: into its main checkout, so that every worktree finds it."""
+def project_folder(root, name):
+    """Where flights keeps its `name` folder for this repository: in its main checkout, so that every worktree finds it."""
     main = main_checkout(root)
-    return os.path.join(main, FOLDERS[0 if os.path.isdir(os.path.join(main, ".professor")) else 1])
+    return os.path.join(main, *((".professor", "flights") if os.path.isdir(os.path.join(main, ".professor")) else (".flights",)), name)
+
+
+def new_folder(root):
+    """Where a kit written for this repository goes."""
+    return project_folder(root, "kit")
 
 
 def new_file(root, language):
