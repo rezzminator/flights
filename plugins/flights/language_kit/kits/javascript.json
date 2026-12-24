@@ -1,0 +1,105 @@
+{
+ "language": "JavaScript",
+ "endings": [
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs"
+ ],
+ "comments": [
+  "//[^\\n]*",
+  "/\\*[\\s\\S]*?\\*/"
+ ],
+ "strings": [
+  "\"[^\"\\\\\\n]*(?:\\\\[\\s\\S][^\"\\\\\\n]*)*\"",
+  "'[^'\\\\\\n]*(?:\\\\[\\s\\S][^'\\\\\\n]*)*'",
+  "`[^`\\\\]*(?:\\\\[\\s\\S][^`\\\\]*)*`",
+  "/(?:(?<=[(,=:\\[!&|?;{]/)|(?<=[(,=:\\[!&|?;{>] /)|(?<=return /)|(?<=^/))(?![*/ ])(?:\\\\[^\\n]|\\[(?:\\\\[^\\n]|[^\\]\\\\\\n])*\\]|[^/\\\\\\[\\n])+/[a-z]*"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "(?:(?:export|default|static|async|get|set) )*function ?\\*? ?(?P<name>[\\w$]+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:(?:export|default) )*class (?P<name>[\\w$]+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:export|default) )*(?:const|let|var) (?P<name>[\\w$]+)!? ?= ?(?:async ?)?(?:function\\b|(?:<[^()]*?> ?)?\\(\\)(?: ?: ?[^=;]+?)? ?=>|[\\w$]+ =>)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:export|default) )*(?:const|let|var|using) (?P<name>[\\w$]+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:export|default|static|async|get|set) )*\\*? ?(?!function\\b)(?P<name>#?[\\w$]+)\\??(?: ?<[^()]*?>)? ?\\(\\)(?: ?: ?[^;=]+?)? ?\\{\\}"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:module\\.)?exports|[\\w$.]+\\.prototype)\\.(?P<name>[\\w$]+) ?= ?(?:async ?)?(?:function\\b|(?:<[^()]*?> ?)?\\(\\)(?: ?: ?[^=;]+?)? ?=>|[\\w$]+ =>)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:export|default|static|async|get|set) )*(?P<name>#?[\\w$]+) ?= ?(?:async ?)?(?:function\\b|(?:<[^()]*?> ?)?\\(\\)(?: ?: ?[^=;]+?)? ?=>|[\\w$]+ =>)",
+   "inside": "\\bclass\\b[^;]*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:export|default|static|async|get|set) )*(?P<name>#?[\\w$]+)[?!]? ?(?::|=(?!=)|;)",
+   "inside": "\\bclass\\b[^;]*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?P<name>[\\w$]+) ?: ?(?:async ?)?(?:function\\b|(?:<[^()]*?> ?)?\\(\\)(?: ?: ?[^=;]+?)? ?=>|[\\w$]+ =>) ?(?:\\{\\}|\\(\\)|[^;]*,)"
+  }
+ ],
+ "outlined": [
+  "(?:describe|it|test|suite|context|bench)(?:\\.\\w+)*(?:\\(\\))+"
+ ],
+ "above": [
+  "@"
+ ],
+ "control": [
+  "if",
+  "for",
+  "while",
+  "switch",
+  "catch",
+  "return",
+  "else",
+  "do",
+  "with",
+  "new",
+  "await",
+  "throw",
+  "case",
+  "typeof",
+  "extends",
+  "super",
+  "yield",
+  "from",
+  "of",
+  "in",
+  "_"
+ ],
+ "body": "bracket",
+ "joins": "deeper",
+ "continues": [
+  "extends\\b"
+ ],
+ "tests": [
+  "(?:_test|\\.test|\\.spec)\\.\\w+$",
+  "(?:^|/)test_[^/]*$",
+  "(?:^|/)(?:tests?|testing|__tests__|testdata|fixtures|e2e)/"
+ ],
+ "generated": {
+  "paths": [
+   "\\.min\\.\\w+$",
+   "\\.generated\\.\\w+$"
+  ],
+  "heads": []
+ }
+}

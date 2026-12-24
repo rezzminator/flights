@@ -4,7 +4,6 @@ a chat hears about what changed."""
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
 
 # Flights owns every symlink named PREFIX + {stem} + ".md" directly in the rules folder, and nothing else there.
 PREFIX = "flights-"
@@ -16,12 +15,13 @@ class NotInstalled(Exception):
     """The links could not be made; the message is the reason the line names."""
 
 
-@dataclass
 class Outcome:
-    rules: str
-    linked: list[str] = field(default_factory=list)
-    removed: list[str] = field(default_factory=list)
-    kept: list[str] = field(default_factory=list)
+    # Written out: importing dataclasses costs a session start more than the links do.
+    def __init__(self, rules: str) -> None:
+        self.rules = rules
+        self.linked: list[str] = []
+        self.removed: list[str] = []
+        self.kept: list[str] = []
 
     def line(self) -> str | None:
         """The one context line, or None when every link was already right."""

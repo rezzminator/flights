@@ -2,6 +2,34 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [3.0.0] — 2026-12-24
+
+- The tracer's map reads every programming language through its language kit (Makefiles and markdown keep their own patterns), and the codebase map every one but Python, JavaScript, TypeScript, Go, Rust and Ruby; a language without a kit is read by the general patterns.
+- Every flights tool takes a file path with a blank, brackets, `+`, `#` or letters beyond ASCII in it.
+
+### Added
+
+- two tools the plugin registers in Claude Code, read by small Haiku readers: `scout`, offered to `flights:foreman` and `flights:foreman-sonnet`, brings the lines of the repository a request needs (and with `show` prints named definitions, files and ranges without a model); `review`, offered to `flights:lander` and `flights:reviewer`, reads a whole change and brings the defects that stand against the code, naming each submodule with changes of its own as NOT READ. Claude Code's plugin tools must be on; without them those agents read by themselves. Codex has neither tool.
+- a `wait-4-min` tool in Claude Code, offered to `flights:lander`, `flights:foreman` and `flights:foreman-sonnet`: it waits for commands started in the background and returns each exit code and last lines, at the latest after 4 minutes, where a Bash wait ends at 170. Codex has not got it.
+- the `/flights` panel adds what the two tools spent to the calling agent's price.
+
+- language kits: what `scout`, `show` and `review` know of a language stands in one JSON file a language, shipped for C, C#, C++, Dart, Elixir, Go, Haskell, Java, JavaScript, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Shell, Swift, TypeScript with TSX, and Zig. A repository brings its own for any other in `.professor/flights/kit/` or `.flights/kit/`; it counts once `python3 -I -B {plugin}/language_kit score` has held it against a key read from the code, and a kit that is unproven, unreadable or slow is left out and named.
+- a language with a real share of a repository's code and no kit is named: to Claude Code's main chat at each start, beside the codebase map, with the ask to spawn `flights:kit-writer`, and in every answer of `scout`, `show` and `review` that read such code with general patterns.
+
+### Changed
+
+- `scout`, `show` and `review` read definitions through one door: TypeScript's class methods, Shell's functions and methods whose brace or signature goes over lines are found and listed in outlines, a definition ends on the same line whoever asks, and C# test files are told from source.
+- The auto-effort plugin is now thinking-harder: the foremen's tool is `mcp__thinking-harder__effort_ask`. A host still running auto-effort leaves them without the ask until it updates that plugin.
+- Every flights agent, not the two foremen alone, lists `effort_ask`, so each can ask the loop that spawned it for more reasoning effort; nothing changes until that loop grants it.
+- CI runs on Go 1.27.5 and Claude Code 2.1.355 with current GitHub Actions.
+- `flights:lander` and `flights:reviewer` run on Sonnet and judge what `review` found instead of spawning reviewers.
+- in Claude Code, `flights:foreman`, `flights:foreman-sonnet` and `flights:lander` no longer receive the codebase map; their Codex roles still do.
+
+### Removed
+
+- the agents `flights:diff-checker`, `flights:spec-checker` and `flights:usage-checker`: spawn `flights:reviewer`, or `flights:lander`, which read the change through `review`.
+- the skill `flights:lander-inventory`: the removed names it listed are part of what `review` reads.
+
 ## [2.9.1] — 2026-12-22
 
 ### Changed

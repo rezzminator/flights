@@ -3,7 +3,8 @@
 A summary is plain JSON: `first_ms` and `last_ms` (the first and last stamped line), `cwd` (the first line's), `brief`
 (the first user message's text, the Agent prompt of a sub-agent, cut to BRIEF_CHARS), `calls` (one per API response,
 deduplicated by message id: `[ms, model, input, output, cache read, cache write 5m, cache write 1h, fast]`), `spawned`
-(the Agent tool_use ids it issued) and `last_text` (the first word of its last assistant text). The cache holds one
+(the Agent tool_use ids it issued), `spent` (one `[model, input, cache write, cache read, output]` per answer of the scout or
+review tool, from the `SPENT` line that ends it) and `last_text` (the first word of its last assistant text). The cache holds one
 file per transcript under `{cache}/files/`, keyed by path and valid for one size and mtime: a changed transcript is read
 again whole, and an entry no scan used for a week is pruned.
 """
@@ -13,14 +14,18 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from datetime import datetime
 
 # Bumped when the summary's shape changes, so an older entry is never read.
-FORMAT = 1
+FORMAT = 3
 # The brief keeps this many characters: a worktree path sits in a brief's opening lines.
 BRIEF_CHARS = 4000
 # The tool names that start a sub-agent.
 AGENT_TOOLS = ("Agent", "Task")
+# The plugin's own tools that ask models, and the line that ends their answers (hooks/ask.ts).
+READING_TOOLS = ("mcp__flights__scout", "mcp__flights__review")
+SPENT = re.compile(r"(?m)^SPENT (\S+) \d+ answers, tokens: (\d+) input, (\d+) cache write, (\d+) cache read, (\d+) output, \d+ s\s*\Z")
 
 
 def parse_ms(stamp) -> int | None:
@@ -54,10 +59,22 @@ def _usage_tokens(usage: dict) -> list[int]:
             int(usage.get("cache_read_input_tokens") or 0), write_5m, write_1h]
 
 
+def _spent(content, asked: set) -> list[list]:
+    """The model and token totals of the reading tools' answers a user line carries; `asked` holds those tools' tool_use ids."""
+    out = []
+    for part in content if isinstance(content, list) else []:
+        if isinstance(part, dict) and part.get("type") == "tool_result" and part.get("tool_use_id") in asked:
+            found = SPENT.search(_text_of(part.get("content")))
+            if found:
+                out.append([found[1], *map(int, found.groups()[1:])])
+    return out
+
+
 def summarize(lines) -> dict:
     """The summary of a transcript's lines (bytes or str); a line that is not JSON is skipped, as Claude Code skips it."""
-    summary = {"first_ms": None, "last_ms": None, "cwd": "", "brief": None, "calls": [], "spawned": [], "last_text": ""}
+    summary = {"first_ms": None, "last_ms": None, "cwd": "", "brief": None, "calls": [], "spawned": [], "spent": [], "last_text": ""}
     calls: dict[str, list] = {}
+    asked: set = set()
     for raw in lines:
         try:
             line = json.loads(raw)
@@ -77,12 +94,16 @@ def summarize(lines) -> dict:
         kind = line.get("type")
         if kind == "user" and summary["brief"] is None:
             summary["brief"] = _text_of(message.get("content"))[:BRIEF_CHARS]
+        if kind == "user":
+            summary["spent"] += _spent(message.get("content"), asked)
         if kind != "assistant":
             continue
         content = message.get("content") if isinstance(message.get("content"), list) else []
         for part in content:
             if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") in AGENT_TOOLS and part.get("id"):
                 summary["spawned"].append(part["id"])
+            if isinstance(part, dict) and part.get("type") == "tool_use" and part.get("name") in READING_TOOLS and part.get("id"):
+                asked.add(part["id"])
         text = _text_of(content).split()
         if text:
             summary["last_text"] = text[0]

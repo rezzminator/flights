@@ -1,0 +1,90 @@
+{
+ "language": "Scala",
+ "endings": [
+  ".scala",
+  ".sc"
+ ],
+ "comments": [
+  "//[^\\n]*",
+  "/\\*(?:[^*/]|\\*(?!/)|/(?!\\*)|/\\*(?:[^*]|\\*(?!/))*\\*/)*\\*/"
+ ],
+ "strings": [
+  "\"\"\"[\\s\\S]*?\"\"\"(?!\")",
+  "\"(?:\\$\\{(?:[^{}\"\\n]|\\{[^{}\\n]*\\}|\"(?:[^\"\\\\\\n]|\\\\.)*\")*\\}|[^\"\\\\\\n$]|\\$(?!\\{(?:[^{}\"\\n]|\\{[^{}\\n]*\\}|\"(?:[^\"\\\\\\n]|\\\\.)*\")*\\})|\\\\.)*\"",
+  "'(?:\\\\u[0-9a-fA-F]{4}|\\\\.|[^'\\\\\\n])'"
+ ],
+ "definitions": [
+  {
+   "kind": "type",
+   "pattern": "(?:(?:private|protected)(?:\\[\\])? |(?:abstract|final|sealed|implicit|lazy|override|case|inline|transparent|opaque|open|infix|erased) |@[\\w.]+(?:\\(\\))* )*(?:package object|class|trait|object|enum|type) `?(?P<name>(?<=`)[^`]+|[\\w$]+(?:(?<=_)[!#%&*+\\-/:<=>?@\\\\^|~]+)?|[!#%&*+\\-/:<=>?@\\\\^|~]+)`?"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:private|protected)(?:\\[\\])? |(?:abstract|final|sealed|implicit|lazy|override|case|inline|transparent|opaque|open|infix|erased) |@[\\w.]+(?:\\(\\))* )*def `?(?P<name>(?<=`)[^`]+|[\\w$]+(?:(?<=_)[!#%&*+\\-/:<=>?@\\\\^|~]+)?|[!#%&*+\\-/:<=>?@\\\\^|~]+)`?"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:private|protected)(?:\\[\\])? |(?:abstract|final|sealed|implicit|lazy|override|case|inline|transparent|opaque|open|infix|erased) |@[\\w.]+(?:\\(\\))* )*given (?P<name>[\\w$]+)(?= ?(?:\\[\\] ?)?\\(\\))"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:private|protected)(?:\\[\\])? |(?:abstract|final|sealed|implicit|lazy|override|case|inline|transparent|opaque|open|infix|erased) |@[\\w.]+(?:\\(\\))* )*given (?P<name>[\\w$]+)(?= ?(?:\\[\\] ?)?:)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:private|protected)(?:\\[\\])? |(?:abstract|final|sealed|implicit|lazy|override|case|inline|transparent|opaque|open|infix|erased) |@[\\w.]+(?:\\(\\))* )*(?:val|var) `?(?P<name>(?<=`)[^`]+|[\\w$]+)`?(?= ?(?:[:=,]|$))"
+  },
+  {
+   "kind": "value",
+   "pattern": "case (?P<name>[A-Z][\\w$]*)(?= ?(?:$|,|\\(|\\[|extends\\b))",
+   "inside": "\\benum\\b[^;]*\\{$"
+  }
+ ],
+ "outlined": [
+  "test(?:\\(| - )"
+ ],
+ "above": [
+  "@"
+ ],
+ "control": [
+  "if",
+  "else",
+  "for",
+  "while",
+  "do",
+  "match",
+  "return",
+  "new",
+  "throw",
+  "try",
+  "catch",
+  "finally",
+  "yield",
+  "import",
+  "then",
+  "super",
+  "_"
+ ],
+ "body": "any",
+ "joins": "deeper",
+ "ends": "end\\b|[)\\]}]",
+ "continues": [
+  "extends\\b",
+  "with\\b",
+  "derives\\b"
+ ],
+ "tests": [
+  "(?:^|/)(?:test|tests|src/it)/",
+  "[a-z0-9](?:Tests?|Spec|Suite|IT)\\.(?:scala|sc)$"
+ ],
+ "generated": {
+  "paths": [
+   "(?:^|/)(?:target|out)/",
+   "(?:^|/)src_managed/"
+  ],
+  "heads": [
+   "DO NOT EDIT",
+   "@generated"
+  ]
+ }
+}

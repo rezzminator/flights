@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -95,7 +96,7 @@ FLIGHT_HEADER = ("Codebase map of the folders this worktree changed (what alread
 
 def cache_key(head):
     # The cache file's name, the hash of the entry format and HEAD alone: one entry per commit, whichever tree built it.
-    return hashlib.sha256(f"4\0{head}".encode()).hexdigest()[:40] + ".json"
+    return hashlib.sha256(f"5\0{head}".encode()).hexdigest()[:40] + ".json"
 
 
 def write_tree(root, files):
@@ -173,18 +174,22 @@ class HookTest(unittest.TestCase):
             ("the main chat in a subfolder gets the same map, from the repository's root",
              {"hook_event_name": "SessionStart", "source": "resume", "cwd": os.path.join(self.repo, "pkg", "p01")},
              ("SessionStart", MAP)),
-            ("a flights:foreman gets the map at its start", {**subagent, "agent_type": "flights:foreman"},
-             ("SubagentStart", MAP)),
             ("a Codex flights-foreman role gets the map at its start", {**subagent, "agent_type": "flights-foreman"},
              ("SubagentStart", MAP)),
-            ("a Codex flights-diff-checker role gets nothing at its start",
-             {**subagent, "agent_type": "flights-diff-checker"}, None),
+            ("a Codex flights-foreman-sonnet role gets the map at its start",
+             {**subagent, "agent_type": "flights-foreman-sonnet"}, ("SubagentStart", MAP)),
+            ("a Codex flights-lander role gets the map at its start", {**subagent, "agent_type": "flights-lander"},
+             ("SubagentStart", MAP)),
+            ("a flights:foreman-sonnet, which has the scout, gets nothing at its start",
+             {**subagent, "agent_type": "flights:foreman-sonnet"}, None),
+            ("a flights:foreman, which has the scout, gets nothing at its start",
+             {**subagent, "agent_type": "flights:foreman"}, None),
             ("a general-purpose sub-agent gets nothing at its start", {**subagent, "agent_type": "general-purpose"}, None),
-            ("a flights:diff-checker gets nothing at its start", {**subagent, "agent_type": "flights:diff-checker"}, None),
-            ("a flights:usage-checker gets nothing at its start", {**subagent, "agent_type": "flights:usage-checker"}, None),
-            ("a flights:lander's own session start after its compaction gets the map",
-             {**subagent, "hook_event_name": "SessionStart", "source": "compact", "agent_type": "flights:lander"},
+            ("a Codex flights-lander's own session start after its compaction gets the map",
+             {**subagent, "hook_event_name": "SessionStart", "source": "compact", "agent_type": "flights-lander"},
              ("SessionStart", MAP)),
+            ("a flights:lander's own session start after its compaction gets nothing",
+             {**subagent, "hook_event_name": "SessionStart", "source": "compact", "agent_type": "flights:lander"}, None),
             ("a general-purpose sub-agent's own session start gets nothing",
              {**subagent, "hook_event_name": "SessionStart", "source": "compact", "agent_type": "general-purpose"}, None),
             ("a repository whose tracked files name nothing gets no map, as ponytail adds none",
@@ -200,6 +205,15 @@ class HookTest(unittest.TestCase):
         status = self.git(self.repo, "status", "--porcelain")
         self.assertEqual(status, "D gone/old.py\n?? notes.py",
                          "building the map changed the work tree")
+
+    def test_the_sub_agent_hook_starts_for_the_loops_that_receive_the_map_alone(self):
+        with open(os.path.join(PLUGIN_DIR, "hooks", "hooks.json"), encoding="utf-8") as source:
+            entry, = json.load(source)["hooks"]["SubagentStart"]
+        for agent_type in hook.MAP_AGENT_TYPES:
+            self.assertIsNotNone(re.search(entry["matcher"], agent_type), agent_type)
+        for agent_type in ("general-purpose", "flights:tracer", "flights:foreman", "flights:lander", "flights-foreman-haiku",
+                           "flights-landers", "my-flights-lander"):
+            self.assertIsNone(re.search(entry["matcher"], agent_type), agent_type)
 
     def test_payload_not_utf8_is_said(self):
         # In process: a strict UTF-8 stdin, as under a UTF-8 locale, which -I keeps PYTHONIOENCODING from forcing.
@@ -232,6 +246,10 @@ class HookTest(unittest.TestCase):
         with open(path) as handle:
             return [json.loads(line) for line in handle]
 
+    def test_a_path_with_a_blank_or_a_letter_beyond_ascii_is_mapped(self):
+        repo = self.make_repo("blank", {"My Dir/a.py": "def blank():\n    pass\n", "src/Gr\u00f6\u00dfe.py": "def size():\n    pass\n"})
+        self.assertEqual(self.respond(repo), f"{FULL_HEADER}\nMy Dir/: blank\nsrc/: size")
+
     def test_cache_hit_runs_no_build(self):
         # A map text entry (format 3) under its own key and under this key: neither is read; the miss rebuilds the
         # second in place, and the next start reads the map back.
@@ -250,16 +268,11 @@ class HookTest(unittest.TestCase):
         self.assertEqual(self.respond(self.repo, deadline=time.monotonic()),
                          f"Codebase map unavailable: the map for commit {self.head[:12]} is still building;"
                          " it goes on in the background and is ready at the next start")
-        # A build still running is a normal state: an info row, never an error; so is the spent deadline's git timeout.
+        # A build still running is a normal state: an info row, never an error.
         rows = self.log_rows("info.jsonl")
         for row in rows:
             row.pop("ts")
         self.assertEqual(rows, [{
-            "plugin": "flights", "version": "1.2.3", "level": "info", "event": "flight-folders-unread",
-            "msg": "the folders this worktree changed could not be read, so it gets the full map: `git rev-parse` took"
-                   " longer than 0s",
-            "where": "hook.py#flight_paths", "detail": {"toplevel": self.repo},
-        }, {
             "plugin": "flights", "version": "1.2.3", "level": "info", "event": "map-late",
             "msg": f"Codebase map unavailable: the map for commit {self.head[:12]} is still building; it goes on in the"
                    " background and is ready at the next start",
@@ -317,7 +330,7 @@ class HookTest(unittest.TestCase):
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
                               " git worktree list failed (exit 128): fatal: worktree list broke"},
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
-                              " `git rev-parse` took longer than 0s"},
+                              " `git worktree` took longer than 0s"},
         ])
 
     def test_slow_git_within_the_deadline_still_maps(self):
@@ -380,13 +393,64 @@ class HookTest(unittest.TestCase):
             "where": "cache.py#prune", "detail": {"directory": directory, "removed": 0},
         }])
 
+    def test_a_language_without_a_kit_is_said_beside_the_map(self):
+        repo = self.make_repo("nim", {"lib/a.py": "def load():\n    pass\n", **{f"lib/c{n}.nim": "" for n in range(5)}})
+        mapped = "Codebase map (what already exists; reuse it, read a file only when you need its details):\nlib/: load"
+        notice = ("Flights has no language kit for Nim (5 code files here): its scout and review tools read that code with general"
+                  " patterns and miss definitions. Before the first foreman, lander or reviewer of a build here, spawn"
+                  f" flights:kit-writer once with ROOT {repo} and LANGUAGE Nim (.nim); it writes {repo}/.flights/kit/nim.json."
+                  " No build, no kit.")
+        unborn = self.make_repo("unborn-nim", {}, commit=False)
+        tree = os.path.join(self.root, "nim-tree")
+        self.git(repo, "worktree", "add", "-q", tree)
+        log = PluginLog("flights", "1.2.3", os.path.join(self.root, "logs", "flights"))
+        nim = {f"c{n}.nim": "" for n in range(5)}
+        bare, own = self.make_repo("only-nim", nim), self.make_repo("own-nim", nim)
+        os.makedirs(os.path.join(own, ".professor"))
+        own_tree = os.path.join(self.root, "own-nim-tree")
+        self.git(own, "worktree", "add", "-q", own_tree)
+
+        def said(cwd, env=self.env, deadline=30, **more):
+            payload = {"hook_event_name": "SessionStart", "source": "startup", "cwd": cwd, **more}
+            out = hook.respond(payload, env, time.monotonic() + deadline, log)
+            return out and json.loads(out)["hookSpecificOutput"]["additionalContext"]
+
+        rows = [
+            ("the main chat", said(repo), f"{mapped}\n\n{notice}"),
+            ("the main chat at its next start, from a folder", said(os.path.join(repo, "lib")), f"{mapped}\n\n{notice}"),
+            ("a linked worktree names the main checkout", said(tree), f"{mapped}\n\n{notice}"),
+            ("no map, the notice alone", said(bare), notice.replace(repo, bare)),
+            ("a linked worktree of a checkout with .professor", said(own_tree),
+             notice.replace(repo, own).replace("/.flights/kit/", "/.professor/flights/kit/")),
+            ("Codex, which has no kit reader", said(repo, {**self.env, "PLUGIN_ROOT": PLUGIN_DIR}), mapped),
+            ("a sub-agent", said(repo, agent_id="a1", agent_type="flights-lander"), mapped),
+            ("nothing tracked", said(unborn), "Codebase map unavailable: the repository has no commit yet, and the map is kept per commit"),
+        ]
+        for name, got, want in rows:
+            with self.subTest(name):
+                self.assertEqual(got, want)
+        # Neither swallows the other: a map that throws, and a count that does.
+        with mock.patch.object(cache, "map_for", side_effect=RuntimeError("boom")), mock.patch.dict(os.environ, self.env), \
+                mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps({"hook_event_name": "SessionStart", "cwd": repo}).encode()))), \
+                contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(codebase_map.main([]), 0)
+        self.assertEqual(json.loads(out.getvalue())["hookSpecificOutput"]["additionalContext"],
+                         f"Codebase map unavailable: internal error: RuntimeError: boom\n\n{notice}")
+        with mock.patch.object(cache, "map_for", side_effect=command.Late("still building")):
+            self.assertEqual(said(repo), f"Codebase map unavailable: still building\n\n{notice}")
+        with mock.patch("language_kit.census.missing", side_effect=RuntimeError("boom")):
+            self.assertEqual(said(repo), f"{mapped}\n\nLanguage kits unchecked: internal error: RuntimeError: boom")
+        os.makedirs(os.path.join(repo, ".flights", "kit"))
+        write_tree(repo, {".flights/kit/nim.json": json.dumps({"language": "Nim", "endings": [".nim"], "not_code": "fixtures of another tool"})})
+        self.assertEqual((said(repo), said(tree)), (mapped, mapped), "a kit that counts ends the notice")
+
     def test_unavailable(self):
         unborn = self.make_repo("unborn", {"a.txt": ""}, commit=False)
         # git's own wording differs between versions: a git failing ls-files with one fixed message stands in for it.
         failing = os.path.join(self.root, "bin-failing-ls-files")
         os.makedirs(failing)
         with open(os.path.join(failing, "git"), "w") as handle:
-            handle.write(f'#!/bin/sh\n[ "$1" = ls-files ] && {{ echo "fatal: index file corrupt" >&2; exit 128; }}\n'
+            handle.write(f'#!/bin/sh\ncase " $* " in *" ls-files "*) echo "fatal: index file corrupt" >&2; exit 128;; esac\n'
                          f'exec "{shutil.which("git")}" "$@"\n')
         os.chmod(os.path.join(failing, "git"), 0o755)
         nogit = {**self.env, "PATH": os.path.join(self.root, "bin-without-git")}
@@ -394,15 +458,20 @@ class HookTest(unittest.TestCase):
             ("a repository with no commit", unborn, self.env,
              "Codebase map unavailable: the repository has no commit yet, and the map is kept per commit"),
             ("git failing to list the paths", self.repo, {**self.env, "PATH": failing},
-             "Codebase map unavailable: git ls-files failed (exit 128): fatal: index file corrupt"),
-            ("no git on PATH", self.repo, nogit, "Codebase map unavailable: git is not on PATH"),
+             "Codebase map unavailable: git ls-files failed (exit 128): fatal: index file corrupt\n\n"
+             "Language kits unchecked: git ls-files failed (exit 128): fatal: index file corrupt"),
+            ("no git on PATH", self.repo, nogit, "Codebase map unavailable: git is not on PATH\n\n"
+             "Language kits unchecked: git could not start: No such file or directory"),
         ]
         for name, cwd, env, want in rows:
             with self.subTest(name):
                 self.assertEqual(self.respond(cwd, env), want)
-        # A build's own failure is logged by the build, before the hook that read it logs the unavailable map.
-        self.assertEqual([row["event"] for row in self.log_rows("errors.jsonl")],
+        # A build's own failure is logged by the build, before the hook that read it logs the unavailable map; the kits
+        # are counted beside it, in no order.
+        events = [row["event"] for row in self.log_rows("errors.jsonl")]
+        self.assertEqual([event for event in events if event != "kits-unchecked"],
                          ["map-build-failed", "map-unavailable", "map-unavailable"])
+        self.assertEqual(events.count("kits-unchecked"), 2)
         # A repository with no commit is a normal state: its row is info, the loop still told.
         self.assertEqual([(row["event"], row["msg"]) for row in self.log_rows("info.jsonl") if row["detail"].get("cwd") == unborn], [
             ("map-no-commit", "Codebase map unavailable: the repository has no commit yet, and the map is kept per commit")])

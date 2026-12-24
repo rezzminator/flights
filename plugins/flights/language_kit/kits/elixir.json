@@ -1,0 +1,105 @@
+{
+ "language": "Elixir",
+ "endings": [
+  ".ex",
+  ".exs"
+ ],
+ "comments": [
+  "#(?:(?<![?\\\\$]#))[^\\n]*"
+ ],
+ "strings": [
+  "\"\"\"[\\s\\S]*?\"\"\"",
+  "'''[\\s\\S]*?'''",
+  "~[a-zA-Z]+\\|[^|\\\\]*(?:\\\\[\\s\\S][^|\\\\]*)*\\|",
+  "~[a-zA-Z]+/[^/\\\\\\n]*(?:\\\\[\\s\\S][^/\\\\\\n]*)*/",
+  "~[a-zA-Z]+\\((?:#\\{(?:[^{}]|\\{[^{}]*\\})*\\}|\\\\[\\s\\S]|#(?!\\{)|[^)\\\\#])*\\)",
+  "~[a-zA-Z]+\\[(?:#\\{(?:[^{}]|\\{[^{}]*\\})*\\}|\\\\[\\s\\S]|#(?!\\{)|[^\\]\\\\#])*\\]",
+  "~[a-zA-Z]+\\{(?:#\\{(?:[^{}]|\\{[^{}]*\\})*\\}|\\\\[\\s\\S]|#(?!\\{)|\\{[^{}\\n]*\\}|[^{}\\\\#])*\\}",
+  "~[a-zA-Z]+<[^>\\\\]*(?:\\\\[\\s\\S][^>\\\\]*)*>",
+  "\"(?:#\\{(?:[^{}\"]|\"(?:[^\"\\\\]|\\\\[\\s\\S])*\"|\\{(?:[^{}\"]|\"[^\"\\n]*\")*\\})*\\}|\\\\[\\s\\S]|#(?!\\{)|[^\"\\\\#])*\"",
+  "(?<![\\w?!)\\]}])\\?(?:\\\\[\\s\\S]|[\\\"'#(){}\\[\\]])",
+  "'[^'\\\\\\n]*(?:\\\\[\\s\\S][^'\\\\\\n]*)*'"
+ ],
+ "definitions": [
+  {
+   "kind": "type",
+   "pattern": "(?:defmodule|defprotocol|defimpl) (?::?\\w+\\.)*:?(?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "@(?:type|typep|opaque) (?P<name>\\w+[?!]?)"
+  },
+  {
+   "kind": "function",
+   "pattern": "@(?:callback|macrocallback) (?P<name>\\w+[?!]?)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:def|defp|defmacro|defmacrop|defguard|defguardp) (?:\\(\\)|\\w+) (?P<name><>|\\+\\+|--|\\+|-|\\*|/|===?|!==?|<=|>=|<|>|\\|\\|\\||&&&|<<<|>>>|<~>|<~|~>|\\|>|\\.\\.) \\w+"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:def|defp|defmacro|defmacrop|defdelegate|defguard|defguardp|defn|defnp) (?P<name>\\w+[?!]?)"
+  },
+  {
+   "kind": "value",
+   "pattern": "@(?!(?:doc|moduledoc|typedoc|shortdoc|spec|type|typep|opaque|callback|macrocallback|optional_callbacks|behaviour|impl|derive|enforce_keys|deprecated|dialyzer|compile|external_resource|before_compile|after_compile|after_verify|on_definition|on_load|vsn|tag|moduletag|describetag|requirements|recursive|preferred_cli_env)\\b)(?P<name>[a-z_]\\w*[?!]?) (?!::|(?:when|do|and|or|in|not)\\b)(?=[\\\"'\\[{%:~?&(<\\w]|-\\d)"
+  }
+ ],
+ "outlined": [
+  "(?:describe|test|setup|setup_all|property|schema|embedded_schema)\\b"
+ ],
+ "above": [
+  "@"
+ ],
+ "control": [
+  "if",
+  "unless",
+  "case",
+  "cond",
+  "with",
+  "for",
+  "fn",
+  "do",
+  "end",
+  "else",
+  "after",
+  "rescue",
+  "catch",
+  "try",
+  "receive",
+  "quote",
+  "unquote",
+  "raise",
+  "when",
+  "and",
+  "or",
+  "not",
+  "in",
+  "import",
+  "alias",
+  "require",
+  "use",
+  "_"
+ ],
+ "body": "end",
+ "joins": "deeper",
+ "ends": "end\\b|[)\\]}]",
+ "continues": [
+  "when\\b",
+  "do\\b"
+ ],
+ "tests": [
+  "_test\\.exs$",
+  "^(?:apps/)?(?:[^/]+/)?(?:test|integration_test)/"
+ ],
+ "generated": {
+  "paths": [
+   "(?:^|/)(?:deps|_build)/"
+  ],
+  "heads": [
+   "@generated",
+   "(?i)this file (?:was|is) (?:auto-?)?generated[^\\n]*do not edit"
+  ]
+ }
+}

@@ -14,18 +14,27 @@ def _git_env(env: dict[str, str]) -> dict[str, str]:
     return {**env, "LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"}
 
 
-def toplevel(cwd: str, env: dict[str, str], timeout: float) -> str | None:
-    """The real path of the work tree holding cwd; None when cwd is in no git repository."""
-    result = run(["git", "rev-parse", "--show-toplevel"], cwd, _git_env(env), timeout)
+def place(cwd: str, env: dict[str, str], timeout: float) -> tuple[str, str, bool] | None:
+    """Where cwd stands, asked in one git call: the real path of its work tree, the commit HEAD names (the cache key), and
+    whether the work tree is a linked one, its git directory not the repository's common one. None when cwd is in no git
+    repository. A HEAD the call cannot name is asked again alone, within timeout too, for its reason."""
+    result = run(["git", "rev-parse", "--show-toplevel", "--git-dir", "--git-common-dir", "HEAD^0"], cwd, _git_env(env), timeout)
     if result.code == 128 and "not a git repository" in result.stderr:
         return None
-    if result.code != 0:
+    lines = result.stdout.splitlines()
+    if not lines or not os.path.isabs(lines[0]):
         raise Unavailable(f"git rev-parse --show-toplevel failed (exit {result.code}): {result.last_error_line()}")
-    return os.path.realpath(result.stdout.strip())
+    top = os.path.realpath(lines[0])
+    if result.code != 0:
+        return top, head(top, env, timeout), False
+    if len(lines) != 4:
+        raise Unavailable(f"git rev-parse printed {len(lines)} lines for a work tree's place, not 4")
+    git_dir, common_dir = (os.path.realpath(os.path.join(cwd, line)) for line in lines[1:3])
+    return top, lines[3], git_dir != common_dir
 
 
 def head(top: str, env: dict[str, str], timeout: float) -> str:
-    """The commit HEAD names: the cache key."""
+    """The commit HEAD names."""
     result = run(["git", "rev-parse", "--verify", "-q", "HEAD"], top, _git_env(env), timeout)
     if result.code == 1 and not result.stdout.strip():
         raise NoCommit("the repository has no commit yet, and the map is kept per commit")
@@ -35,9 +44,9 @@ def head(top: str, env: dict[str, str], timeout: float) -> str:
 
 
 def tracked_paths(top: str, env: dict[str, str], timeout: float) -> list[str]:
-    """The lines `git ls-files` prints, the paths git tracks relative to top, quoted as git quotes them; the work tree may
-    no longer hold some."""
-    return _lines(["git", "ls-files"], top, env, timeout)
+    """The lines `git ls-files` prints, the paths git tracks relative to top, quoted as git quotes them but for letters beyond
+    ASCII, which stay as written; the work tree may no longer hold some."""
+    return _lines(["git", "-c", "core.quotepath=off", "ls-files"], top, env, timeout)
 
 
 def _lines(argv: list[str], top: str, env: dict[str, str], timeout: float, end: str = "\n") -> list[str]:
@@ -45,17 +54,9 @@ def _lines(argv: list[str], top: str, env: dict[str, str], timeout: float, end: 
     command."""
     result = run(argv, top, _git_env(env), timeout)
     if result.code != 0:
-        raise Unavailable(f"git {' '.join(argv[1:3])} failed (exit {result.code}): {result.last_error_line()}")
+        said = argv[3:] if argv[1] == "-c" else argv[1:]  # a setting of the call is no part of the command's name
+        raise Unavailable(f"git {' '.join(said[:2])} failed (exit {result.code}): {result.last_error_line()}")
     return [line for line in result.stdout.split(end) if line]
-
-
-def linked_worktree(top: str, env: dict[str, str], timeout: float) -> bool:
-    """Whether top is a linked worktree: its git directory is not the repository's common one."""
-    dirs = _lines(["git", "rev-parse", "--git-dir", "--git-common-dir"], top, env, timeout)
-    if len(dirs) != 2:
-        raise Unavailable(f"git rev-parse --git-dir --git-common-dir printed {len(dirs)} lines, not 2")
-    git_dir, common_dir = (os.path.realpath(os.path.join(top, line)) for line in dirs)
-    return git_dir != common_dir
 
 
 def main_worktree_head(top: str, env: dict[str, str], timeout: float) -> str:

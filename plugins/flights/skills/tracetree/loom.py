@@ -11,12 +11,12 @@ import re
 
 HOME = os.path.expanduser("~")
 CITE = re.compile(r"\[([^\[\]\s]+?):(\d+)(?:-(\d+))?\]")
-STRUCT = re.compile(r"^\s*(?:·|→|■)\s*(LEAD|NOT READ|SPLIT|END)\s*([\d.]*)\s*:?\s*(.*?)(?:\s+@\s+(\S+?):(\d+))?(?:\s{2,}\(.*\))?\s*$")
+STRUCT = re.compile(r"^\s*(?:·|→|■)\s*(LEAD|NOT READ|SPLIT|END)\s*([\d.]*)\s*:?\s*(.*?)(?:\s+@\s+(\S(?:(?!\s@|:\d+\s).)*?):(\d+))?(?:\s{2,}\(.*\))?\s*$")
 # check_answer's flag and move lines, each naming the address it grades: unbacked, stale (≈), a bad address, a file
 # that does not exist, and a cite re-addressed (`↻ p:a→n`) or added (`↻ +p:n`)
-FLAG_AT = re.compile(r"(unbacked|≈|✗ BAD ADDRESS) (\S+?):(\d+)(?: — |$)")
-NO_FILE = re.compile(r"✗ no such file (\S+)$")
-MOVED_TO = re.compile(r"↻ \+?(\S+?):(\d+)(?:→(\d+))?$")
+FLAG_AT = re.compile(r"(unbacked|≈|✗ BAD ADDRESS) (.+?):(\d+)(?: — |$)")
+NO_FILE = re.compile(r"✗ no such file (.+)$")
+MOVED_TO = re.compile(r"↻ \+?(.+?):(\d+)(?:→(\d+))?$")
 STRUCT_KEY ={"LEAD": "lead", "NOT READ": "notread", "SPLIT": "split", "END": "end"}
 NEAR_CITE = 30
 TEXT = ("lines", "sparse")  # a file's own text, never cleaned
@@ -63,7 +63,7 @@ def struct_items(lines):
     return out
 
 
-def grade(text, flags, moves, broke, steps, files):
+def grade(text, flags, moves, broke, steps, files, paths=re):
     """An answer's cites each graded by its own address (held, moved, drift, or unbacked — a cite no hop backs, no
     file holds or past its file's end), tied to the nearest step of its own file, and the answer's overall grade:
     broke (it rests on a node that broke the hop contract), missing, unbacked, drift, moved, held, or uncited."""
@@ -79,7 +79,7 @@ def grade(text, flags, moves, broke, steps, files):
         if m:
             moved.add((m.group(1), int(m.group(3) or m.group(2))))
     cites = []
-    for cm in CITE.finditer(text):
+    for cm in paths.finditer(CITE, text):
         path, ln = cm.group(1), int(cm.group(2))
         g = ("unbacked" if path in gone else bad.get((path, ln)) or ("moved" if (path, ln) in moved else "held"))
         hit, best = -1, 10 ** 9
@@ -93,11 +93,11 @@ def grade(text, flags, moves, broke, steps, files):
     grades = {c["g"] for c in cites}
     overall = ("broke" if broke else "missing" if missing else "unbacked" if "unbacked" in grades
                else "drift" if "drift" in grades else "moved" if "moved" in grades else "held" if cites else "uncited")
-    body = CITE.sub("", text).strip()
+    body = paths.sub(CITE, "", text).strip()
     return {"t": body[:400], "cites": cites, "g": overall}
 
 
-def model(run_id, root, data, pd, inc, focal=None, show_all=False):
+def model(run_id, root, data, pd, inc, focal=None, show_all=False, paths=re):
     t0 = pd["times"]["new"] or 0
     files, file_idx = [], {}
 
@@ -121,7 +121,7 @@ def model(run_id, root, data, pd, inc, focal=None, show_all=False):
                           "ln": s["ln"], "note": s["note"][:200], "flag": s["flag"][:160]})
         answers = []
         for a in pn["answers"]:
-            graded = grade(a["text"], a["flags"], a["moves"], a["broke"], steps, files)
+            graded = grade(a["text"], a["flags"], a["moves"], a["broke"], steps, files, paths)
             graded["why"] = [f[:200] for f in a["flags"]] + [f"⚠ node {b} broke the hop contract" for b in a["broke"]]
             answers.append(graded)
         st = struct_items(pn["struct"])

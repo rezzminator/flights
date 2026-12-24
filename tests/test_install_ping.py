@@ -190,6 +190,16 @@ class InstallPingTest(unittest.TestCase):
                 self.assertEqual("2026-11-16\n", self.read("install-ping-day"))
                 counter.stop()
 
+    def test_a_bug_in_the_count_never_fails_the_session(self):
+        def broken(env, log):
+            raise RuntimeError("boom")
+
+        with unittest.mock.patch.object(install_ping, "send", broken), unittest.mock.patch.dict(os.environ, self.env, clear=True), \
+                unittest.mock.patch.object(sys, "stderr", io.StringIO()) as printed:
+            self.assertEqual(0, install_ping.main([]))
+        self.assertIn("RuntimeError: boom", printed.getvalue())
+        self.assertEqual(("warning", "panic"), (self.warnings()[0]["level"], self.warnings()[0]["detail"]["step"]))
+
     def test_an_unreachable_counter_is_a_post_failure(self):
         counter = self.serve()
         counter.stop()

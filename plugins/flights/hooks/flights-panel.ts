@@ -1,4 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code';
+import { flightLog, logRow, said } from './plugin-log.ts';
 
 // The `/flights` panel's hooks module: the person's `/flights` opens a full-window pane listing every flight on this
 // machine, newest first, with its price; Enter opens one flight's detail. The scan and every number are the package
@@ -10,7 +11,6 @@ const PANE = 'flights-panel';
 const COMMAND = 'flights';
 // A first scan reads every flight's transcripts; later ones read only what changed. Claude Code allows ten minutes.
 const SCAN_TIMEOUT_MS = 600_000;
-const LOG_TIMEOUT_MS = 10_000;
 // shortcut: a Client's props stop at 100,000 characters serialized (or the instance unmounts), so the list hands over
 // the newest rows that fit PROPS_CHARS beside the open flight's detail; upgrade to paging the rows through `ui.message`
 // once a machine holds more flights than fit.
@@ -45,25 +45,6 @@ function props(state: State) {
   };
 }
 
-function said(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function flightLog($: EngineInterface): string[] {
-  return ['python3', '-I', '-B', `${$.plugin.root}/flight_log`];
-}
-
-/** One plugin-log row through flight_log's `log` verb; where even that fails, the line goes to the screen. */
-async function logRow($: EngineInterface, level: 'error' | 'warning', event: string, message: string): Promise<void> {
-  try {
-    const ran = await $.process.run([...flightLog($), 'log', level, event, message], { cwd: '/', timeoutMs: LOG_TIMEOUT_MS });
-    if (ran.exitCode === 0) return;
-    $.ui.log(`flights: ${message} (the plugin log refused it: ${ran.stderr.trim() || `exit ${ran.exitCode}`})`);
-  } catch (error) {
-    $.ui.log(`flights: ${message} (the plugin log could not run: ${said(error)})`);
-  }
-}
-
 function redraw($: EngineInterface): void {
   try { $.ui.invalidate('ui.render'); } catch (error) {
     void logRow($, 'warning', 'flights-panel-redraw-refused', `the engine refused to redraw the flights panel: ${said(error)}`);
@@ -95,17 +76,17 @@ function scan($: EngineInterface, state: State): Promise<void> {
   return state.scanning;
 }
 
-export const register: Register = (on) => {
-  const state: State = { error: '', loading: false, open: '', opened: 0 };
+/** Offers `/flights` as the session starts. */
+export async function offerPanel($: EngineInterface): Promise<void> {
+  try {
+    await $.command.register({ name: COMMAND, description: 'Every flight on this machine, newest first, with its price', immediate: true, isTerminalOnly: true });
+  } catch (error) {
+    void logRow($, 'warning', 'flights-panel-command-refused', `Claude Code refused the /${COMMAND} command: ${said(error)}`);
+  }
+}
 
-  on('session.start', async ($, e, next) => {
-    try {
-      await $.command.register({ name: COMMAND, description: 'Every flight on this machine, newest first, with its price', immediate: true, isTerminalOnly: true });
-    } catch (error) {
-      void logRow($, 'warning', 'flights-panel-command-refused', `Claude Code refused the /${COMMAND} command: ${said(error)}`);
-    }
-    return next(e);
-  });
+export function registerPanel(on: Parameters<Register>[0]): void {
+  const state: State = { error: '', loading: false, open: '', opened: 0 };
 
   on('command.run', { command: COMMAND }, async ($) => {
     const placed = await $.ui.open({ id: PANE, title: 'flights', focus: true, closeOnEscape: true, placement: 'full' });
@@ -135,4 +116,4 @@ export const register: Register = (on) => {
     if (data.rescan === true) void scan($, state);
     return { props: props(state) };
   });
-};
+}

@@ -122,6 +122,9 @@ def session_rows(item, read) -> tuple[str, list, list | None]:
     rows = []
     for stem, (key, summary, kind) in session_agents(agents, read).items():
         tokens, usd, unpriced = priced(summary["calls"])
+        readers = [price.spent_usd(spent) for spent in summary["spent"]]
+        usd += sum(cost for cost in readers if cost is not None)
+        unpriced += readers.count(None)
         models = Counter(call[1] for call in summary["calls"])
         rows.append((key, {"id": stem, "type": kind, "model": models.most_common(1)[0][0] if models else "",
                            "tokens": tokens, "usd": usd, "unpriced": unpriced, "start_ms": summary["first_ms"],

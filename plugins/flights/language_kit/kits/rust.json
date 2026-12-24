@@ -1,0 +1,60 @@
+{
+ "language": "Rust",
+ "endings": [
+  ".rs"
+ ],
+ "comments": [
+  "//[^\\n]*",
+  "/\\*[\\s\\S]*?\\*/"
+ ],
+ "strings": [
+  "r(?P<hashes>#*)\"[\\s\\S]*?\"(?P=hashes)",
+  "\"[^\"\\\\]*(?:\\\\[\\s\\S][^\"\\\\]*)*\"",
+  "'(?:\\\\[^\\n]{1,9}?|[^'\\\\\\n])'"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "(?:pub(?:\\(\\))? )?(?:(?:default|const|async|unsafe|safe|extern|\\\"\\\") )*fn (?P<name>\\w+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "macro_rules! ?(?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:pub(?:\\(\\))? )?(?:(?:default|const|async|unsafe|safe|extern|\\\"\\\") )*(?:auto )?(?:struct|enum|trait|union|type) (?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:pub(?:\\(\\))? )?(?:(?:default|const|async|unsafe|safe|extern|\\\"\\\") )*mod (?P<name>\\w+) \\{\\}"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:pub(?:\\(\\))? )?(?:const|static(?: mut)?|let(?: mut)?) (?P<name>\\w+)"
+  }
+ ],
+ "outlined": [
+  "(?:unsafe |default )*impl\\b"
+ ],
+ "above": [
+  "#!?\\["
+ ],
+ "control": [
+  "_"
+ ],
+ "body": "bracket",
+ "joins": "nothing",
+ "continues": [
+  "where\\b"
+ ],
+ "tests": [
+  "(?:_test|\\.test|\\.spec)\\.\\w+$",
+  "(?:^|/)test_[^/]*$",
+  "(?:^|/)(?:tests?|testing|__tests__|testdata|fixtures|e2e)/"
+ ],
+ "generated": {
+  "paths": [],
+  "heads": []
+ }
+}

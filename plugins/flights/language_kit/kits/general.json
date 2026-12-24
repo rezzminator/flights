@@ -1,0 +1,143 @@
+{
+ "language": "General",
+ "endings": [
+  ".general"
+ ],
+ "comments": [
+  "//[^\\n]*",
+  "/\\*[\\s\\S]*?\\*/",
+  "#(?:(?<=[\\s;(]#)|(?<=^#))(?!\\[)[^\\n]*",
+  "--(?:(?<=\\s--)|(?<=^--))(?=[\\s\\[])[^\\n]*"
+ ],
+ "strings": [
+  "\"\"\"[\\s\\S]*?\"\"\"",
+  "'''[\\s\\S]*?'''",
+  "\"[^\"\\\\\\n]*(?:\\\\[\\s\\S][^\"\\\\\\n]*)*\"",
+  "'[^'\\\\\\n]*(?:\\\\[\\s\\S][^'\\\\\\n]*)*'",
+  "`[^`\\n]*`"
+ ],
+ "definitions": [
+  {
+   "kind": "type",
+   "pattern": "typedef (?:struct|union|enum) \\{\\} ?(?:\\* ?)?(?P<name>[\\w$]+)(?= ?[;,\\[])"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:(?:export|default|pub(?:\\(\\))?|public|private|protected|internal|fileprivate|static|async|abstract|final|override|open|sealed|data|inline|value|inner|suspend|operator|virtual|extern|unsafe|declare|readonly|partial|implicit|lazy|native|synchronized|mutating|nonisolated|convenience|required|infix|tailrec|external|expect|actual|new|case|typedef|indirect|strictfp|local|@\\w+(?:\\(\\))?|\\[\\]) )*(?:companion object|annotation class|enum class|enum struct|record struct|record class|class|interface|trait|module|namespace|protocol|extension|object|record|type|typealias|defmodule|defprotocol|mixin|package object|macro_rules!) (?:[\\w$]+(?:::|\\.))*(?P<name>[\\w$]+)(?![\\w$])(?! ?\\*)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:(?:export|default|pub(?:\\(\\))?|public|private|protected|internal|fileprivate|static|async|abstract|final|override|open|sealed|data|inline|value|inner|suspend|operator|virtual|extern|unsafe|declare|readonly|partial|implicit|lazy|native|synchronized|mutating|nonisolated|convenience|required|infix|tailrec|external|expect|actual|new|case|typedef|indirect|strictfp|local|@\\w+(?:\\(\\))?|\\[\\]) )*(?:struct|enum|union) (?P<name>[\\w$]+)(?![\\w$]| ?\\*| [\\w$]+ ?[(;,=\\[])"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:export|default|pub(?:\\(\\))?|public|private|protected|internal|fileprivate|static|async|abstract|final|override|open|sealed|data|inline|value|inner|suspend|operator|virtual|extern|unsafe|declare|readonly|partial|implicit|lazy|native|synchronized|mutating|nonisolated|convenience|required|infix|tailrec|external|expect|actual|new|case|typedef|indirect|strictfp|local|@\\w+(?:\\(\\))?|\\[\\]) )*(?:func|function|fun|def|defp|defmacro|fn|proc|sub|macro)\\b ?\\*? ?&?(?:\\(\\) ?)?(?:<.*?> ?)?(?:[\\w$?*:]+(?:<[^()]*?>)?\\??\\.)*(?P<name>[\\w$]+)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:export|default|pub(?:\\(\\))?|public|private|protected|internal|fileprivate|static|async|abstract|final|override|open|sealed|data|inline|value|inner|suspend|operator|virtual|extern|unsafe|declare|readonly|partial|implicit|lazy|native|synchronized|mutating|nonisolated|convenience|required|infix|tailrec|external|expect|actual|new|case|typedef|indirect|strictfp|local|@\\w+(?:\\(\\))?|\\[\\]) )*(?:const|let|var|val) (?P<name>[\\w$]+)(?: ?: ?(?:[^=;]|=>)*?)? ?= ?(?:async ?)?(?:function\\b|\\(\\)(?: ?: ?[^=;]+?)? ?=>|\\w+ =>)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:export|default|pub(?:\\(\\))?|public|private|protected|internal|fileprivate|static|async|abstract|final|override|open|sealed|data|inline|value|inner|suspend|operator|virtual|extern|unsafe|declare|readonly|partial|implicit|lazy|native|synchronized|mutating|nonisolated|convenience|required|infix|tailrec|external|expect|actual|new|case|typedef|indirect|strictfp|local|@\\w+(?:\\(\\))?|\\[\\]) )*(?:const|let|var|val|lateinit var) (?P<name>[\\w$]+)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:public|private|protected|internal|static|virtual|override|abstract|required|readonly|final|volatile|transient|const) )+[\\w$<>\\[\\]?,.:* ]+? ?\\*?(?P<name>[\\w$]+) ?(?:=(?!=)|;|=> |\\{\\}(?! ?=))"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:[\\w$<>\\[\\]?,.:&*@~]+(?:\\(\\))? ){1,12}(?:[\\w$]+::)*[*&~]*(?!(?:function|match|when|lock|using|until|with|synchronized|get|set) ?\\()(?P<name>[\\w$]+) ?(?:<[^()]*?>)? ?\\(\\)(?: ?[^;={}]{0,200}?)? ?(?:\\{\\}|=> )"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:[\\w$]+::)*[*&~]*(?!(?:function|match|when|lock|using|until|with|synchronized|get|set) ?\\()(?P<name>[\\w$]+) ?(?:<[^()]*?>)? ?\\(\\)(?: ?[^;={}]{0,200}?)? ?(?:\\{\\}|=> )",
+   "inside": "\\b(?:class|struct|record|enum|interface|object|trait|extension|protocol|actor)\\b[^;]*\\{$"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:[\\w$<>\\[\\]?,.:@]+(?:\\(\\))? )+(?P<name>[\\w$]+) ?\\(\\)[^;={}]{0,200};",
+   "inside": "\\binterface\\b[^;]*\\{$"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?P<name>[\\w$]+) ?[=:] ?(?:async ?)?(?:function\\b|\\(\\) ?(?:=>|->)|\\w+ =>)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?P<name>[\\w$]+)(?: ?: ?[^=;]+?)? ?=(?![=~>]) ?\\S"
+  }
+ ],
+ "outlined": [
+  "(?:describe|it|test|context|impl)\\b"
+ ],
+ "above": [
+  "@",
+  "#?\\["
+ ],
+ "control": [
+  "if",
+  "for",
+  "foreach",
+  "while",
+  "switch",
+  "catch",
+  "return",
+  "else",
+  "elsif",
+  "elif",
+  "do",
+  "unless",
+  "new",
+  "await",
+  "throw",
+  "case",
+  "typeof",
+  "super",
+  "yield",
+  "assert",
+  "import",
+  "package",
+  "goto",
+  "try",
+  "finally",
+  "extends",
+  "_"
+ ],
+ "body": "any",
+ "joins": "deeper",
+ "ends": "end\\b|[)\\]}]",
+ "continues": [
+  "where\\b",
+  "throws\\b",
+  "extends\\b",
+  "implements\\b"
+ ],
+ "tests": [
+  "(?:_test|\\.test|\\.spec)\\.\\w+$",
+  "(?:^|/)test_[^/]*$",
+  "(?:^|/)(?:tests?|testing|__tests__|testdata|fixtures|e2e)/",
+  "[a-z0-9](?:Tests?|Spec|IT)\\.\\w+$",
+  "_spec\\.\\w+$",
+  "(?:^|/)specs?/",
+  "(?:^|/)[^/]*[._]\\w*Tests?/"
+ ],
+ "generated": {
+  "paths": [
+   "(?:^|/)(?:zz_generated[^/]*|generated(?:\\.[^/]*)?(?![^/]))",
+   "\\.pb\\.go$",
+   "_pb2\\.py$",
+   "package-lock\\.json$",
+   "\\.lock$",
+   "\\.sum$",
+   "\\.min\\.\\w+$",
+   "(?:^|/)(?:openapi|swagger)[^/]*\\.json$",
+   "openapi-spec/",
+   "\\.snap$"
+  ],
+  "heads": [
+   "Code generated .* DO NOT EDIT",
+   "@generated"
+  ]
+ }
+}

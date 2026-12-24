@@ -134,7 +134,7 @@ class PluginLog:
 
     def __init__(self, plugin, version, directory, screen=None, now_ms=None):
         self.plugin = plugin
-        self.version = version
+        self._version = version
         self.dir = directory
         self.screen = screen
         self.now_ms = now_ms or (lambda: time.time_ns() // 1000000)
@@ -142,6 +142,13 @@ class PluginLog:
         self._pending = []
         self._lost = 0
         self._failing = False
+
+    @property
+    def version(self):
+        """The version given; one given as a function is asked at the first row, so a run that writes none skips it."""
+        if callable(self._version):
+            self._version = self._version()
+        return self._version
 
     @property
     def held(self):

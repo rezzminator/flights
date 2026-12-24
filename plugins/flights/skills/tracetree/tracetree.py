@@ -126,6 +126,15 @@ import time
 
 import tracemap
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "review"))
+from textfile import Paths  # noqa: E402
+
+TREE = []  # the Files made last: its listing decides where a path with a blank in a text begins
+
+
+def tree_paths():
+    return TREE[-1].paths() if TREE else Paths(())
+
 NEAR = 30
 SIBLING_NEAR = 2
 UNIQUE_CHARS = 24
@@ -138,7 +147,8 @@ CITE_SLACK = 3
 PREFIX = re.compile(r"^\s*\d+(?:\t|→|:\s|\s{2,}|\|\s)")
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]{2,}")
 BACKTICK = re.compile(r"`([^`]+)`")
-ADDR = re.compile(r"@\s*(\S+?):(\d+)(?:-(\d+))?\s*$")
+# a fixed form: the path is all between the `@` and the line, a blank in it too (not a blank before an `@`)
+ADDR = re.compile(r"@\s*(\S(?:(?!\s@|:\d+(?:-\d+)?\s).)*?):(\d+)(?:-(\d+))?\s*$")
 CITE = re.compile(r"\[([^\[\]\s]+?):(\d+)(?:-(\d+))?\]")
 XREF = re.compile(r"((?:[0-9a-f]{12}:)?[\w./-]+\.\w+):(\d+)")
 # a line range a NOT READ or LEAD line names: `path:A-B`, or `path lines A-B, C and D-E`
@@ -386,6 +396,8 @@ class Files:
         self.cache = {}
         self.all = None
         self.bases = None
+        self.reader = None
+        TREE[:] = [self]
         self.index = None
         self.alias = {}
         self.drifts = []
@@ -540,6 +552,12 @@ class Files:
                               and os.path.isfile(p))
         return self.all
 
+    def paths(self):
+        """The reader of the paths a text names, over the files under ROOT."""
+        if self.reader is None:
+            self.reader = Paths(os.path.relpath(p, self.root) for p in self.listing())
+        return self.reader
+
     def ending(self, tail):
         """Every file under ROOT whose path ends in tail."""
         return [p for p in self.listing() if p.endswith(tail)]
@@ -584,7 +602,7 @@ class Files:
         if not hits:
             # a path written relative to a subdirectory of ROOT (pfm/internal/x.go cited as internal/x.go)
             hits = sorted({os.path.normpath(p) for depth in ("*", "*/*") for p in
-                           glob.glob(os.path.join(glob.escape(self.root), depth, ref.lstrip("./")))
+                           glob.glob(os.path.join(glob.escape(self.root), depth, glob.escape(ref.lstrip("./"))))
                            if os.path.isfile(p)})
         if not hits:
             hits = self.ending(tail)
@@ -754,7 +772,7 @@ def parse(text):
             continue
         for kind in KINDS:
             if s.upper().startswith(kind):
-                m = re.search(r"@\s*(\S+?):(\d+)\s*$", s)
+                m = re.search(r"@\s*(\S(?:(?!\s@).)*?):(\d+)\s*$", s)
                 recs.append([kind, s, (m.group(1), int(m.group(2))) if m else None])
                 break
         else:
@@ -1051,7 +1069,7 @@ def verify(run, files, names, counts, drift=True):
                 window = "\n".join(lines[max(0, a - 1 - NOTE_SPAN):min(len(lines), b + NOTE_SPAN)])
                 for note in notes:
                     extra = window
-                    for xm in XREF.finditer(note):
+                    for xm in tree_paths().finditer(XREF, note):
                         if glued(note, xm):
                             continue
                         ref, refln = xm.groups()
@@ -1125,7 +1143,7 @@ def check_answer(text, files, ranges):
     """One answer line, re-addressed: (text, flags, moves). A cite is backed by a verified hop or by a
     backticked span found at it; a span found elsewhere in a cited file moves an unbacked cite there, and a cite still
     unbacked within reach of the address its reader gave a hop the kit re-addressed moves with that hop."""
-    found = list(CITE.finditer(text))
+    found = tree_paths().finditer(CITE, text)
     if not found:
         return text, ["no [path:N] cite"], []
     cites = []
@@ -1150,7 +1168,7 @@ def check_answer(text, files, ranges):
     flags, moves, extra = [stale.format(c["path"], c["a"]) if c["drift"] else c["bad"] for c in cites if c["bad"]], [], []
     for span in BACKTICK.findall(text):
         parts = span_parts(span)
-        if not parts or CITE.fullmatch(f"[{span}]"):
+        if not parts or any(m.start() == 0 and m.end() == len(span) + 2 for m in tree_paths().finditer(CITE, f"[{span}]")):
             continue
         at = [c for c in live if all(p in " ".join(loose(l) for l in c["lines"][max(0, c["a"] - 1 - CITE_SLACK):c["b"] + CITE_SLACK]) for p in parts)]
         if at:
@@ -1269,7 +1287,7 @@ def rested_on(ans, files, nodes, own):
     node or of a sound node backs, every node whose verified hops do."""
     broken = {name for name, n in nodes.items() if broke_node(n)}
     got = {own} & broken
-    for m in CITE.finditer(ans):
+    for m in tree_paths().finditer(CITE, ans):
         a, b = int(m.group(2)), int(m.group(3) or m.group(2))
         key, _ = files.find(m.group(1))
         backers = {name for name, n in nodes.items() if any(k == key and lo - CITE_SLACK <= a and b <= hi + CITE_SLACK
@@ -1591,7 +1609,7 @@ def cmd_write(run, name):
             if shown != r[1] or a != r[2]:
                 readdressed += 1
                 span = f"-{r[6] + a - r[2]}" if r[6] else ""
-                out[r[5]] = re.sub(r"(@\s*)\S+?:\d+(?:-\d+)?(\s*)$", lambda m: f"{m.group(1)}{shown}:{a}{span}{m.group(2)}",
+                out[r[5]] = re.sub(r"(@\s*)\S(?:(?!\s@).)*?:\d+(?:-\d+)?(\s*)$", lambda m: f"{m.group(1)}{shown}:{a}{span}{m.group(2)}",
                                    out[r[5]])
         else:
             entry = dict(given=given, path=r[1], line=r[2], end=r[2], how=None, status="rejected",
@@ -1600,7 +1618,7 @@ def cmd_write(run, name):
     # a revision named by a ref (`HEAD~1`, a branch) moves: every pinned address, cite and range outside the quotes and
     # notes is stored as its commit
     out = [line if line.startswith(">") or line.lstrip().startswith("=")
-           else PINREF.sub(lambda m: pinned_commit(files, m.group(1)), line) for line in out]
+           else files.paths().sub(PINREF, lambda m: pinned_commit(files, m.group(1)), line) for line in out]
     # Claim the sidecar exclusively, finish it, then publish hops. A killed writer can leave metadata without a node,
     # never a node missing its metadata; a loser cannot replace the winner's entries.
     sidecar = os.path.join(run, name + ".write.json")
@@ -1813,7 +1831,7 @@ def held_marks(text, files, nodes, held_keys):
     """The ` (held: node {ID} verified {path}:{lines})` marks of a line naming line ranges that verified hops of the
     run hold, one per node and file, and the start offsets of its `path:A-B` ranges no hop holds."""
     marks, unheld = {}, set()
-    for m in SPANS.finditer(text):
+    for m in files.paths().finditer(SPANS, text):
         if glued(text, m):
             continue
         ref = m.group(1)
@@ -1848,9 +1866,9 @@ def open_block(loaded, listed):
     for name in listed:
         for text in nodes[name]["unsettled"]:
             held, unheld = held_marks(text, files, nodes, held_keys)
-            ranged = {m.start() for m in SPANS.finditer(text) if m.group(2)}
+            ranged = {m.start() for m in files.paths().finditer(SPANS, text) if m.group(2)}
             grep_only = bool(unheld)
-            for m in XREF.finditer(text):
+            for m in files.paths().finditer(XREF, text):
                 if m.start() in ranged or glued(text, m):
                     continue
                 key, _ = files.find(m.group(1))
@@ -1876,7 +1894,7 @@ def write_map(loaded, inc):
 
 PAGE_TEXT_MAX = 4 * 1024 * 1024
 PAGE_CONTEXT = 8
-BROKEN = re.compile(r"(≈ DRIFTED|✗ REJECTED|✗ BAD ADDRESS) (\S+?):(\d+) — ")
+BROKEN = re.compile(r"(≈ DRIFTED|✗ REJECTED|✗ BAD ADDRESS) (.+?):(\d+) — ")
 BROKEN_STATUS = {"≈ DRIFTED": "drifted", "✗ REJECTED": "rejected", "✗ BAD ADDRESS": "badaddr"}
 
 
@@ -1985,7 +2003,7 @@ def cmd_map(run, opts):
             if len(hits) > 1:
                 raise tracemap.MapError(f"{named} matches {len(hits)} components ({', '.join(hits)}) — name one by its id")
             focal = hits[0]
-            tracemap_html.write(loom.model(os.path.basename(run), root, data, page_data(loaded, data), inc, focal, show_all), out)
+            tracemap_html.write(loom.model(os.path.basename(run), root, data, page_data(loaded, data), inc, focal, show_all, files.paths()), out)
             print(f"HTML {out} — open it in a browser")
         elif opts["--json"]:
             import json
@@ -2256,7 +2274,7 @@ def recall_anchors(question):
         s = span.strip()
         if len(s) >= 3 and s.lower() not in KEYWORDS:
             anchors.add(s)
-    for m in RECALL_PATH.finditer(question):
+    for m in tree_paths().finditer(RECALL_PATH, question):
         if len(m.group(0)) >= 4 and not m.group(0).startswith("/"):
             anchors.add(m.group(0))
     for m in RECALL_TOKEN.finditer(question):
@@ -2273,16 +2291,16 @@ def line_witnesses(text):
     """(named, cited): the identifiers and path tokens a recalled line names in its prose — identifiers (CamelCase,
     snake_case, dotted), `$VAR`s, a backticked single token, paths — and its cites' paths besides; each one's
     occurrence set witnesses the line."""
-    prose = CITE.sub(" ", text)
+    prose = tree_paths().sub(CITE, " ", text)
     named = {m.group(0) for m in SHELL_VAR.finditer(prose)} | recall_anchors(prose)[1]
     for span in BACKTICK.findall(prose):
         s = span.strip()
         if len(s) >= 2 and s.lower() not in KEYWORDS and re.fullmatch(r"[$\w.-]+", s) and re.search(r"[A-Za-z_]", s):
             named.add(s)
-    for m in RECALL_PATH.finditer(prose):
+    for m in tree_paths().finditer(RECALL_PATH, prose):
         if len(m.group(0)) >= 4 and not m.group(0).startswith(("/", "~")):
             named.add(m.group(0))
-    cited = {REV_PIN.sub("", m.group(1)) for m in CITE.finditer(text)}
+    cited = {REV_PIN.sub("", m.group(1)) for m in tree_paths().finditer(CITE, text)}
     return named, {p for p in cited if not os.path.isabs(p)} - named
 
 
@@ -2442,7 +2460,7 @@ def hash_fresh(walked, text, theirs):
     at the write and each path the line cites unpinned is one of them."""
     if not walked or any(walked.values()):
         return False
-    for m in CITE.finditer(text):
+    for m in tree_paths().finditer(CITE, text):
         if REV_PIN.match(m.group(1)):
             continue
         p = m.group(1)
@@ -2455,7 +2473,7 @@ def hash_fresh(walked, text, theirs):
 def cite_paths(text, theirs):
     """The distinct paths of a line's [path:N] cites in order, each relative to its run's ROOT, a revision pin dropped."""
     out = []
-    for m in CITE.finditer(text):
+    for m in tree_paths().finditer(CITE, text):
         p = REV_PIN.sub("", m.group(1))
         p = os.path.relpath(p, theirs) if os.path.isabs(p) and p.startswith(theirs + os.sep) else p
         if p not in out:
@@ -2474,7 +2492,7 @@ def recall_line(rc, run, theirs, base, text, hopset, idents, walked=None):
     def rel(p):
         return os.path.relpath(p, theirs) if os.path.isabs(p) and p.startswith(theirs + os.sep) else p
 
-    found = list(CITE.finditer(text))
+    found = tree_paths().finditer(CITE, text)
     if not found:
         return "STALE", text, ["no [path:N] cite to re-check"], False, []
     out, last, stale, failed, moves = [], 0, [], False, []
@@ -2537,11 +2555,11 @@ def recall_line(rc, run, theirs, base, text, hopset, idents, walked=None):
                 return "STALE", text, [f"its node's hop {reason}"], then == "FAILED", []
     text = "".join(out) + text[last:]
     # Hashes skip occurrence witnessing, not cite/hop validation; closed-world claims still need git.
-    if not moves and not CLOSED_WORLD.search(BACKTICK.sub(" ", CITE.sub(" ", text))) and hash_fresh(walked, text, theirs):
+    if not moves and not CLOSED_WORLD.search(BACKTICK.sub(" ", tree_paths().sub(CITE, " ", text))) and hash_fresh(walked, text, theirs):
         return "FRESH", text, [], False, []
     named, cited = line_witnesses(text)
     named |= {i for i in idents if holds(text, i, True)}
-    if CLOSED_WORLD.search(BACKTICK.sub(" ", CITE.sub(" ", text))) and not named:
+    if CLOSED_WORLD.search(BACKTICK.sub(" ", tree_paths().sub(CITE, " ", text))) and not named:
         return "GAP", text, ["a closed-world claim naming no identifier or path to witness"], False, []
     changed, rows, placed = [], [], set()
     for sign, p, n, t in moves:

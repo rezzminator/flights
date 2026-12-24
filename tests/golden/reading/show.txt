@@ -1,0 +1,135 @@
+$ show/show.py ROOT scale -> 0
+== scale · app/calc.py:1-2
+    1 def scale(value):
+    2     return value * 2
+-- scale: 3 uses
+app/calc.py:6: """The sum of what `scale` was given."""
+app/use.py:1: from app.calc import scale
+app/use.py:5: return [scale(value) for value in values]
+-- scale: 1 in tests
+tests/test_use.py:2: scale(1)
+
+$ show/show.py ROOT app/use.py -> 0
+== app/use.py:1-5
+    1 from app.calc import scale
+    2 
+    3 
+    4 def double_all(values):
+    5     return [scale(value) for value in values]
+
+$ show/show.py ROOT app/calc.py:5-7 -> 0
+== app/calc.py:5-7
+    5 def total(values):
+    6     """The sum of what `scale` was given."""
+    7     return sum(values)
+
+$ show/show.py ROOT app/long.py -> 0
+== app/long.py: 320 lines, outline
+    1 def step_0():
+    5 def step_1():
+    9 def step_2():
+   13 def step_3():
+   17 def step_4():
+   21 def step_5():
+   25 def step_6():
+   29 def step_7():
+   33 def step_8():
+   37 def step_9():
+   41 def step_10():
+   45 def step_11():
+   49 def step_12():
+   53 def step_13():
+   57 def step_14():
+   61 def step_15():
+   65 def step_16():
+   69 def step_17():
+   73 def step_18():
+   77 def step_19():
+   81 def step_20():
+   85 def step_21():
+   89 def step_22():
+   93 def step_23():
+   97 def step_24():
+  101 def step_25():
+  105 def step_26():
+  109 def step_27():
+  113 def step_28():
+  117 def step_29():
+  121 def step_30():
+  125 def step_31():
+  129 def step_32():
+  133 def step_33():
+  137 def step_34():
+  141 def step_35():
+  145 def step_36():
+  149 def step_37():
+  153 def step_38():
+  157 def step_39():
+  161 def step_40():
+  165 def step_41():
+  169 def step_42():
+  173 def step_43():
+  177 def step_44():
+  181 def step_45():
+  185 def step_46():
+  189 def step_47():
+  193 def step_48():
+  197 def step_49():
+  201 def step_50():
+  205 def step_51():
+  209 def step_52():
+  213 def step_53():
+  217 def step_54():
+  221 def step_55():
+  225 def step_56():
+  229 def step_57():
+  233 def step_58():
+  237 def step_59():
+  241 def step_60():
+  245 def step_61():
+  249 def step_62():
+  253 def step_63():
+  257 def step_64():
+  261 def step_65():
+  265 def step_66():
+  269 def step_67():
+  273 def step_68():
+  277 def step_69():
+  281 def step_70():
+  285 def step_71():
+  289 def step_72():
+  293 def step_73():
+  297 def step_74():
+  301 def step_75():
+  305 def step_76():
+  309 def step_77():
+  313 def step_78():
+  317 def step_79():
+
+$ show/show.py ROOT noSuchName app/gone.py two words -> 0
+== noSuchName: nowhere in the tree
+== app/gone.py: no such file
+== two words: no such file
+
+$ show/show.py ROOT ROOT/app/old.py -> 0
+== app/old.py:1-2
+    1 def legacy_helper():
+    2     return 1
+
+$ show/show.py ROOT app/use.py app/calc.py --max 150 -> 0
+== app/use.py:1-5
+    1 from app.calc import scale
+    2 
+    3 
+    4 def double_all(values):
+    5     return [scale(value) for value in values]
+NOT SHOWN, over --max: app/calc.py:1-7
+
+$ show/show.py ROOT -> 1
+show.py ROOT NAME|PATH[:A-B] … : the code behind names, in one call.
+
+NAME     every definition of it whole (function, method, class, type, constant), its uses one line each, tests apart
+PATH     a file: whole when short, else its outline (line definition); PATH:A-B those lines
+--max N      characters printed, default 28000; what did not fit is named with its lines
+--seen FILE  the places its reader has already been shown, [[path, first, last, checksum]]: named, not printed again while they stand as they did; the new ones are added
+

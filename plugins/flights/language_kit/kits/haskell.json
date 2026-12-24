@@ -1,0 +1,118 @@
+{
+ "language": "Haskell",
+ "endings": [
+  ".hs"
+ ],
+ "comments": [
+  "(?<![\\w'])(?:let|where)(?=[ \\t]*\\n)",
+  "\\{-(?:(?!\\{-|-\\})[\\s\\S]|\\{-(?:(?!-\\})[\\s\\S])*-\\})*-\\}",
+  "(?<![!#$%&*+./<=>?@\\\\^|~:\\-])--+(?![!#$%&*+./<=>?@\\\\^|~:\\-])[^\\n]*",
+  "(?<![^\\n])#[ \\t]*(?:if|ifdef|ifndef|else|elif|endif|include|define|undef)\\b[^\\n]*"
+ ],
+ "strings": [
+  "\\[(?:r|q|i|qq|here|sql|str|text)\\|[\\s\\S]*?\\|\\]",
+  "\"(?:[^\"\\\\\\n]|\\\\\\s+\\\\|\\\\(?!\\s+\\\\)[^\\n])*\"",
+  "(?<![\\w'])'(?:[^'\\\\\\n]|\\\\[^'\\n][^'\\n ]{0,7}|\\\\')'"
+ ],
+ "definitions": [
+  {
+   "kind": "type",
+   "pattern": "(?:data|newtype)(?: family| instance)? (?:(?:\\(\\)|[A-Z][\\w']*(?: [a-z][\\w']*)+) => )?(?P<name>[A-Z][\\w']*)"
+  },
+  {
+   "kind": "type",
+   "pattern": "type(?: family| instance)? (?P<name>[A-Z][\\w']*)"
+  },
+  {
+   "kind": "type",
+   "pattern": "class (?:[^=]*?=> )?(?P<name>[A-Z][\\w']*)"
+  },
+  {
+   "kind": "function",
+   "pattern": "pattern (?P<name>[A-Z][\\w']*)(?! ?(?:::|,))"
+  },
+  {
+   "kind": "function",
+   "pattern": "foreign import [^:]*?(?P<name>[a-z_][\\w']*) ?::"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:[{,] ?)?(?P<name>[a-z_][\\w']*)(?: ?, ?[a-z_][\\w']*)* ?::",
+   "inside": "^ *(?:data|newtype)\\b|\\b(?:data|newtype)\\b[^=]*=[^=]*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:let|where) )?[a-z_][\\w']* ?(?P<name>=)(?!=)",
+   "inside": "\\{$"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:let|where) )?(?!(?:if|then|else|case|of|let|in|where|do|data|type|newtype|class|instance|import|module|deriving|infixl?|infixr|foreign|default|pattern|return)(?![\\w']))\\((?P<name>(?!(?:=|\\||->|<-|=>|::|\\$|\\$!|\\.|@|~|\\\\)(?![!#$%&*+./<=>?@\\\\^|~:\\-]))[!#$%&*+./<=>?@\\\\^|~:\\-]+)\\)(?: (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*)))* ?(?:=(?![!#$%&*+./<=>?@\\\\^|~:\\-])|\\|(?![!#$%&*+./<=>?@\\\\^|~:\\-]).*?(?<![!#$%&*+./<=>?@\\\\^|~:\\-])=(?![!#$%&*+./<=>?@\\\\^|~:\\-]))"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:let|where) )?(?!(?:if|then|else|case|of|let|in|where|do|data|type|newtype|class|instance|import|module|deriving|infixl?|infixr|foreign|default|pattern|return)(?![\\w']))(?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*))(?: (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*)))*? ?(?:`(?P<name>[a-z_][\\w']*)`) (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*))(?: (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*)))* ?(?:=(?![!#$%&*+./<=>?@\\\\^|~:\\-])|\\|(?![!#$%&*+./<=>?@\\\\^|~:\\-]).*?(?<![!#$%&*+./<=>?@\\\\^|~:\\-])=(?![!#$%&*+./<=>?@\\\\^|~:\\-]))"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:let|where) )?(?!(?:if|then|else|case|of|let|in|where|do|data|type|newtype|class|instance|import|module|deriving|infixl?|infixr|foreign|default|pattern|return)(?![\\w']))(?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*))(?: (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*)))*? (?P<name>(?!(?:=|\\||->|<-|=>|::|\\$|\\$!|\\.|@|~|\\\\)(?![!#$%&*+./<=>?@\\\\^|~:\\-]))[!#$%&*+./<=>?@\\\\^|~:\\-]+) (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*))(?: (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*)))* ?(?:=(?![!#$%&*+./<=>?@\\\\^|~:\\-])|\\|(?![!#$%&*+./<=>?@\\\\^|~:\\-]).*?(?<![!#$%&*+./<=>?@\\\\^|~:\\-])=(?![!#$%&*+./<=>?@\\\\^|~:\\-]))"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:(?:let|where) )?(?!(?:if|then|else|case|of|let|in|where|do|data|type|newtype|class|instance|import|module|deriving|infixl?|infixr|foreign|default|pattern|return)(?![\\w']))(?P<name>[a-z_][\\w']*)(?![\\w'])(?:(?=[(\\[{!~\\\"])(?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*))| (?:[!~]?(?:[\\w']+@)?(?:\\(\\)|\\[\\]|\\{\\}|\\\"\\\"|[\\w']+(?:\\.[\\w']+)*)))+ ?(?:=(?![!#$%&*+./<=>?@\\\\^|~:\\-])|\\|(?![!#$%&*+./<=>?@\\\\^|~:\\-]).*?(?<![!#$%&*+./<=>?@\\\\^|~:\\-])=(?![!#$%&*+./<=>?@\\\\^|~:\\-]))"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:(?:let|where) )?(?!(?:if|then|else|case|of|let|in|where|do|data|type|newtype|class|instance|import|module|deriving|infixl?|infixr|foreign|default|pattern|return)(?![\\w']))(?P<name>[a-z_][\\w']*) ?(?![^\\n]*,$)(?:=(?![!#$%&*+./<=>?@\\\\^|~:\\-])|\\|(?![!#$%&*+./<=>?@\\\\^|~:\\-]).*?(?<![!#$%&*+./<=>?@\\\\^|~:\\-])=(?![!#$%&*+./<=>?@\\\\^|~:\\-]))"
+  }
+ ],
+ "outlined": [
+  "instance\\b",
+  "module\\b"
+ ],
+ "above": [
+  "\\{-#"
+ ],
+ "control": [
+  "if",
+  "then",
+  "else",
+  "case",
+  "of",
+  "in",
+  "do",
+  "import",
+  "module",
+  "deriving",
+  "instance",
+  "return",
+  "_",
+  "otherwise",
+  "forall",
+  "mdo",
+  "proc",
+  "rec",
+  "="
+ ],
+ "body": "any",
+ "joins": "deeper",
+ "ends": "[)\\]}]",
+ "continues": [
+  "where\\b",
+  "deriving\\b"
+ ],
+ "tests": [
+  "(?:^|/)(?:tests?|testsuite|testing|test-suite)/",
+  "(?:Spec|Tests?)\\.l?hs$"
+ ],
+ "generated": {
+  "paths": [
+   "(?:^|/)Paths_\\w+\\.hs$",
+   "(?:^|/)dist(?:-newstyle)?/"
+  ],
+  "heads": [
+   "DO NOT EDIT",
+   "@generated"
+  ]
+ }
+}

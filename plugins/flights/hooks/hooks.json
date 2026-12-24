@@ -1,6 +1,6 @@
 {
   "modules": [
-    "./flights-panel.ts"
+    "./flights.ts"
   ],
   "hooks": {
     "SessionStart": [
@@ -32,6 +32,7 @@
     ],
     "SubagentStart": [
       {
+        "matcher": "^flights-(foreman|foreman-sonnet|lander)$",
         "hooks": [
           {
             "type": "command",

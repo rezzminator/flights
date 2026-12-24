@@ -18,10 +18,9 @@ SKILLS = PLUGIN / "skills"
 
 # Claude Code names a plugin agent `flights:{frontmatter name}`, a command `flights:{file name}` shown as its
 # frontmatter name when that already starts with `flights:`, a skill `flights:{folder}`.
-AGENT_NAMES = ["diff-checker", "foreman", "foreman-sonnet", "lander", "reviewer", "spec-checker", "speccer",
-               "sub-tracer", "tracer", "usage-checker"]
+AGENT_NAMES = ["foreman", "foreman-sonnet", "kit-writer", "lander", "reviewer", "speccer", "sub-tracer", "tracer"]
 COMMAND_NAMES = {"doctor": "flights:doctor", "spec": "flights:spec"}
-SKILL_NAMES = {"lander-inventory": "lander-inventory", "trace-guide": "trace-guide", "tracetree": "tracetree"}
+SKILL_NAMES = {"trace-guide": "trace-guide", "tracetree": "tracetree"}
 
 # The frontmatter lines in which the Sonnet foreman differs from the foreman, whole.
 SONNET_FOREMAN_LINES = {
@@ -31,14 +30,22 @@ SONNET_FOREMAN_LINES = {
                    "fixes whose cause is named. Pass what flights:foreman takes. main chat → here → main chat → "
                    "flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'\n",
     "model": "model: sonnet\n",
+    # It has no SendMessage, so a critical decision leaves in its return.
+    "tools": "tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, "
+             "mcp__handoff-compaction__handoff_compaction, "
+             "mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask\n",
 }
+# The one body line that differs, the foreman's and the Sonnet foreman's ending of it.
+CRITICAL_ENDING = (", or that others will build on, goes to `SendMessage(to: \"main\")` with the choice you go on with; "
+                   "an answer that differs is adopted when it comes.", " is the first of DECISIONS.")
 FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
 EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: high\n  parentTag: ignore\n"
-FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, Skill, SendMessage, mcp__handoff-compaction__handoff_compaction, "
-                 "mcp__handoff-compaction__look_back, mcp__auto-effort__effort_ask\n")
-KIT_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/lander-inventory/lander-inventory.py "
+FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, SendMessage, "
+                 "mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, "
+                 "mcp__thinking-harder__effort_ask\n")
+MARK_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/review/review.py mark {REPORT_PATH}"
 TRACETREE_CALL = "python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py"
-CHILD_TOOLS = r"(?m)^tools: Read, Grep, Glob, Bash(, mcp__handoff-compaction__(handoff_compaction|look_back))*$"
+EFFORT_ASK = "mcp__thinking-harder__effort_ask"
 
 
 def parts(path):
@@ -92,21 +99,18 @@ class ShippedNamesTest(unittest.TestCase):
                 self.assertEqual(blocks(parts(path)[0])["name"], f"name: {want}\n", f"{path}: name")
 
     def test_map_reaches_shipped_agents(self):
-        want = {"flights:foreman", "flights:foreman-sonnet", "flights:lander",
-                "flights-foreman", "flights-foreman-sonnet", "flights-lander"}
+        # Codex has no plugin tools, so its roles keep the map; the Claude types read through `scout` instead.
+        want = {"flights-foreman", "flights-foreman-sonnet", "flights-lander"}
         self.assertEqual(hook.MAP_AGENT_TYPES, want)
-        # Claude Code's plugin agent id, and the Codex role file the plugin ships for the same agent.
-        shipped = {f"flights:{name}" for name in AGENT_NAMES} | {
-            p.stem for p in (AGENTS.parent / "codex" / "agents").glob("flights-*.toml")}
+        shipped = {p.stem for p in (AGENTS.parent / "codex" / "agents").glob("flights-*.toml")}
         self.assertEqual(hook.MAP_AGENT_TYPES - shipped, set(), f"{AGENTS}: a map agent type no agent carries")
 
 
 class FlightContractsTest(unittest.TestCase):
     def test_cast_tiers(self):
         cast = {
-            "foreman": ("opus", "medium"), "foreman-sonnet": ("sonnet", "medium"), "lander": ("opus", "medium"),
-            "diff-checker": ("opus", None), "spec-checker": ("sonnet", None), "usage-checker": ("haiku", None),
-            "speccer": ("opus", "xhigh"), "reviewer": ("opus", "medium"),
+            "foreman": ("opus", "medium"), "foreman-sonnet": ("sonnet", "medium"), "lander": ("sonnet", "medium"),
+            "speccer": ("opus", "xhigh"), "reviewer": ("sonnet", "medium"), "kit-writer": ("sonnet", "medium"),
             "tracer": ("sonnet", "high"), "sub-tracer": ("haiku", "low"),
         }
         self.assertEqual(sorted(cast), AGENT_NAMES, "every shipped agent has its tier")
@@ -115,13 +119,29 @@ class FlightContractsTest(unittest.TestCase):
                 want = {"model": model, **({"effort": effort} if effort else {})}
                 self.assertEqual(tiers(agent(name)), want, f"{agent(name)}: tier")
 
+    def test_every_agent_can_ask_its_spawner_for_effort(self):
+        # The ask stands once, right after the handoff-compaction tools where the agent has them; an agent with no
+        # tools line inherits it. The buttons that move an agent's own effort are on no flights agent.
+        for name in AGENT_NAMES:
+            with self.subTest(name):
+                line = blocks(parts(agent(name))[0]).get("tools")
+                if line is None:
+                    continue
+                tools = line.removeprefix("tools: ").strip().split(", ")
+                self.assertEqual([t for t in tools if "effort" in t], [EFFORT_ASK], f"{agent(name)}: the ask alone, once")
+                compaction = [i for i, t in enumerate(tools) if t.startswith("mcp__handoff-compaction__")]
+                if compaction:
+                    self.assertEqual(tools.index(EFFORT_ASK), compaction[-1] + 1, f"{agent(name)}: the ask's place")
+
     def test_sonnet_foreman_carries_the_foreman_manual(self):
         foreman_head, foreman_body = parts(agent("foreman"))
         sonnet_head, sonnet_body = parts(agent("foreman-sonnet"))
-        self.assertEqual(sonnet_body, foreman_body, f"{agent('foreman-sonnet')}: the body drifted from {agent('foreman')}")
+        self.assertEqual(foreman_body.count(CRITICAL_ENDING[0]), 1, f"{agent('foreman')}: the critical decision line")
+        self.assertEqual(sonnet_body, foreman_body.replace(*CRITICAL_ENDING),
+                         f"{agent('foreman-sonnet')}: the body drifted from {agent('foreman')}")
         foreman, sonnet = blocks(foreman_head), blocks(sonnet_head)
         for name, keys in (("foreman", list(foreman)), ("foreman-sonnet", list(sonnet))):
-            # effortControl lets auto-effort steer it at a failing test run and starts it at its own effort whatever
+            # effortControl lets thinking-harder steer it at a failing test run and starts it at its own effort whatever
             # tag the dispatch carries; its tools line is the whole list it may call, with no Agent tool and no effort
             # buttons, only the ask to its parent.
             self.assertEqual(keys, FOREMAN_KEYS, f"{agent(name)}: frontmatter keys")
@@ -136,33 +156,28 @@ class FlightContractsTest(unittest.TestCase):
         for name in ("foreman", "foreman-sonnet", "lander"):
             with self.subTest(name):
                 body = text(name)
-                self.assertIn("a timeout of at most 170 s", body, f"{agent(name)}: the foreground ceiling")
-                self.assertIn("timeout 170 bash -c 'until [ -s \"$1\" ]", body, f"{agent(name)}: the repeated wait")
+                self.assertIn("Wait with `mcp__flights__wait-4-min` and their logs, alone in its message, again while one is "
+                              "RUNNING; without that tool: `timeout 170 bash -c 'until [ -s \"$1\" ]; do sleep 5; done; "
+                              "cat \"$1\"; tail -n 15 \"$2\"' _ {log}.rc {log}` (Bash `timeout` 175000).", body,
+                              f"{agent(name)}: the tool wait, and a Bash wait ending before the harness backgrounds it")
 
-    def test_lander_spawns_its_computed_plan(self):
-        lander = text("lander")
-        self.assertIn(KIT_CALL, lander, f"{agent('lander')}: the inventory runs from the plugin's kit")
-        kit = Path(KIT_CALL.split()[2].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))
-        self.assertTrue(kit.is_file(), f"{kit}: the inventory kit ships")
-        self.assertTrue((kit.parent / "SKILL.md").is_file(), f"{kit.parent}: a skill folder holds SKILL.md")
-        self.assertNotRegex(lander, r"/(Users|home)/", f"{agent('lander')}: no machine-absolute path")
-        self.assertIn("ONE message spawning exactly the PLAN rows", lander, f"{agent('lander')}: the spawn is the plan")
-        self.assertIn("ls-files --others --exclude-standard", lander, f"{agent('lander')}: reads untracked source")
-        for child in ("diff-checker", "spec-checker", "usage-checker"):
-            with self.subTest(child):
-                self.assertIn(f"subagent_type: flights:{child}", lander, f"{agent('lander')}: spawns flights:{child}")
-                head = parts(agent(child))[0]
-                self.assertIn("include: [flights:lander, flights:reviewer]", head, f"{agent(child)}: visible to its two callers alone")
-                self.assertRegex(head, CHILD_TOOLS, f"{agent(child)}: read-only tools, handoff-compaction its only addition")
+    def test_lander_and_reviewer_review_through_the_plugin_kit(self):
+        kit = Path(MARK_CALL.split()[2].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))
+        self.assertTrue(kit.is_file(), f"{kit}: the review kit ships")
+        for name, tools in (("lander", "tools: Read, Write, Edit, Bash, Agent, mcp__flights__review, mcp__flights__wait-4-min, "),
+                            ("reviewer", "tools: Read, Write, Bash, mcp__flights__review, ")):
+            with self.subTest(name):
+                head, body = parts(agent(name))
+                self.assertEqual(blocks(head)["tools"], tools + "mcp__handoff-compaction__handoff_compaction, "
+                                 "mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask\n", f"{agent(name)}: tools")
+                self.assertIn(MARK_CALL, body, f"{agent(name)}: the judgment goes through the plugin's kit")
+                self.assertNotRegex(body, r"/(Users|home)/", f"{agent(name)}: no machine-absolute path")
 
     def test_lander_report_lives_in_the_flight_directory(self):
         review = "`$HOME/.local/state/pfm/flights/{project}/{flight}/review.md`"
         lander = text("lander")
-        self.assertIn(f"- REPORT_PATH (optional): default {review}, the flight directory: ", lander,
+        self.assertIn(f"- REPORT_PATH (optional): default {review}, ", lander,
                       f"{agent('lander')}: the review defaults into the flight directory")
-        self.assertIn("mkdir -p {REPORT_PATH's directory}; " + KIT_CALL, lander, f"{agent('lander')}: creates that directory")
-        rule = (PLUGIN / "rules" / "life-cycle.md").read_text(encoding="utf-8")
-        self.assertIn(f"its REPORT_PATH the flight directory's {review}", rule, "life-cycle rule 7: the land brief passes it")
 
     def test_tracer_runs_the_plugin_kit(self):
         kit = Path(TRACETREE_CALL.split()[1].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))
@@ -183,25 +198,11 @@ class FlightContractsTest(unittest.TestCase):
         self.assertIn(("speccer.md", "flights:tracer"), spawns, "the speccer spawns the tracer")
         self.assertEqual([spawn for spawn in spawns if spawn[1] in AGENT_NAMES], [], "a shipped agent spawned by a bare name")
 
-    def test_reviewer_spawns_its_computed_plan_and_writes_no_code(self):
-        head, body = parts(agent("reviewer"))
-        self.assertIn(KIT_CALL + "{TREE} {BASE} {HEAD} --own --cluster-lines 750 --max-diff-checkers 12 ", body,
-                      f"{agent('reviewer')}: the plan comes from the lander's kit, cut for a review")
-        self.assertIn("ONE message spawning exactly the PLAN rows", body, f"{agent('reviewer')}: the spawn is the plan")
-        for child in ("diff-checker", "spec-checker", "usage-checker"):
-            with self.subTest(child):
-                self.assertIn(f"subagent_type: flights:{child}", body, f"{agent('reviewer')}: spawns flights:{child}")
-        # Read-only by its tools: Write for the report alone, no Edit.
-        self.assertEqual(blocks(head)["tools"], "tools: Read, Write, Bash, Agent, mcp__handoff-compaction__handoff_compaction, "
-                         "mcp__handoff-compaction__look_back\n", f"{agent('reviewer')}: tools")
-        self.assertNotRegex(body, r"/(Users|home)/", f"{agent('reviewer')}: no machine-absolute path")
-
     def test_critical_decisions_go_to_main(self):
-        for name in ("foreman", "lander"):
-            with self.subTest(name):
-                body = text(name)
-                self.assertIn("never ask the user", body, f"{agent(name)}: decides, never asks")
-                self.assertIn('SendMessage(to: "main")', body, f"{agent(name)}: a critical decision goes to main")
+        body = text("foreman")
+        self.assertIn("never ask. A choice whose error costs data, privacy, money or security", body, f"{agent('foreman')}: decides")
+        self.assertIn('SendMessage(to: "main")', body, f"{agent('foreman')}: a critical decision goes to main")
+        self.assertIn("Decide what is open and never ask; ", text("lander"), f"{agent('lander')}: decides, never asks")
 
 
 if __name__ == "__main__":

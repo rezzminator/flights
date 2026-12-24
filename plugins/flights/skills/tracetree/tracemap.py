@@ -9,10 +9,17 @@ hop, or the file itself for a hop outside any. Every link is read off the files,
   A ■ kind end: the thread leaves the code in A — returned, written, sent, executed, printed, dropped
   A · B    then: consecutive hops with no such link — walk order only, shown on request
 
+Code is read through the plugin's language_kit: its types (kind "class") and functions (kind "func") are the
+components, its comment lines call nothing. Makefiles and markdown, which it does not read, have their patterns here.
+
 A rejected hop is no evidence and builds nothing. Python 3 standard library only.
 """
 import os
 import re
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+import language_kit  # noqa: E402
 
 BODY_CAP = 800
 WINDOW = 20
@@ -20,29 +27,16 @@ NOTE_CAP = 80
 HOPS_SHOWN = 10
 MATCH_CAP = 6
 
-GO, PY, JS, SH, MAKE, MD = "go", "py", "js", "sh", "make", "md"
-EXT = {".go": GO, ".py": PY, ".js": JS, ".mjs": JS, ".cjs": JS, ".jsx": JS, ".ts": JS, ".tsx": JS, ".mts": JS,
-       ".sh": SH, ".bash": SH, ".zsh": SH, ".mk": MAKE, ".md": MD}
+MAKE, MD = "make", "md"
+KIT = "kit"  # code: language_kit says where its definitions stand
+EXT = {".mk": MAKE, ".md": MD}
 MAKEFILES = {"Makefile", "makefile", "GNUmakefile"}
 # (pattern, kind): the component's name is the pattern's last group.
 DEFS = {
-    GO: [(re.compile(r"^func\s+\([^)]*\)\s*([A-Za-z_]\w*)"), "method"),
-         (re.compile(r"^func\s+([A-Za-z_]\w*)"), "func"),
-         (re.compile(r"^type\s+([A-Za-z_]\w*)"), "type")],
-    PY: [(re.compile(r"^(\s*)(?:async\s+)?def\s+([A-Za-z_]\w*)"), "func"),
-         (re.compile(r"^(\s*)class\s+([A-Za-z_]\w*)"), "class")],
-    JS: [(re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)"), "func"),
-         (re.compile(r"^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s+)?"
-                     r"(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)"), "func"),
-         (re.compile(r"^\s*(?:export\s+)?(?:default\s+)?class\s+([A-Za-z_$][\w$]*)"), "class"),
-         (re.compile(r"^\s+(?:static\s+)?(?:async\s+)?(?!(?:if|for|while|switch|catch|return|function)\b)"
-                     r"([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{"), "func")],
-    SH: [(re.compile(r"^\s*(?:function\s+)?([A-Za-z_][\w:-]*)\s*\(\)"), "func"),
-         (re.compile(r"^\s*function\s+([A-Za-z_][\w:-]*)"), "func")],
     MAKE: [(re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_./%-]*)(?:\s+[A-Za-z0-9_./%-]+)*\s*::?(?!=)"), "target")],
     MD: [(re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$"), "section")],
 }
-COMMENT = {GO: "//", JS: "//", PY: "#", SH: "#", MAKE: "#"}
+COMMENT = {MAKE: "#"}
 ARROW = {"call": "→", "names": "⇢", "split": "⇉", "then": "·"}
 BACK = {"call": "←", "names": "⇠", "split": "⇇", "then": "·"}
 ORDER = {"split": 0, "call": 1, "names": 2, "then": 3}
@@ -58,10 +52,6 @@ class MapError(Exception):
 def lang(path):
     base = os.path.basename(path)
     return MAKE if base in MAKEFILES else EXT.get(os.path.splitext(base)[1].lower())
-
-
-def indent(line):
-    return len(line) - len(line.lstrip())
 
 
 def fences(lines):
@@ -85,13 +75,18 @@ def fences(lines):
 
 def enclosing(lines, i, lg, fenced, back=None):
     """(name, 0-based start line, kind) of the component holding line i; (None, None, "file") at file level. With
-    `back`, a component opening more than that many lines above i is not looked for: file level."""
+    `back`, a component opening more than that many lines above i is not looked for: file level. `fenced` is what
+    Builder.file_meta gives: a markdown file's fenced lines, a KIT file's definitions."""
+    stop = -1 if back is None else max(-1, i - back - 1)
+    if lg == KIT:
+        held = [one for one in fenced if stop < one.first <= i <= one.last]
+        if not held:
+            return None, None, "file"
+        one = max(held, key=lambda one: (one.first, -one.last))
+        return one.name[:60], one.first, "class" if one.kind == "type" else "func"
     defs = DEFS.get(lg)
     if not defs:
         return None, None, "file"
-    stop = -1 if back is None else max(-1, i - back - 1)
-    if lg == PY:
-        return py_enclosing(lines, i, stop)
     for j in range(i, stop, -1):
         if j in fenced:
             continue
@@ -100,52 +95,19 @@ def enclosing(lines, i, lg, fenced, back=None):
             m = rx.match(line)
             if m:
                 return m.groups()[-1].strip()[:60], j, kind
-        if j < i and (line.startswith("}") if lg in (GO, JS, SH) else
-                      lg == MAKE and line.strip() and not line.startswith(("\t", "#"))):
-            return None, None, "file"
-    return None, None, "file"
-
-
-def py_enclosing(lines, i, stop=-1):
-    """The nearest def or class indented less than line i (or on line i itself), above `stop`; file level past an
-    unindented statement."""
-    want = indent(lines[i]) if lines[i].strip() else None
-    for j in range(i, stop, -1):
-        s = lines[j]
-        if not s.strip():
-            continue
-        for rx, kind in DEFS[PY]:
-            m = rx.match(s)
-            if m and (j == i or want is None or len(m.group(1)) < want):
-                return m.group(2), j, kind
-        if j < i and indent(s) == 0 and not s.startswith(("#", "@", ")", "]", "}")):
-            return None, None, "file"
-        if j == i and want == 0:
+        if j < i and lg == MAKE and line.strip() and not line.startswith(("\t", "#")):
             return None, None, "file"
     return None, None, "file"
 
 
 def extent(lines, start, lg, fenced):
     """The lines of the component opening at start: to its closing brace, its dedent, its next sibling heading or
-    target — at most BODY_CAP lines."""
+    target (a KIT file: to the last line its kit gives) — at most BODY_CAP lines."""
     end = min(len(lines), start + BODY_CAP)
+    if lg == KIT:
+        return lines[start:min(end, min(one.last for one in fenced if one.first == start) + 1)]
     head = lines[start]
-    if lg in (GO, JS, SH):
-        if "{" in head and head.count("{") == head.count("}"):
-            return lines[start:start + 1]
-        if lg == GO and head.startswith("type ") and "{" not in head:
-            return lines[start:start + 1]
-        at = indent(head)
-        for k in range(start + 1, end):
-            if indent(lines[k]) == at and lines[k].lstrip().startswith("}"):
-                return lines[start:k + 1]
-    elif lg == PY:
-        at = indent(head)
-        for k in range(start + 1, end):
-            s = lines[k]
-            if s.strip() and indent(s) <= at and not s.lstrip().startswith("#"):
-                return lines[start:k]
-    elif lg == MAKE:
+    if lg == MAKE:
         for k in range(start + 1, end):
             if lines[k].strip() and not lines[k].startswith("\t"):
                 return lines[start:k]
@@ -164,20 +126,21 @@ def code(lines, lg):
 
 
 def call_shape(c, caller):
-    """The pattern that finds component c called from caller's body. A Go function is called bare inside its own
-    package and as `pkg.Name(` from another, so a same-named method call (`cmd.Run()`) is no call to it."""
+    """The pattern that finds component c called from caller's body. A shell function is called as a command word. A Go
+    function is called bare inside its own package and as `pkg.Name(` from another, so a same-named method call
+    (`cmd.Run()`) is no call to it."""
     n, lg = re.escape(c["name"]), c["_lang"]
-    if c["kind"] in ("type", "class"):
+    if c["kind"] == "class":
         return re.compile(rf"(?<![\w$]){n}(?![\w$])")
-    if lg == GO and c["kind"] == "func":
+    if c["_tongue"] == "Go" and c["kind"] == "func" and not c["_method"]:
         here = os.path.dirname(c["file"])
         if os.path.dirname(caller["file"]) == here:
             return re.compile(rf"(?<![\w.$]){n}\s*\(")
         return re.compile(rf"(?<![\w$]){re.escape(os.path.basename(here))}\.{n}\s*\(")
-    if lg in (GO, PY, JS):
-        return re.compile(rf"(?<![\w$]){n}\s*\(")
-    if lg == SH:
+    if c["_tongue"] == "Shell":
         return re.compile(rf"(?:^|[\s;&|(`{{]){n}(?=$|[\s;&|)`])", re.M)
+    if lg == KIT:
+        return re.compile(rf"(?<![\w$]){n}\s*\(")
     if lg == MAKE:
         return re.compile(rf"(?:\bmake\b|\$[({{]MAKE[)}}])[^\n]*?(?<![\w./-]){n}(?![\w./-])"
                           rf"|^[\w./%-]+[^:=\n]*::?[^=\n]*?(?<![\w./-]){n}(?![\w./-])", re.M)
@@ -187,6 +150,7 @@ def call_shape(c, caller):
 class Builder:
     def __init__(self, run, root, names, nodes, files):
         self.files, self.root = files, root
+        self.languages = language_kit.of(root)
         self.rank = {name: i for i, name in enumerate(names)}
         self.g = {"run": run, "root": root, "rank": self.rank, "components": {}, "edges": {}, "threads": {}}
         self.meta, self.bodies, self.splits, self.back = {}, {}, [], {}
@@ -202,7 +166,13 @@ class Builder:
         if key not in self.meta:
             lines = self.files.lines(key) or []
             lg = lang(key)
-            self.meta[key] = (lines, lg, fences(lines) if lg == MD else set())
+            marks = fences(lines) if lg == MD else set()
+            if lg is None and self.languages.is_code(key):
+                lg = KIT
+                marks = [one for one in self.languages.definitions(key, lines) if one.kind != "value"]
+                comments = self.languages.comments(key, lines)
+                lines = ["" if at in comments else line for at, line in enumerate(lines)]
+            self.meta[key] = (lines, lg, marks)
             # a file the kit searches only near an address: no component is looked for further up than one body
             self.back[key] = BODY_CAP if self.files.reach(key) else None
         return self.meta[key]
@@ -217,10 +187,13 @@ class Builder:
         cid = f"{rel}::{name}" if name else rel
         comps = self.g["components"]
         if cid not in comps and make:
+            kit = self.languages.kit(key)
             comps[cid] = {"id": cid, "file": rel, "name": name, "kind": kind,
                           "line": start + 1 if start is not None else None,
                           "end": start + len(extent(lines, start, lg, fenced)) if start is not None else None,
-                          "hops": set(), "threads": set(), "ends": [], "_key": key, "_lang": lg, "_start": start}
+                          "hops": set(), "threads": set(), "ends": [], "_key": key, "_lang": lg, "_start": start,
+                          "_tongue": kit.language if kit else None,
+                          "_method": start is not None and lines[start].startswith("func (")}
         return comps.get(cid)
 
     def body(self, c, line):
@@ -367,6 +340,8 @@ def text(g, show_all=False):
                 out.append(f"    {ARROW[e['kind']]} {e['to']}" + (f" — {e['note']}" if e["note"] else ""))
             for end in c["ends"]:
                 out.append(f"    ■ {end['kind']}" + (f" — {end['note']}" if end["note"] else ""))
+    if any(c["_lang"] == KIT for c in g["components"].values()):
+        out += ["", *language_kit.of(g["root"]).notes()]
     return "\n".join(out) + "\n"
 
 

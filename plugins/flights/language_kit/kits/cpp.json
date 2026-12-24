@@ -1,0 +1,139 @@
+{
+ "language": "C++",
+ "endings": [
+  ".cc",
+  ".cpp",
+  ".cxx",
+  ".hh",
+  ".hpp",
+  ".hxx",
+  ".h"
+ ],
+ "comments": [
+  "//(?:[^\\n]*\\\\\\n)*[^\\n]*",
+  "/\\*[\\s\\S]*?\\*/",
+  "#[ \\t]*(?:include|if|ifdef|ifndef|elif|else|endif|pragma|undef|error|warning|line)\\b(?:[^\\n]*\\\\\\n)*[^\\n]*"
+ ],
+ "strings": [
+  "R\\\"\\([\\s\\S]*?\\)\\\"",
+  "R\\\"---\\([\\s\\S]*?\\)---\\\"",
+  "R\\\"[A-Za-z_]+\\([\\s\\S]*?\\)[A-Za-z_]+\\\"",
+  "\\\"[^\\\"\\\\\\n]*(?:\\\\[\\s\\S][^\\\"\\\\\\n]*)*\\\"",
+  "'(?<![0-9a-fA-F]')(?:\\\\[^'\\n]+|[^'\\\\\\n])'"
+ ],
+ "definitions": [
+  {
+   "kind": "function",
+   "pattern": "# ?define (?P<name>\\w+)\\("
+  },
+  {
+   "kind": "value",
+   "pattern": "# ?define (?P<name>\\w+) (?=[\\w\\\"(\\-'{])"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:inline )?namespace (?:\\w+::)*(?P<name>\\w+)(?= ?[{=])"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:template ?<(?:(?!> ?template ?<).)*?> ?)*(?:typedef )?(?:class|struct|union)(?: (?:[A-Z_][A-Z0-9_]*(?: ?\\(\\))?|\\[\\[?\\]?\\]|alignas ?\\(\\)|__\\w+(?: ?\\(\\))?))* (?:\\w+(?:<[^;{}]*>)?::)*(?P<name>\\w+)(?: ?<[^;{}]*>)?(?: final\\b)?(?= ?\\{| ?:(?!:))"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:typedef )?enum(?: class| struct)?(?: (?:[A-Z_][A-Z0-9_]*(?: ?\\(\\))?|\\[\\[?\\]?\\]|alignas ?\\(\\)|__\\w+(?: ?\\(\\))?))* (?:\\w+::)*(?P<name>\\w+)(?= ?\\{| ?: ?[\\w: ]+?\\{)"
+  },
+  {
+   "kind": "type",
+   "pattern": "typedef (?:struct|union|enum)(?: \\w+)? ?\\{\\} ?\\*?(?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:template ?<(?:(?!> ?template ?<).)*?> ?)*using (?P<name>\\w+)(?: ?\\[\\[?\\]?\\])? ?="
+  },
+  {
+   "kind": "type",
+   "pattern": "typedef [^;{}()=]*?[ *&>](?P<name>\\w+)(?: ?\\[\\])* ?;"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:template ?<(?:(?!> ?template ?<).)*?> ?)*concept (?P<name>\\w+) ?="
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:template ?<(?:(?!> ?template ?<).)*?> ?)*(?:\\[\\] ?|__\\w+ ?\\(\\) ?|decltype ?\\(\\) ?|extern \\\"\\\" |(?!operator\\b)(?:::)?\\w+(?:::\\w+)*(?: ?<[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>(?:[^;{}<>]*>)*?(?:::\\w+)*)?(?: ?[*&]+(?: ?const\\b)? ?| ))+?(?:\\w+(?: ?<[^;{}()]*>)?::)*(?![A-Z][A-Z0-9]*_[A-Z0-9_]*\\b)(?P<name>operator ?(?:\\(\\)|\\[\\]|\\\"\\\" ?\\w+|(?:new|delete)(?: ?\\[\\])?|[-+*/%^&|~!=<>,]{1,3}|(?:::)?\\w[\\w:]*(?:<[^;{}()]*>)?(?: ?[*&]+)?)|~?\\w+)(?: ?<[^;{}()]*>)? ?\\(\\)(?: ?(?:const\\b|override\\b|final\\b|mutable\\b|noexcept\\b(?: ?\\(\\))?|throw ?\\(\\)|&|try\\b|[A-Z_][A-Z0-9_]+\\b(?: ?\\(\\))?|\\[\\[?\\]?\\]|->(?:(?!->|\\b(?:final|override)\\b)[^{};=])+?(?<! )(?= ?(?:\\{|;|=|override|final))))* ?(?:\\{\\}|:(?!:)[^;]*?\\{\\}|= ?(?:default|delete|0) ?;)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:template ?<(?:(?!> ?template ?<).)*?> ?)*(?:\\w+(?: ?<[^;{}()]*>)?::)+(?![A-Z][A-Z0-9]*_[A-Z0-9_]*\\b)(?P<name>operator ?(?:\\(\\)|\\[\\]|\\\"\\\" ?\\w+|(?:new|delete)(?: ?\\[\\])?|[-+*/%^&|~!=<>,]{1,3}|(?:::)?\\w[\\w:]*(?:<[^;{}()]*>)?(?: ?[*&]+)?)|~?\\w+)(?: ?<[^;{}()]*>)? ?\\(\\)(?: ?(?:const\\b|override\\b|final\\b|mutable\\b|noexcept\\b(?: ?\\(\\))?|throw ?\\(\\)|&|try\\b|[A-Z_][A-Z0-9_]+\\b(?: ?\\(\\))?|\\[\\[?\\]?\\]|->(?:(?!->|\\b(?:final|override)\\b)[^{};=])+?(?<! )(?= ?(?:\\{|;|=|override|final))))* ?(?:\\{\\}|:(?!:)[^;]*?\\{\\}|= ?(?:default|delete|0) ?;)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:template ?<(?:(?!> ?template ?<).)*?> ?)*(?![A-Z][A-Z0-9]*_[A-Z0-9_]*\\b)(?P<name>operator ?(?:\\(\\)|\\[\\]|\\\"\\\" ?\\w+|(?:new|delete)(?: ?\\[\\])?|[-+*/%^&|~!=<>,]{1,3}|(?:::)?\\w[\\w:]*(?:<[^;{}()]*>)?(?: ?[*&]+)?)|~?\\w+)(?: ?<[^;{}()]*>)? ?\\(\\)(?: ?(?:const\\b|override\\b|final\\b|mutable\\b|noexcept\\b(?: ?\\(\\))?|throw ?\\(\\)|&|try\\b|[A-Z_][A-Z0-9_]+\\b(?: ?\\(\\))?|\\[\\[?\\]?\\]|->(?:(?!->|\\b(?:final|override)\\b)[^{};=])+?(?<! )(?= ?(?:\\{|;|=|override|final))))* ?(?:\\{\\}|:(?!:)[^;]*?\\{\\}|= ?(?:default|delete|0) ?;)",
+   "inside": "\\b(?:class|struct|union)\\b(?![^{]*\\()[^;]*\\{$|\\b(?:class|struct)\\b[^;()]*(?:\\(\\)[^;()]*)?\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?P<name>\\w+)(?= ?[,=}]| ?$)",
+   "inside": "\\benum\\b[^;()]*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?!(?:friend|using|typedef|return|class|struct|union|enum|delete|goto|public|private|protected|template|namespace|operator) )(?:(?:static|mutable|constexpr|const|inline|volatile|extern|thread_local) )*(?:(?:struct|class|enum) (?=\\w+ ?[*&]))?(?:\\[\\] ?|__\\w+ ?\\(\\) ?|decltype ?\\(\\) ?|extern \\\"\\\" |(?!operator\\b)(?:::)?\\w+(?:::\\w+)*(?: ?<[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>(?:[^;{}<>]*>)*?(?:::\\w+)*)?(?: ?[*&]+(?: ?const\\b)? ?| ))+?(?P<name>\\w+)(?: ?\\[\\])*(?: ?[A-Z_][A-Z0-9_]+ ?\\(\\))*(?: ?: ?\\d+)? ?(?:;|=(?!=)|\\{\\} ?;)",
+   "inside": "\\b(?:class|struct|union)\\b(?![^{]*\\()[^;]*\\{$|\\b(?:class|struct)\\b[^;()]*(?:\\(\\)[^;()]*)?\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?!(?:friend|using|typedef|return|class|struct|union|enum|delete|goto|public|private|protected|template|namespace|operator) )(?:(?:static|mutable|constexpr|const|inline|volatile|extern|thread_local) )*(?:(?:struct|class|enum) (?=\\w+ ?[*&]))?(?:\\[\\] ?|__\\w+ ?\\(\\) ?|decltype ?\\(\\) ?|extern \\\"\\\" |(?!operator\\b)(?:::)?\\w+(?:::\\w+)*(?: ?<[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:<(?!<)(?!(?<= <)[ =])[^;{}<>-]*(?:(?:->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>|->?|(?<= )<[ =]|<<)[^;{}<>-]*)*>(?:[^;{}<>]*>)*?(?:::\\w+)*)?(?: ?[*&]+(?: ?const\\b)? ?| ))+?(?:\\w+::)*(?P<name>\\w+)(?: ?\\[\\])*(?: ?[A-Z_][A-Z0-9_]+ ?\\(\\))*(?: ?: ?\\d+)? ?(?:;|=(?!=)|\\{\\} ?;)",
+   "inside": "^$|^(?:inline )?namespace\\b[^;()]*\\{$"
+  }
+ ],
+ "outlined": [
+  "(?:TEST|TEST_F|TEST_P|TYPED_TEST|BENCHMARK)\\b"
+ ],
+ "above": [
+  "\\[\\[",
+  "template\\b"
+ ],
+ "control": [
+  "if",
+  "for",
+  "while",
+  "switch",
+  "catch",
+  "return",
+  "else",
+  "do",
+  "new",
+  "throw",
+  "case",
+  "goto",
+  "sizeof",
+  "delete",
+  "co_return",
+  "co_await",
+  "co_yield",
+  "static_assert",
+  "TEST",
+  "TEST_F",
+  "TEST_P",
+  "TYPED_TEST"
+ ],
+ "body": "bracket",
+ "joins": "deeper",
+ "tests": [
+  "(?:_test|_unittest|Test)\\.(?:cc|cpp|cxx|hh|hpp|hxx|h)$",
+  "(?:^|/)tests?/",
+  "(?:^|/)test_[^/]*$"
+ ],
+ "generated": {
+  "paths": [
+   "\\.pb\\.(?:cc|cpp|cxx|hh|hpp|hxx|h)$",
+   "(?:^|/)generated/"
+  ],
+  "heads": [
+   "Generated by .* DO NOT EDIT",
+   "Code generated .* DO NOT EDIT",
+   "@generated"
+  ]
+ }
+}

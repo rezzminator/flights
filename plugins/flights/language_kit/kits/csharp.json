@@ -1,0 +1,137 @@
+{
+ "language": "C#",
+ "endings": [
+  ".cs",
+  ".csx"
+ ],
+ "comments": [
+  "//[^\\n]*",
+  "/\\*[\\s\\S]*?\\*/",
+  "(?m:^[ \\t]*#[^\\n]*)"
+ ],
+ "strings": [
+  "\\$*\"\"\"\"[\\s\\S]*?\"\"\"\"",
+  "\\$*\"\"\"[\\s\\S]*?\"\"\"",
+  "(?:\\$@|@\\$|@)\"(?:[^\"]|\"\")*\"",
+  "\\$\"(?:[^\"\\\\\\n{]|\\\\.|\\{\\{|\\{(?:[^{}\"\\n]|\"(?:[^\"\\\\\\n]|\\\\.)*\")*\\})*\"",
+  "\"(?:[^\"\\\\\\n]|\\\\.)*\"",
+  "'(?:[^'\\\\\\n]|\\\\[^'\\n]+|\\\\')'"
+ ],
+ "definitions": [
+  {
+   "kind": "type",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:record struct|record class|class|interface|struct|enum|record) @?(?P<name>\\w+)"
+  },
+  {
+   "kind": "type",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*delegate (?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* @?(?P<name>\\w+) ?(?:<[^()]*?>)? ?\\(\\)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:static )?(?:implicit|explicit) operator (?:checked )?(?P<name>[\\w.]+)(?:<[^()]*?>)?\\??(?:\\[\\])? ?\\(\\)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )+(?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* (?:[\\w]+(?:<[^()]*?>)?\\.)*operator (?:checked )?(?P<name>[^\\s\\w(]+|true|false) ?\\(\\)"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* (?:[\\w]+(?:<[^()]*?>)?\\.)*(?P<name>this) ?\\[\\]",
+   "inside": "\\b(?:class|struct|record|interface) @?\\w+[^;=]*\\{$"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )+~?@?(?P<name>\\w+) ?\\(\\)(?= ?(?:: ?(?:base|this) ?\\(\\) ?)?(?:\\{\\}|=>|$))",
+   "inside": "\\b(?:class|struct|record|interface) @?\\w+[^;=]*\\{$"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:\\[\\] ?)*~?@?(?P<name>\\w+) ?\\(\\)(?= ?(?:: ?(?:base|this) ?\\(\\) ?)?(?:\\{\\}|=>|$))",
+   "inside": "\\b(?:class|struct|record|interface) @?\\w+[^;=]*\\{$"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* (?:[\\w]+(?:<[^()]*?>)?\\.)*@?(?P<name>\\w+) ?(?:<[^()]*?>)? ?\\(\\)(?= ?(?:where\\b[^;{}=]*)?(?:\\{\\}|=>|$))"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:abstract|extern|partial) (?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* @?(?P<name>\\w+) ?(?:<[^()]*?>)? ?\\(\\)"
+  },
+  {
+   "kind": "function",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* @?(?P<name>\\w+) ?(?:<[^()]*?>)? ?\\(\\)(?= ?(?:where\\b[^;{}=]*)?;)",
+   "inside": "\\binterface @?\\w+[^;=]*\\{$"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )+(?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* (?:[\\w]+(?:<[^()]*?>)?\\.)*@?(?P<name>\\w+)(?= ?(?:=(?!=)|;|,|\\{\\}))"
+  },
+  {
+   "kind": "value",
+   "pattern": "(?:\\[\\] ?)*(?:(?:public|private|protected|internal|file|static|readonly|sealed|abstract|virtual|override|async|extern|unsafe|new|partial|volatile|required|const|event|ref|fixed) )*(?:ref (?:readonly )?)?(?:\\(\\)|(?:global::)?[\\w.]+(?: ?<[^;={}]*?>)?)(?: ?\\?| ?\\*| ?\\[\\])* (?:[\\w]+(?:<[^()]*?>)?\\.)*@?(?P<name>\\w+)(?= ?(?:=(?!=)|;|,|\\{\\}|=>))",
+   "inside": "\\b(?:class|struct|record|interface) @?\\w+[^;=]*\\{$"
+  }
+ ],
+ "outlined": [],
+ "above": [
+  "\\["
+ ],
+ "control": [
+  "if",
+  "for",
+  "foreach",
+  "while",
+  "switch",
+  "catch",
+  "return",
+  "else",
+  "do",
+  "new",
+  "await",
+  "throw",
+  "case",
+  "typeof",
+  "yield",
+  "goto",
+  "try",
+  "finally",
+  "lock",
+  "using",
+  "when",
+  "from",
+  "select",
+  "let",
+  "join",
+  "orderby",
+  "where",
+  "_",
+  "in",
+  "is",
+  "as"
+ ],
+ "body": "bracket",
+ "joins": "deeper",
+ "continues": [
+  "where\\b"
+ ],
+ "tests": [
+  "(?:^|/)tests?/",
+  "(?:^|/)[^/]*[._]\\w*Tests?/",
+  "(?:^|/)[\\w.]*Tests?/",
+  "[a-z0-9]Tests?\\.cs$"
+ ],
+ "generated": {
+  "paths": [
+   "\\.g(?:\\.i)?\\.cs$",
+   "\\.[Dd]esigner\\.cs$",
+   "\\.generated\\.cs$",
+   "(?:^|/)obj/",
+   "ModelSnapshot\\.cs$"
+  ],
+  "heads": [
+   "<auto-?generated",
+   "@generated",
+   "Code generated .* DO NOT EDIT"
+  ]
+ }
+}
