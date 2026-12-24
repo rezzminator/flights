@@ -85,13 +85,14 @@ class WaitTest(unittest.TestCase):
 
     def test_the_answer_stays_under_20000_characters(self):
         lines = [f"{n:02}" + "x" * 298 + "\n" for n in range(15)]
-        logs = [self.log(f"{n}.log", "".join(lines), "0\n") for n in range(8)]
+        # A folder whose path is 18 characters wherever the tests run: a long temp path would fit fewer lines.
+        folder = tempfile.TemporaryDirectory(prefix="wait-", dir="/tmp")
+        self.addCleanup(folder.cleanup)
+        logs = [self.log(f"{folder.name}/{n}.log", "".join(lines), "0\n") for n in range(8)]
         ran = wait("1", *logs)
         # 8 logs of 15 full lines are 36,000 characters: every log keeps its head and the same, shorter tail.
         self.assert_answer(ran, "".join(f"ENDED {log} · exit 0 · 0 s ago\n" + "".join(lines[-8:]) for log in logs))
-        # A folder whose path is 18 characters wherever the tests run: each block is 48, and 414 of them fit.
-        folder = tempfile.TemporaryDirectory(prefix="wait-", dir="/tmp")
-        self.addCleanup(folder.cleanup)
+        # Each block is 48 characters, and 414 of them fit.
         many = wait("1", *[f"{folder.name}/no-such-{n:04}.log" for n in range(1000)])
         said = many.stdout.splitlines()
         self.assertEqual((many.returncode, len(said), said[0], said[-1]),
