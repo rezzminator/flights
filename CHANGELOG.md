@@ -2,7 +2,7 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
-## [Unreleased]
+## [3.0.0] — 2026-12-24
 
 - The tracer's map reads every programming language through its language kit (Makefiles and markdown keep their own patterns), and the codebase map every one but Python, JavaScript, TypeScript, Go, Rust and Ruby; a language without a kit is read by the general patterns.
 - Every flights tool takes a file path with a blank, brackets, `+`, `#` or letters beyond ASCII in it.

@@ -1,6 +1,6 @@
 {
   "name": "flights",
-  "version": "2.9.1",
+  "version": "3.0.0",
   "description": "Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, a tracer that answers questions from code, a read-only diff reviewer, /flights:spec and /flights:doctor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit",
   "license": "MIT",
   "author": {
