@@ -12,7 +12,7 @@ from flight_log import Reader, flights, price, read_meta, transcript
 from project_home import make
 
 from . import digest, find
-from .study import Fault, shorten, usd, write
+from .study import Fault, digest_path, shorten, usd, write
 
 ENOUGH = 5
 HELD_EVERY = 5
@@ -196,7 +196,7 @@ def run(root: str, since: tuple[int, str], most: int, agents: str, into: str | N
         one["requests"] = [[*request["tokens"], int(request["fast"]), request["model"], *seconds]
                            for request, seconds in zip(requests, digest.times(requests))]
         told = digest.text(requests, brief, bad, home, main)
-        write(os.path.join(folder, "digests", one["run"] + ".txt"), told)
+        write(digest_path(folder, one["run"]), told)
         if one["status"] == "picked":
             sizes.append((one["run"], len(told.encode("utf-8", "replace"))))
     groups = batches(sizes)

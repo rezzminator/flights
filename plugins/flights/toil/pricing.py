@@ -18,7 +18,7 @@ def priced(folder: str) -> dict:
     """{rows, gaps}: every row that holds, priced, and every gap by name."""
     rows, gaps = [], []
     for run, record in study.runs(folder).items():
-        stands = os.path.exists(os.path.join(folder, "rows", run + ".jsonl"))
+        stands = os.path.exists(study.rows_path(folder, run))
         if record["status"] == "held":
             if stands:
                 gaps.append(f"BAD {run}: it is held for cases, so its rows are not priced")

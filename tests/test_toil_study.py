@@ -22,7 +22,76 @@ class Study(ToilProject, unittest.TestCase):
     def good(self, run="run0xxxx", judgment="none"):
         self.rows(run, self.row(0, 0, self.quote, "all"), self.row(1, 2, "step 2 of run", judgment))
 
+    def batch(self, text, name="again.txt"):
+        path = os.path.join(self.study, "batches", name)
+        self.put(path, text)
+        return path
+
+    def listed(self, run, lines, state):
+        digest = os.path.join(self.study, "digests", run + ".txt")
+        rows = os.path.join(self.study, "rows", run + ".jsonl")
+        return f"{run} \u00b7 {digest} \u00b7 {lines} lines \u00b7 rows: {rows} \u00b7 {state}\n"
+
+    def test_batch_lists_its_runs_and_where_each_stands(self):
+        again = self.batch("run1xxxx\n\n   \nrun0xxxx  \t\nrun2xxxx\nrun1xxxx\n")
+        first = "3 runs in this batch, no other is yours\n"
+        self.assertFalse(os.path.exists(os.path.join(self.study, "rows")))
+        todo = first + "".join(self.listed(run, 11, "TO DO") for run in ("run1xxxx", "run0xxxx", "run2xxxx"))
+        self.assertEqual(self.toil("rows", again), (1, todo))
+        self.assertTrue(os.path.isdir(os.path.join(self.study, "rows")))
+        self.assertEqual(self.toil("rows", os.path.relpath(again)), (1, todo))
+        self.good("run0xxxx")
+        self.rows("run2xxxx", self.row(0, 2, "no such words anywhere"))
+        self.assertEqual(self.toil("rows", again), (1, first + self.listed("run1xxxx", 11, "TO DO")
+                                                    + self.listed("run0xxxx", 11, "OK 2") + self.listed("run2xxxx", 11, "BAD")))
+        self.good("run1xxxx")
+        self.good("run2xxxx")
+        self.assertEqual(self.toil("rows", again), (0, first + "".join(self.listed(run, 11, "OK 2") for run in ("run1xxxx", "run0xxxx", "run2xxxx"))))
+
+    def test_batch_says_what_it_cannot_offer_and_lists_the_rest(self):
+        again = self.batch("run0xxxx\nrun1xxxx\nrun4xxxx\n../run2xxxx\nrun3xxxx\n")
+        self.good("run0xxxx")
+        os.remove(os.path.join(self.study, "digests", "run0xxxx.txt"))
+        self.put(os.path.join(self.study, "digests", "run1xxxx.txt"), "3 requests\nhalf\n")
+        os.makedirs(os.path.join(self.study, "rows", "run3xxxx.jsonl"))
+        self.assertEqual(self.toil("rows", again), (1, "5 runs in this batch, no other is yours\n"
+            + self.listed("run0xxxx", "?", "digest of run0xxxx cannot be read: No such file or directory")
+            + self.listed("run1xxxx", 2, "digest of run1xxxx is cut short: 0 of 3 requests are there")
+            + self.listed("run4xxxx", 11, "run4xxxx is held for cases: no reader reads it")
+            + "../run2xxxx \u00b7 ../run2xxxx is no run of this study\n"
+            + self.listed("run3xxxx", 11, "rows of run3xxxx cannot be read: Is a directory")))
+
+    def test_rows_refuses_a_run_of_another_batch(self):
+        again = self.batch("run1xxxx\n")
+        self.rows("run0xxxx", self.row(0, 2, "no such words anywhere"))
+        path = os.path.join(self.study, "rows", "run0xxxx.jsonl")
+        before = self.read(path)
+        for run in ("run0xxxx", "run1xxx", "nobody12"):
+            with self.subTest(run=run):
+                self.assertEqual(self.toil("rows", again, run), (1, f"FAILED rows: {run} is not in again.txt: another reader's run, leave its digest and rows alone\n"))
+        self.assertEqual(self.read(path), before)
+
+    def test_rows_wants_a_batch_of_a_study(self):
+        outside = os.path.join(self.base, "again.txt")
+        self.put(outside, "run0xxxx\n")
+        beside = os.path.join(self.study, "again.txt")
+        self.put(beside, "run0xxxx\n")
+        lone = os.path.join(self.base, "batches", "again.txt")
+        self.put(lone, "run0xxxx\n")
+        absent = os.path.join(self.study, "batches", "99.txt")
+        empty = self.batch("", "empty.txt")
+        blank = self.batch("\n  \n\t\n", "blank.txt")
+        no_file = "is no file: BATCH is a file in a study's batches/ folder"
+        misplaced = "does not lie in a study's batches/ folder"
+        no_run = "is empty: it names no run"
+        for path, why in ((absent, no_file), (self.study, no_file), ("", no_file), (outside, misplaced), (beside, misplaced),
+                          (lone, misplaced), (empty, no_run), (blank, no_run)):
+            for run in ((), ("run0xxxx",)):
+                with self.subTest(path=path, run=run):
+                    self.assertEqual(self.toil("rows", path, *run), (1, f"FAILED rows: {path} {why}\n"))
+
     def test_rows(self):
+        batch = self.batch("run0xxxx\nrun4xxxx\n", "00.txt")
         for lines, want in (
                 (None, "FAILED rows: rows of run0xxxx cannot be read: No such file or directory\n"),
                 ([], "BAD no row holds requests 0, 1, 2\n"),
@@ -36,11 +105,11 @@ class Study(ToilProject, unittest.TestCase):
             with self.subTest(want=want):
                 if lines is not None:
                     self.rows("run0xxxx", *lines)
-                self.assertEqual(self.toil("rows", self.study, "run0xxxx"), (0 if want.startswith("OK") else 1, want))
-        self.assertEqual(self.toil("rows", self.study, "run4xxxx"), (1, "FAILED rows: run4xxxx is held for cases: no reader reads it\n"))
+                self.assertEqual(self.toil("rows", batch, "run0xxxx"), (0 if want.startswith("OK") else 1, want))
+        self.assertEqual(self.toil("rows", batch, "run4xxxx"), (1, "FAILED rows: run4xxxx is held for cases: no reader reads it\n"))
         path = os.path.join(self.study, "digests", "run0xxxx.txt")
         self.put(path, self.read(path).split("#2 ")[0])
-        self.assertEqual(self.toil("rows", self.study, "run0xxxx"), (1, "FAILED rows: digest of run0xxxx is cut short: 2 of 3 requests are there\n"))
+        self.assertEqual(self.toil("rows", batch, "run0xxxx"), (1, "FAILED rows: digest of run0xxxx is cut short: 2 of 3 requests are there\n"))
 
     def test_price(self):
         self.good()

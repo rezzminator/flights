@@ -3,7 +3,8 @@
   survey ROOT [--since 14d] [--runs 40] [--agents flights] [--into FOLDER]
                         find the project's sub-agent runs, pick the dear ones, write their digests and batches;
                         --agents is `flights`, `all` or agent types with commas between them
-  rows STUDY RUN        check a reader's rows/RUN.jsonl: BAD lines, else OK n
+  rows BATCH [RUN]      the runs of a study's batches/ file and where each stands; with RUN, one of them, check its
+                        rows/RUN.jsonl: BAD lines, else OK n
   price STUDY [--page N] [--totals]  every row with its dollars and seconds, into priced.json
   chores STUDY          check chores.json and print what each chore would save
   brief STUDY CHORE ROOT        the builder's brief for one chore
@@ -37,11 +38,13 @@ def span(text):
 def call():
     parser = argparse.ArgumentParser(prog="toil", usage=__doc__, add_help=False)
     verbs = parser.add_subparsers(dest="verb", required=True)
-    for verb, words in (("survey", ("root",)), ("rows", ("study", "run")), ("price", ("study",)), ("chores", ("study",)),
+    for verb, words in (("survey", ("root",)), ("rows", ("batch",)), ("price", ("study",)), ("chores", ("study",)),
                         ("brief", ("study", "chore", "root")), ("report", ("root",))):
         one = verbs.add_parser(verb, usage=__doc__, add_help=False)
         for word in words:
             one.add_argument(word)
+        if verb == "rows":
+            one.add_argument("run", nargs="?")
         if verb == "survey":
             one.add_argument("--since", type=span, default=span("14d"))
             one.add_argument("--runs", type=above_zero, default=40)
@@ -66,7 +69,7 @@ def main(argv):
             return survey.run(asked.root, asked.since, asked.runs, asked.agents, asked.into)
         if asked.verb == "rows":
             from toil import rows
-            return rows.run(asked.study, asked.run)
+            return rows.run(asked.batch, asked.run)
         if asked.verb == "price":
             from toil import pricing
             return pricing.run(asked.study, asked.page, asked.totals)

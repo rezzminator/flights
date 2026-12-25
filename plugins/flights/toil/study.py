@@ -60,9 +60,33 @@ def runs(folder: str) -> dict[str, dict]:
     return out
 
 
+def batch(path: str) -> tuple[str, list[str]]:
+    """(the study folder a batch file lies in, the runs it names, each once, in its order)."""
+    full = os.path.abspath(path)
+    if not os.path.isfile(full):
+        raise Fault(f"{path} is no file: BATCH is a file in a study's batches/ folder")
+    parent = os.path.dirname(full)
+    folder = os.path.dirname(parent)
+    if os.path.basename(parent) != "batches" or not os.path.isfile(os.path.join(folder, "runs.json")):
+        raise Fault(f"{path} does not lie in a study's batches/ folder")
+    with open(full, encoding="utf-8", errors="replace") as handle:
+        named = list(dict.fromkeys(line.rstrip() for line in handle.read().split("\n") if line.strip()))
+    if not named:
+        raise Fault(f"{path} is empty: it names no run")
+    return folder, named
+
+
+def digest_path(folder: str, run: str) -> str:
+    return os.path.join(folder, "digests", run + ".txt")
+
+
+def rows_path(folder: str, run: str) -> str:
+    return os.path.join(folder, "rows", run + ".jsonl")
+
+
 def digest(folder: str, run: str) -> tuple[str, int]:
     """A run's digest and how many requests it declares; a Fault when it cannot be read or is cut short."""
-    path = os.path.join(folder, "digests", run + ".txt")
+    path = digest_path(folder, run)
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             text = handle.read()
@@ -79,7 +103,7 @@ def digest(folder: str, run: str) -> tuple[str, int]:
 
 def rows(folder: str, run: str, count: int) -> tuple[list[tuple[int, dict]], list[str]]:
     """A run's rows as ([(line number, row)], faults); a row with a fault is left out. `count`: the run's requests."""
-    path = os.path.join(folder, "rows", run + ".jsonl")
+    path = rows_path(folder, run)
     try:
         with open(path, encoding="utf-8", errors="replace") as handle:
             lines = handle.read().split("\n")

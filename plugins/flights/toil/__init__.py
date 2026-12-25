@@ -6,7 +6,7 @@
 - `find.py`: the project's past sub-agent runs, under every account folder, each once
 - `survey.py`: `survey`, picking the runs, their digests and the readers' batches
 - `digest.py`: one run as numbered requests
-- `rows.py`: `rows`, a reader's rows checked against its digest
+- `rows.py`: `rows`, the runs of a reader's batch, and its rows checked against their digests
 - `pricing.py`: `price`, every row with its dollars and seconds
 - `chores.py`: `chores`, the judge's `chores.json` checked and each chore priced
 - `rebuild.py`: a run's bill rebuilt request by request, with stretches replaced by one call

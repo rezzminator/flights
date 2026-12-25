@@ -21,7 +21,7 @@ Input: $ARGUMENTS. ROOT is the project's main checkout, absolute; none given, th
 
 ## 2 Read
 
-One `flights-toil-reader` per batch file, all in one message, each prompt two lines: `STUDY: {path}` and `BATCH: {path}`. End your message; the returns arrive on their own. Every `NO ROWS` run, and every run of a reader that never returned, goes by name, one a line, into `STUDY/batches/again.txt`, for one fresh reader; wait for its return before § 3. A run without rows after that is left out and named in the reply.
+One `flights-toil-reader` per batch file, all in one message, each prompt one line: `BATCH: {path}`. End your message; the returns arrive on their own. `grep -H . STUDY/batches/*.txt` prints each batch's runs: a return that names any other run, or leaves one of them out, is a fault, given in the reply. Every `NO ROWS` run, and every run missing from its own reader's return or whose reader never returned, goes by name, one a line, into `STUDY/batches/again.txt`, for one fresh reader, its prompt and check the same; wait for its return before § 3. A run without rows after that is left out and named in the reply.
 
 ## 3 Price
 
@@ -69,6 +69,7 @@ DROPPED {name}: {the fault that stood after the second try, or the dispute no wi
 LEFT {chore}: {why no tool pays}
 CAUSE {what} · {what its rows cost} · {who can end it}
 NOT READ {runs left out, and why} | none
+FAULT {batch file}: {the runs its reader named beyond the batch, or left out} | none
 COST ${n} the readers, as the survey estimated, and {n} agents that judged, built, settled disputes and landed
 ```
 
