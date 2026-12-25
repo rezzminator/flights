@@ -60,7 +60,7 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | `flights:sub-tracer` | Haiku, effort low | spawned by the tracer: follows one thread of code and writes its hops |
 | `flights:reviewer` | Sonnet, effort medium | reviews a diff of any size and writes its report, fixing and running nothing: it judges what the `review` tool found |
 | `flights:kit-writer` | Sonnet, effort medium | teaches flights a language it has no kit for, see [Languages](#languages); spawned by the main chat alone |
-| `flights:toil-reader` | Sonnet, effort medium | spawned by `/flights:tailor`: reads a few past runs and writes down what each step did |
+| `flights:toil-reader` | Sonnet, effort medium | spawned by `/flights:tailor`, or by Professor's `agent-investigator` for a survey of its own: reads a few past runs and writes down what each step did |
 | `flights:toil-judge` | Opus, effort high | spawned by `/flights:tailor`: names the jobs behind those steps that a script could do, each with questions from the past and their true answers |
 
 | Command or skill | What it does |

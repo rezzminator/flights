@@ -1,9 +1,9 @@
 ---
 name: toil-reader
-description: 'TAILOR-ONLY Names past runs'' chores — one batch of a /flights:tailor study. Pass STUDY, the study folder, and BATCH, one of its batch files. /flights:tailor → here → flights:toil-judge. Returns a line per run: OK with its row count, or why it has no rows.'
+description: 'Names past runs'' chores — only for a caller holding a toil study: /flights:tailor, or Professor''s agent-investigator. Pass STUDY, the study folder, and BATCH, one of its batch files. /flights:tailor → here → flights:toil-judge. Returns a line per run: OK with its row count, or why it has no rows.'
 visibility:
   visible-to:
-    include: [main]
+    include: [main, agent-investigator]
 model: sonnet
 effort: medium
 tools: Read, Write, Bash, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask
