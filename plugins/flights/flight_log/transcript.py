@@ -164,7 +164,7 @@ def read(cache_dir: str, path: str) -> tuple[dict, OSError | None]:
 
 def requests(lines) -> tuple[list[dict], str, int]:
     """A transcript request by request, for a reading that needs each call with its result: (requests, the brief, the
-    lines that are not a JSON object). A request is {id, model, ms, end_ms, tokens [input, output, cache read, cache
+    lines that are not a JSON object or a request that cannot be read). A request is {id, model, ms, end_ms, tokens [input, output, cache read, cache
     write 5m, cache write 1h], fast, texts, calls: [{id, name, input, ms, end_ms (None without a result), result, error}]}.
     """
     out: list[dict] = []
@@ -182,6 +182,7 @@ def requests(lines) -> tuple[list[dict], str, int]:
             continue
         message, kind, ms = line.get("message"), line.get("type"), parse_ms(line.get("timestamp"))
         if not isinstance(message, dict) or ms is None:
+            bad += kind == "assistant"  # what it cost is left out, so it is counted
             continue
         content = message.get("content") if isinstance(message.get("content"), list) else []
         parts = [part for part in content if isinstance(part, dict)]
@@ -194,6 +195,7 @@ def requests(lines) -> tuple[list[dict], str, int]:
                     call.update(end_ms=ms, result=_text_of(part.get("content")), error=bool(part.get("is_error")))
         model = message.get("model")
         if kind != "assistant" or not isinstance(model, str) or model.startswith("<"):
+            bad += kind == "assistant" and not isinstance(model, str) and "usage" in message
             continue
         key = message.get("id") or f"line-{len(out)}"
         if key not in by_id:

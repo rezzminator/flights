@@ -28,8 +28,7 @@ def read(path, what, is_json=False):
         return raw
     except (OSError, ValueError, RecursionError) as error:
         raise Refused(f"{what} cannot be read: {getattr(error, 'strerror', None) or error}") from None
-def matching(root, pattern):
-    return sorted(filter(os.path.isfile, glob.glob(os.path.join(glob.escape(root), pattern), recursive=True)))
+def matching(root, pattern): return sorted(filter(os.path.isfile, glob.glob(os.path.join(glob.escape(root), pattern), recursive=True)))
 def main_checkout(root):
     """The plugin's project_home.main_checkout, kept here too: this file works where no plugin is."""
     try:
@@ -199,6 +198,7 @@ class Project:
             if wrong and wrong[0] != "UNCHECKED": raise Refused(f"its case {os.path.basename(path)} is not right here: {': '.join(wrong)}")
             seen += not wrong and not case.get("break") and case["exit"] < 2
         if not seen: raise Refused("none of its answering cases could be checked: this clone does not hold their commits")
+        if self.fingerprint(*self.proven(name)) != mark: raise Refused("what it rests on changed while its cases ran")
         self.keep(proof, "", "its proof, so its cases run again at each call,")
 
     def keep(self, path, text, what):
@@ -221,7 +221,7 @@ def main(args):
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         tool = read(os.path.join(project.tools, name, "tool.json"), "its tool.json", True)
-        project.hold(tool, name, project.fingerprint(*project.proven(name)))
+        tool, found = project.proven(name); project.hold(tool, name, project.fingerprint(tool, found))  # noqa: E702
         answer = project.ask(tool, name, args[1:], project.root, outer(project.root))
     except (Exception, KeyboardInterrupt) as error:
         answer = Answer(3, why=str(error) if isinstance(error, Refused) else f"the guard was stopped or broke: {type(error).__name__} {error}")

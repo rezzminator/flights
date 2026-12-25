@@ -9,7 +9,8 @@ from unittest import mock
 
 from tests import PLUGIN_DIR
 from tests.toil_project import ToilProject
-from toil import find, survey
+from flight_log import transcript
+from toil import digest, find, survey
 
 RUN = [(100000, 0, 1000)]  # $0.26 at Sonnet 5.6's rates
 PLAIN = "sub-agents of chats started outside the project are not looked for"
@@ -128,6 +129,23 @@ class Survey(ToilProject, unittest.TestCase):
             "#1 +1m40s thinks 100s, tools 0s, $0.045, context 110k",
             "  SAYS: step 1 of run0xxxxx",
         ]) + "\n")
+
+    def test_a_request_that_cannot_be_read_is_counted(self):
+        told = {"type": "assistant", "timestamp": "2026-12-01T00:00:00Z", "message": {"model": 7, "usage": {"input_tokens": 1}}}
+        lines = [json.dumps(told), json.dumps({"type": "assistant", "message": {"model": "m", "usage": {}}}), json.dumps({"type": "summary"})]
+        self.assertEqual(transcript.requests(lines), ([], "", 2))
+
+    def test_a_cut_brief_is_marked(self):
+        told = digest.text([], "x" * 2501, 0, "", "").split("\n")[2]
+        self.assertEqual(told, "THE BRIEF: " + "x" * 2500 + " …")
+
+    def test_a_folder_holding_part_of_a_study_is_not_surveyed_into(self):
+        for at in range(5):
+            self.agent(f"run{at}xxxxx", [(100000, 0, 1000)], start=at)
+        into = os.path.join(self.home, "part")
+        os.makedirs(os.path.join(into, "digests"))
+        code, out = self.toil("survey", self.root, "--into", into)[:2]
+        self.assertEqual((code, out.rstrip("\n").endswith("already holds a study, or a part of one"), os.listdir(into)), (1, True, ["digests"]), out)
 
     def test_entry_point(self):
         done = subprocess.run([sys.executable, "-I", "-B", os.path.join(PLUGIN_DIR, "toil"), "survey", self.root], capture_output=True,

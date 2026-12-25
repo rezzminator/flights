@@ -28,7 +28,7 @@ def strings(value):
 def secrets(held: list[dict], shown: list[dict]) -> set[str]:
     """The texts only held cases carry: their questions, their answers and made files. Short ones and flags say nothing."""
     def of(cases: list[dict]) -> set[str]:
-        return {line.strip() for case in cases for key in ("args", "says", "out", "made", "from")
+        return {line.strip() for case in cases for key in ("args", "says", "out", "never", "made", "from")
                 for text in strings(case.get(key)) for line in text.splitlines()
                 if len(line.strip()) >= 4 and not line.strip().startswith("-")}
 

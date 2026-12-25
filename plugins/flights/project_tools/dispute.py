@@ -46,8 +46,10 @@ def record(held_file, case, answer):
         return False
     file, _ = paths(held_file, case.raw)
     shown = [{"exit": code, "lines": lines} for code, lines in sorted(sides, key=lambda one: hashlib.sha256(repr(one).encode()).digest())]
-    with open(file, "w", encoding="utf-8") as handle:
-        json.dump({"question": {key: case.raw[key] for key in QUESTION if key in case.raw}, "answers": shown}, handle, indent=1, ensure_ascii=False)
+    from codebase_map.cache import write_file  # whole or not at all: half a dispute would stop every later proof
+
+    asked = {key: case.raw[key] for key in QUESTION if key in case.raw}
+    write_file(file, json.dumps({"question": asked, "answers": shown}, indent=1, ensure_ascii=False))
     return True
 
 
@@ -71,7 +73,10 @@ def verdict(project, text, raw, others):
     if raw.get("break"):
         if body(here) != body(whole):
             # What is spoiled is needed. A tool that did not say so is wrong; one that did may refuse or answer in part.
-            return {**raw, "exit": next((code for code, _ in others if code in (3, 4)), raw["exit"])}
+            code = next((code for code, _ in others if code in (3, 4)), raw["exit"])
+            # A refusal prints none of the lines the case expected of an answer.
+            gone = ("says", "out") if code == 3 != raw["exit"] else ()
+            return {**{key: value for key, value in raw.items() if key not in gone}, "exit": code}
     elif not fault({key: value for key, value in raw.items() if key != "out"}, here) and ("out" not in raw or body(here) == claimed(raw)):
         return raw
     if body(here) not in others:
@@ -79,20 +84,23 @@ def verdict(project, text, raw, others):
     code, lines = body(here)
     kept = {key: value for key, value in raw.items() if key not in ("out", "never", "break")}
     try:
-        return contract.case({**kept, "exit": code, "says": lines})
+        never = [text for text in raw.get("never", []) if not any(text in line for line in lines)]
+        return contract.case({**kept, "exit": code, "says": lines, **({"never": never} if never else {})})
     except Wrong as error:
         raise Unlooked(f"what it agrees with is no answer: {error.args[1]}") from None
 
 
 def settle(project, held_file, cases):
     """(the held cases as their witnesses leave them, [a note on each settled one], {its label})."""
-    known = {paths(held_file, one.raw)[0]: at for at, one in enumerate(cases)}
+    known = {}  # dispute file: every held case it is about, alike ones share it
+    for at, one in enumerate(cases):
+        known.setdefault(paths(held_file, one.raw)[0], []).append(at)
     cases, notes, settled = list(cases), [], set()
     for file in sorted(glob.glob(glob.escape(os.path.splitext(held_file)[0]) + ".disputed-*.json")):
         if file not in known:
             raise Unlooked(f"the held case disputed in {file} was changed or taken out of {held_file}: put it back")
-        at = known[file]
-        case, witness = cases[at], paths(held_file, cases[at].raw)[1]
+        case = cases[known[file][0]]
+        witness = paths(held_file, case.raw)[1]
         if not os.path.lexists(witness):
             continue
         try:
@@ -102,8 +110,9 @@ def settle(project, held_file, cases):
             raise Unlooked(f"{file} is not as prove wrote it") from None
         except (Refused, Wrong) as error:
             raise Unlooked(f"the witness {witness} settles nothing: {': '.join(map(str, error.args))}") from None
-        notes.append(f"SETTLED {case.label}: " + ("its witness agrees with the case" if raw == case.raw else
-                                                  "the case was wrong, it takes the answer its witness and the tool agree on"))
-        cases[at] = case._replace(raw=raw)
-        settled.add(case.label)
+        said = "its witness agrees with the case" if raw == case.raw else "the case was wrong, it takes the answer its witness and the tool agree on"
+        for at in known[file]:
+            notes.append(f"SETTLED {cases[at].label}: {said}")
+            settled.add(cases[at].label)
+            cases[at] = cases[at]._replace(raw=raw)
     return cases, notes, settled

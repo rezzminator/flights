@@ -61,7 +61,7 @@ def seen(folder, tree):
                     if os.path.basename(found[1]) in FAR:
                         far.add(os.path.basename(found[1]))
                 elif call in LOOKS and not re.search(r"= -1 ", line):
-                    if found := re.match(r"\w+\((?:(?:AT_FDCWD|[0-9]+)<(.*?)>, )?" + TEXT, line):
+                    if found := re.match(r"\w+\((?:(?:AT_FDCWD|[0-9]+)(?:<(.*?)>)?, )?" + TEXT, line):
                         if found[2]:
                             under(os.path.join(plain(found[1]) if found[1] else tree, plain(found[2])), looked)
     return read, looked, sorted(far)

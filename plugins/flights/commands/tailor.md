@@ -19,7 +19,7 @@ Input: $ARGUMENTS. ROOT is the project's main checkout, absolute; none given, th
 
 ## 2 Read
 
-One `flights:toil-reader` per batch file, all in one message, each prompt two lines: `STUDY: {path}` and `BATCH: {path}`. End your message; the returns arrive on their own. Every `NO ROWS` run, and every run of a reader that never returned, goes by name, one a line, into `STUDY/batches/again.txt`, for one fresh reader. A run without rows after that is left out and named in the reply.
+One `flights:toil-reader` per batch file, all in one message, each prompt two lines: `STUDY: {path}` and `BATCH: {path}`. End your message; the returns arrive on their own. Every `NO ROWS` run, and every run of a reader that never returned, goes by name, one a line, into `STUDY/batches/again.txt`, for one fresh reader; wait for its return before § 3. A run without rows after that is left out and named in the reply.
 
 ## 3 Price
 

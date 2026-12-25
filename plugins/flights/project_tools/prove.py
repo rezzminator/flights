@@ -190,11 +190,18 @@ def write(project, name, held, counts):
     from codebase_map.plugin_log import plugin_version
 
     folder = os.path.join(project.tools, name)
-    for raw in held:
-        at = next(at for at in range(1, 10_000) if not os.path.lexists(os.path.join(folder, "cases", f"held-{at}.json")))
-        write_file(os.path.join(folder, "cases", f"held-{at}.json"), json.dumps(raw, indent=1, ensure_ascii=False) + "\n")
-    proof = {"hash": project.files_hash(name), **counts, "date": time.strftime("%Y-%m-%d", time.gmtime()), "flights": plugin_version(dict(os.environ))}
-    write_file(os.path.join(folder, "proof.json"), json.dumps(proof, indent=1) + "\n")
+    stored = []
+    try:
+        for raw in held:
+            at = next(at for at in range(1, 10_000) if not os.path.lexists(os.path.join(folder, "cases", f"held-{at}.json")))
+            write_file(os.path.join(folder, "cases", f"held-{at}.json"), json.dumps(raw, indent=1, ensure_ascii=False) + "\n")
+            stored.append(os.path.join(folder, "cases", f"held-{at}.json"))
+        proof = {"hash": project.files_hash(name), **counts, "date": time.strftime("%Y-%m-%d", time.gmtime()), "flights": plugin_version(dict(os.environ))}
+        write_file(os.path.join(folder, "proof.json"), json.dumps(proof, indent=1) + "\n")
+    except BaseException:  # without its proof a held answer would lie where the builder reads
+        for path in stored:
+            os.unlink(path)
+        raise
 
 
 def prove(root, name, held_file=None):

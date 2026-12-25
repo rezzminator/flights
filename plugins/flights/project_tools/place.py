@@ -1,4 +1,5 @@
 """The guard's copy in a project: which one stands there, and the current one written."""
+import fcntl
 import os
 import re
 
@@ -44,6 +45,17 @@ def behind(root):
 
 def place(root):
     """(what was done, whether the current guard stands there)."""
+    folder = project_home.tracked(root)
+    os.makedirs(folder, exist_ok=True)
+    held = os.open(folder, os.O_RDONLY)  # one placing at a time: an older plugin must not write over a newer guard
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        return _place(root)
+    finally:
+        os.close(held)
+
+
+def _place(root):
     from codebase_map.cache import write_file
 
     path, text = standing(root)

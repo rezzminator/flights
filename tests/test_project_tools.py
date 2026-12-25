@@ -12,7 +12,7 @@ import time
 import unittest
 from unittest import mock
 
-from project_tools import contract, guard, hook, observe, place, prove
+from project_tools import cases, contract, dispute, guard, hook, observe, place, prove
 from tests import PLUGIN_DIR
 from tests.tool_project import MOODY, READER, SETTERS, Tools
 
@@ -176,9 +176,10 @@ class ProveTest(ToolCase):
                          'openat(AT_FDCWD</t>, "gone", O_RDONLY) = -1 ENOENT (No such file)\n'
                          'newfstatat(AT_FDCWD</t/d>, "seen", {st_mode=S_IFREG}, 0) = 0\n'
                          'access("plain", R_OK) = 0\n'
+                         'newfstatat(AT_FDCWD, "bare", {st_mode=S_IFREG}, 0) = 0\n'
                          'execve("/t/run.sh", ["run.sh"], 0x1 /* 2 vars */) = 0\n'
                          'connect(3<UNIX:[1]>, {sa_family=AF_UNIX, sun_path="/var/run/docker.sock"}, 23) = 0\n')
-        self.assertEqual(observe.seen(logs, "/t"), ({"bö", "run.sh"}, {"d/seen", "plain"}, ["docker"]))
+        self.assertEqual(observe.seen(logs, "/t"), ({"bö", "run.sh"}, {"bare", "d/seen", "plain"}, ["docker"]))
 
     def test_a_held_case_the_tool_answers_otherwise_waits_for_a_witness(self):
         repo = self.tools()
@@ -193,6 +194,49 @@ class ProveTest(ToolCase):
                          (2, waits + "NOT JUDGED: the tool or a held case is wrong, and nothing here says which: its witness decides\n", ""))
         self.assertEqual(sorted(os.listdir(os.path.join(repo.home, "tools", "setters"))), ["cases", "setters.py", "tool.json"], "no proof stands on")
         self.assertEqual(len(os.listdir(os.path.join(repo.home, "tools", "setters", "cases"))), 5)
+
+    def test_a_corrected_case_keeps_what_still_holds(self):
+        def answer(line):
+            return guard.Answer(0, f"{line}\nCOVERED 1 a\nUNREAD none\n".encode())
+
+        raw = {"from": "a1 #1", "made": {"a": ""}, "args": ["x"], "exit": 0, "says": ["wrong"], "never": ["_test.go", "other"]}
+        partial = {**raw, "exit": 4, "break": [{"remove": "a"}]}
+        rows = [("a refusal drops the lines expected of an answer", partial, [guard.Answer(3, why="refused"), answer("x"), answer("n")], [(3, [])],
+                 {key: value for key, value in partial.items() if key != "says"} | {"exit": 3}),
+                ("what is forbidden stays, but for what the answer holds", raw, [answer("x other"), answer("n")], [(0, ["x other"])],
+                 {**raw, "says": ["x other"], "never": ["_test.go"]})]
+        for what, case, answers, others, want in rows:
+            with self.subTest(what), mock.patch.object(dispute, "ask", side_effect=answers):
+                self.assertEqual(dispute.verdict(None, "witness", case, others), want)
+
+    def test_alike_held_cases_are_settled_together(self):
+        held = os.path.join(self.tools().folder, "held.json")
+        raw = {"from": "a1 #1", "made": {"a": ""}, "args": ["x"], "exit": 0, "says": ["wrong"]}
+        alike = [cases.Case(f"held case {at}", True, raw, True) for at in (1, 2)]
+        self.assertTrue(dispute.record(held, alike[0], guard.Answer(0, b"right\nCOVERED 1 a\nUNREAD none\n")))
+        with open(dispute.paths(held, raw)[1], "w", encoding="utf-8") as handle:
+            handle.write("witness")
+        with mock.patch.object(dispute, "verdict", return_value={**raw, "says": ["right"]}):
+            settled, _, labels = dispute.settle(None, held, alike)
+        self.assertEqual(([one.raw["says"] for one in settled], labels), ([["right"], ["right"]], {"held case 1", "held case 2"}))
+
+    def test_a_proof_that_cannot_be_written_leaves_no_held_case_behind(self):
+        from codebase_map import cache
+
+        repo = self.tools()
+        repo.setters()
+        written = cache.write_file
+
+        def full(path, text):
+            if path.endswith("proof.json"):
+                raise OSError("no space")
+            written(path, text)
+
+        folder = os.path.join(repo.home, "tools", "setters", "cases")
+        before = sorted(os.listdir(folder))
+        with mock.patch.object(cache, "write_file", side_effect=full), self.assertRaisesRegex(OSError, "no space"):
+            prove.write(guard.Project(repo.home), "setters", [HELD[0]], {})
+        self.assertEqual(sorted(os.listdir(folder)), before)
 
     def test_a_witness_tells_a_wrong_case_from_a_wrong_tool(self):
         right, by_hand = HELD[0], "grep -Hn \"^$1=\" *.conf | sed 's/:\\([0-9]*\\):.*/:\\1 sets '$1/"
@@ -300,6 +344,9 @@ class ProveTest(ToolCase):
             with self.subTest(key, value=value), self.assertRaises(guard.Refused) as caught:
                 contract.tool("ab", {**good, key: value})
             self.assertEqual(str(caught.exception).split('"')[1], key)
+        with self.assertRaises(guard.Wrong) as wrong:
+            contract.case({"from": "a1 #1", "args": [], "made": {"a": ""}})
+        self.assertEqual(wrong.exception.args[1].split('"')[1], "exit")
         for name in ("a", "a" * 33, "Ab", "1a", "a b"):
             with self.subTest(name), self.assertRaises(guard.Refused):
                 contract.tool(name, {**good, "use": name})
@@ -416,6 +463,18 @@ class GuardTest(ToolCase):
         self.assertEqual((code, out), (3, "REFUSED setters: its case host.json is not right here: exit: expected exit 0, came exit 3 (it covered nothing:"
                                           " COVERED 0 files): none | COVERED 0 files | UNREAD none\nBY HAND: grep -rn '^KEY=' etc\n"))
         self.assertEqual(repo.call("setters", "zone")[0], 0, "the old git's proof stands")
+
+    def test_a_proof_is_not_kept_for_files_that_changed_under_it(self):
+        repo = self.tools()
+        repo.setters()
+        repo.ready("setters")
+        with mock.patch.dict(os.environ, repo.env, clear=True):
+            project = guard.Project(repo.home)
+            tool, _ = project.proven("setters")
+            with self.assertRaises(guard.Refused) as caught:
+                project.hold(tool, "setters", "what stood before")
+        self.assertEqual(str(caught.exception), "what it rests on changed while its cases ran")
+        self.assertFalse(os.path.exists(os.path.join(project.state, "proofs", "setters-what stood before")))
 
     def test_what_the_guard_cannot_look_at_is_said(self):
         repo = self.tools()
@@ -556,6 +615,18 @@ class PlaceTest(ToolCase):
         self.assertEqual(repo.door("list", repo.root),
                          (0, f"0 tools in {repo.home}/tools\nGUARD: no guard stands at {path}: run `project_tools place`\n", ""))
         self.assertEqual([repo.door(*args)[0] for args in ((), ("prove", repo.root), ("list", repo.root + "x"), ("prove", repo.root, "a", "--hel", "b"))], [2] * 4)
+
+
+    def test_a_newer_guard_placed_meanwhile_is_not_written_over(self):
+        repo = self.tools()
+        path, now = os.path.join(repo.home, "run"), place.number(place.shipped())
+        text = place.shipped().decode("utf-8")
+        older, newer = (text.replace(f"# flights guard {now}\n", f"# flights guard {n}\n", 1) for n in (now - 1, now + 1))
+        repo.write({".flights/run": older})
+        with mock.patch.object(place.fcntl, "flock", side_effect=lambda *_: repo.write({".flights/run": newer})):
+            self.assertEqual(place.place(repo.root)[1], False)
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), newer)
 
 
 class HookTest(ToolCase):

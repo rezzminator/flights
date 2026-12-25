@@ -45,7 +45,7 @@ def case(raw):
             ("paths", texts(paths) and all(map(stays, paths)) and (paths or made), "is no list of paths, and nothing is \"made\""),
             ("at", not paths or isinstance(raw.get("at"), str) and COMMIT.fullmatch(raw["at"]), "is no commit's hash"),
             ("out", isinstance(raw.get("out", ""), str), "is no text"),
-            ("says", texts(says) and (says or raw.get("out") or broken or raw["exit"] > 1), "is no list of lines, and there is no \"out\""),
+            ("says", texts(says) and (says or raw.get("out") or broken or raw.get("exit") not in (0, 1)), "is no list of lines, and there is no \"out\""),
             ("never", texts(raw.get("never", [])), "is no list of texts"),
             ("break", isinstance(broken, list) and all(
                 isinstance(one, dict) and one and all(kind in SPOILS and isinstance(what, str) and (COMMAND.fullmatch(what) if kind == "hide" else stays(what))

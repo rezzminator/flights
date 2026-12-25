@@ -67,7 +67,8 @@ def totals(document: dict) -> list[str]:
     def share(part: float, whole: float) -> str:
         return f"{100 * part / whole:.0f}%" if whole else "0%"
 
-    out = [f"{len(rows)} rows, {study.usd(all_usd)}, {all_s / 60:.0f} min"]
+    unpriced = "+unpriced" if any(row["unpriced"] for row in rows) else ""
+    out = [f"{len(rows)} rows, {study.usd(all_usd)}{unpriced}, {all_s / 60:.0f} min"]
     for label, key, order in (("judgment", "judgment", study.JUDGMENTS), ("agent", "type", None)):
         groups = defaultdict(list)
         for row in rows:

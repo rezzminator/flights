@@ -49,7 +49,9 @@ def runs(folder: str) -> dict[str, dict]:
     """{run name: its record} of the study's runs that were picked, the held ones with them."""
     held = load_json(os.path.join(folder, "runs.json"), dict)
     out = {}
-    for one in held.get("runs") or []:
+    if not isinstance(held.get("runs"), list):
+        raise Fault(f"{folder}/runs.json holds no list of runs")
+    for one in held["runs"]:
         if one.get("status") not in ("picked", "held"):
             continue
         if not NAME.fullmatch(str(one.get("run"))):

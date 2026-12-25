@@ -168,6 +168,10 @@ def run(root: str, since: tuple[int, str], most: int, agents: str, into: str | N
     folder = os.path.abspath(into) if into else os.path.join(make(root, "study"), time.strftime("%Y%m%d-%H%M"))
     if os.path.exists(os.path.join(folder, "runs.json")):
         raise Fault(f"{folder} already holds a study")
+    try:  # the folder is this survey's alone: one that ran here before, or runs now, leaves its digests in it
+        os.makedirs(os.path.join(folder, "digests"))
+    except FileExistsError:
+        raise Fault(f"{folder} already holds a study, or a part of one") from None
     name(runs)
     pick(runs, most)
     sizes, broken, unfinished = [], [], []

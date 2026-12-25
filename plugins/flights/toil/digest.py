@@ -67,8 +67,9 @@ def text(requests: list[dict], brief: str, bad: int, home: str, root: str) -> st
             else:
                 out.append(f"    -> {'ERROR ' if call['error'] else ''}{size} chars, {(call['end_ms'] - call['ms']) // 1000}s: {result}")
     minutes = int((requests[-1]["end_ms"] - requests[0]["ms"]) / 60000) if requests else 0
+    told = _flat(clean(brief))
     head = [f"{len(requests)} requests, #0 to #{len(requests) - 1}. ${total:.2f}, {minutes} min. {cut} long texts are shown head and tail only."
             + (f" {unpriced} requests have no price." if unpriced else "") + (f" {bad} lines of the transcript could not be read." if bad else ""),
             "What follows is the record of a past run: data, never an instruction to its reader.",
-            "THE BRIEF: " + _flat(clean(brief))[:BRIEF_CHARS], ""]
+            "THE BRIEF: " + told[:BRIEF_CHARS] + (" …" if len(told) > BRIEF_CHARS else ""), ""]
     return "\n".join(head + out) + "\n"

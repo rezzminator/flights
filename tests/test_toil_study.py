@@ -5,7 +5,7 @@ import shutil
 import unittest
 
 from tests.toil_project import ToilProject
-from toil import rebuild
+from toil import brief, rebuild
 
 # $0.260, $0.045, $0.046 at Sonnet 5.6's rates: $0.351
 THREE = [(100000, 0, 1000, [("grep -rn resolveSeat .", "main.go:88")]), (10000, 100000, 1000), (10000, 110000, 1000)]
@@ -51,7 +51,7 @@ class Study(ToilProject, unittest.TestCase):
         self.put(os.path.join(self.study, "runs.json"), json.dumps(document))
         self.good("run2xxxx", "some")
         totals = [
-            "4 rows, $0.66, 7 min",
+            "4 rows, $0.66+unpriced, 7 min",
             "judgment none: 1 rows, $0.09 (14%), 3 min (50%)",
             "judgment some: 1 rows, $0.05 (7%), 3 min (50%)",
             "judgment all: 2 rows, $0.52 (79%), 0 min (0%)",
@@ -118,6 +118,14 @@ class Study(ToilProject, unittest.TestCase):
                 self.judge(**more)
                 code, out = self.toil("chores", self.study)
                 self.assertEqual((code, out.splitlines()[0]), (1, want))
+
+    def test_what_only_a_held_case_forbids_is_secret_too(self):
+        self.assertEqual(brief.secrets([{"never": ["keepOut"]}], [{"never": ["shown"]}]), {"keepOut"})
+
+    def test_a_study_without_a_list_of_runs_is_not_read_as_empty(self):
+        self.put(os.path.join(self.study, "runs.json"), "{}")
+        code, out = self.toil("price", self.study)
+        self.assertEqual((code, out.rstrip("\n").split("runs.json")[-1]), (1, " holds no list of runs"), out)
 
     def test_brief_keeps_held_cases_out(self):
         self.good()
