@@ -1,10 +1,11 @@
 """Waits for commands started as `rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc`, `{log}` a name no earlier
 run used, or moved to Claude Code's background, whose log closes with `[exited with code N]`, then says how each one stands.
 
-    wait-4-min.py SECONDS AGE LOG...
+    wait-4-min.py SECONDS [AGE] LOG...
 
 Returns once every log has ended, at the latest SECONDS after the caller's message was sent, AGE seconds ago (`budget`);
-never less than 15 s from now, and 170 s when AGE is `unknown`; a log with no file at all is not waited for."""
+never less than 15 s from now, and 170 s when AGE is `unknown`; a log with no file at all is not waited for.
+AGE may be left out and is then `unknown`: a chat keeps the hook it loaded at its start, and an older one passes none."""
 import math
 import os
 import re
@@ -19,8 +20,8 @@ STALE = 2  # seconds a log may be newer than the exit code beside it
 LEAST = 15  # seconds waited however old the message is
 UNSEEN = 170  # seconds waited when the message's age is unknown
 NOTED = re.compile(rb"\[exited with code (-?\d{1,3})\]")  # the line closing a Claude Code background log
-USAGE = ("usage: wait-4-min.py SECONDS AGE LOG... (a positive number, the message's age in seconds or unknown, then "
-         "absolute log paths)")
+USAGE = ("usage: wait-4-min.py SECONDS [AGE] LOG... (a positive number, the message's age in seconds or unknown, then "
+         "absolute log paths; AGE may be left out, as by an older hook that an open chat still runs)")
 
 
 def budget(seconds, age):
@@ -142,6 +143,8 @@ def main(argv):
         seconds = float(argv[0])
     except (IndexError, ValueError):
         seconds = 0.0
+    if argv[1:] and os.path.isabs(argv[1]):  # the previous form, SECONDS LOG...
+        argv = [argv[0], "unknown", *argv[1:]]
     try:
         age = None if argv[1] == "unknown" else float(argv[1])
     except (IndexError, ValueError):

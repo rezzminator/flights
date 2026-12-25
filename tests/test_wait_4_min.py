@@ -11,7 +11,8 @@ import unittest
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[1] / "plugins/flights/skills/wait-4-min/wait-4-min.py"
-USAGE = "usage: wait-4-min.py SECONDS AGE LOG... (a positive number, the message's age in seconds or unknown, then absolute log paths)\n"
+USAGE = ("usage: wait-4-min.py SECONDS [AGE] LOG... (a positive number, the message's age in seconds or unknown, then absolute log paths; "
+         "AGE may be left out, as by an older hook that an open chat still runs)\n")
 
 
 def run(*args):
@@ -183,12 +184,34 @@ class WaitTest(unittest.TestCase):
         self.assert_answer(wait("1", folder, ended),
                            f"CANNOT READ {folder}: Is a directory\nENDED {ended} · exit 0 · 0 s ago\nfine\n")
 
+    def test_the_previous_form_leaves_the_age_out(self):
+        ended = self.log("ok.log", "fine\n", "0\n")
+        other = self.log("bad.log", "boom\n", "1\n")
+        running = self.log("run.log", "one\n", age=600)
+        passed, failed = f"ENDED {ended} · exit 0 · 0 s ago\nfine\n", f"ENDED {other} · exit 1 · 0 s ago\nboom\n"
+        still = f"RUNNING {running} · 1 lines, last grew 600 s ago\none\n"
+        capped = "WAIT CAPPED at {} s, not {}: when your message was sent is unknown\n"
+        for args, want in ((("240", ended), capped.format(170, 240) + passed),
+                           (("240", ended, other), capped.format(170, 240) + passed + failed),
+                           (("1", running), capped.format(1, 1) + still),
+                           (("1", ended, running, other), capped.format(1, 1) + passed + still + failed),
+                           (("1", "0", ended, running), passed + still),
+                           (("1", "unknown", running), capped.format(1, 1) + still)):
+            with self.subTest(args=args):
+                began = time.monotonic()
+                ran = run(*args)
+                took = time.monotonic() - began
+                self.assert_answer(ran, want)
+                if running in args:
+                    self.assertGreaterEqual(took, 1, f"a running log is waited for, waited {took}")
+
     def test_usage(self):
         ended = self.log("ok.log", "fine\n", "0\n")
         for args in ((), ("270",), ("270", "0"), ("270", "0", "relative.log"), ("270", "0", ended, "relative.log"),
                      ("0", "0", ended), ("-1", "0", ended), ("nan", "0", ended), ("inf", "0", ended),
                      ("soon", "0", ended), ("270", "-1", ended), ("270", "nan", ended), ("270", "", ended),
-                     ("270", ended)):
+                     ("270", "relative.log"), ("270", ended, "relative.log"), ("0", ended), ("-1", ended),
+                     ("nan", ended), ("inf", ended), ("soon", ended), ("", ended)):
             with self.subTest(args=args):
                 ran = run(*args)
                 self.assertEqual((ran.returncode, ran.stdout, ran.stderr), (2, "", USAGE))
