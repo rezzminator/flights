@@ -8,7 +8,7 @@ skill needs, and one line per role change or failure, logged. `main` is the entr
 
 - __main__.py: puts the package's parent on sys.path, which `python3 -I` leaves out, and calls main.
 - roles.py: the roles: the Codex home, the ownership marker, the atomic write, the sync and its line.
-- rules.py: the rules: AGENTS.md's compiled-rule labels, the frontmatter cut, the flights:{agent} → flights-{agent} rename.
+- rules.py: the rules in rules/: AGENTS.md's compiled-rule labels, the frontmatter cut, the flights:{agent} → flights-{agent} rename.
 
 The hook's JSON answer and the logging library are codebase_map's (hook.response, plugin_log), shared, not copied.
 """
@@ -53,7 +53,7 @@ def run(env: dict[str, str]) -> int:
     """The work of main; any raise is main's to answer."""
     root = env.get("PLUGIN_ROOT")
     if not root:
-        return 0  # not Codex: Claude Code links the rules itself and loads the agents from the plugin
+        return 0  # not Codex: Claude Code takes the rule from the open-flights tool and the agents from the plugin
     log = PluginLog(PLUGIN, plugin_version(env), log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
     try:
         payload = json.loads(sys.stdin.buffer.read())

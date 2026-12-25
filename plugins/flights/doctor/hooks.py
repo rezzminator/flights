@@ -1,4 +1,5 @@
-"""What the hooks need: python and git for the map, the map cache's state, and the rule links SessionStart makes."""
+"""What the hooks need: python and git for the map, the map cache's state, and the rule the
+`open-flights` tool carries, with any rule link an earlier version left."""
 
 import os
 import platform
@@ -8,7 +9,8 @@ from datetime import datetime, timezone
 
 from codebase_map import cache
 from codebase_map.command import Unavailable
-from rule_links import links
+from link_cleanup import links
+from open_flights import description
 
 from . import check_folder, say, stamp
 
@@ -59,52 +61,32 @@ def check_map_cache(env):
             else f"{directory}: no map cached yet")
 
 
-def check_rule_links(plugin_root, env):
-    try:
-        rules = os.path.join(links.config_dir(env), "rules")
-    except links.NotInstalled as error:
-        say("FAIL", "rule-links", f"{error}: the rules cannot be linked", "set CLAUDE_CONFIG_DIR or HOME")
+def check_rule(plugin_root):
+    """The build-and-land rule is readable and the `open-flights` description it makes is not cut."""
+    text, fault = description.compose(plugin_root)
+    if fault:
+        say("FAIL", "rule", f"{fault}: the chat has no build-and-land rule", "reinstall the flights plugin")
         return
+    size = description.length(text)
+    if size >= description.LIMIT:
+        say("FAIL", "rule", f"the open-flights description is {size} characters, {size - description.LIMIT + 1} too many:"
+            " Claude Code cuts it", f"shorten {os.path.join(plugin_root, description.RULE)}")
+    else:
+        say("ok", "rule", f"{description.RULE} readable, the open-flights description {size} of at most"
+            f" {description.LIMIT - 1} characters")
+
+
+def check_rule_links(env):
     try:
-        stems = links.shipped_stems(plugin_root)
-    except links.NotInstalled as error:
-        say("FAIL", "rule-links", str(error), "reinstall the flights plugin")
+        rules = links.rules_dir(env)
+        names = links.leftover(rules)
+    except links.NotRemoved as error:
+        say("WARN", "rule-links", f"{error}: leftover rule links were not looked for",
+            "set CLAUDE_CONFIG_DIR or HOME, and make the rules folder readable")
         return
-    try:
-        present = sorted(os.listdir(rules))
-    except FileNotFoundError:
-        present = []
-    except OSError as error:
-        say("WARN", "rule-links", f"could not read {rules}: {error.strerror}")
-        return
-    linked, missing, found = [], [], False
-    for stem in stems:
-        name = f"{links.PREFIX}{stem}.md"
-        path, want = os.path.join(rules, name), links.target(plugin_root, stem)
-        if os.path.islink(path):
-            target = os.readlink(path)
-            if target == want:
-                linked.append(name)
-            else:
-                say("WARN", "rule-links", f"{path} points at {target}, not this plugin's {want}",
-                    "start a new chat: its SessionStart re-points it")
-                found = True
-        elif os.path.lexists(path):
-            say("WARN", "rule-links", f"{path} is not a symlink, so its rule is not installed", f"move {path} aside")
-            found = True
-        else:
-            missing.append(name)
-    if missing:
-        say("WARN", "rule-links", f"{', '.join(missing)} not linked in {rules}", "start a new chat: its SessionStart links them")
-        found = True
-    for name in present:
-        stem = name[len(links.PREFIX):-3]
+    for name in names:
         path = os.path.join(rules, name)
-        if name.startswith(links.PREFIX) and name.endswith(".md") and stem not in stems and os.path.islink(path):
-            say("WARN", "rule-links", f"{path} links a rule this plugin no longer ships",
-                "start a new chat: its SessionStart removes it")
-            found = True
-    if not found:
-        say("ok", "rule-links", f"{', '.join(linked)} linked into {rules}")
-
-
+        say("WARN", "rule-links", f"{path} is a rule link an earlier version left",
+            f"start a new chat: its SessionStart removes it, or rm {path}")
+    if not names:
+        say("ok", "rule-links", f"no flights-*.md link in {rules}")

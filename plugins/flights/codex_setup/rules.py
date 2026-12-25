@@ -6,10 +6,11 @@ from __future__ import annotations
 import os
 import re
 
-# engine-sync's global rules fence in {codex home}/AGENTS.md labels each rule `<!-- rule: {rules dir}/{path} -->`;
-# on a Professor host the flights rules are linked as flights-{stem}.md there, so this label means Codex has it.
-COMPILED = "<!-- rule: [^\n]*/flights-{stem}\\.md -->"
-FRONTMATTER = re.compile(r"\A---\n.*?\n---\n+", re.S)
+from open_flights.description import FRONTMATTER
+
+# engine-sync's global rules fence in {codex home}/AGENTS.md labels each rule `<!-- rule: flights/rules/{stem}.md -->`;
+# a fence compiled while the rules were linked labels it `<!-- rule: {rules dir}/flights-{stem}.md -->`.
+COMPILED = "<!-- rule: (?:flights/rules/{stem}|[^\n]*/flights-{stem})\\.md -->"
 
 
 class Unreadable(Exception):

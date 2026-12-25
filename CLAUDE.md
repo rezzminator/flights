@@ -11,14 +11,16 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 - Codex manifest: what Codex reads instead of `plugins/flights/.claude-plugin/plugin.json`: no commands, skills from `plugins/flights/skills/` and `plugins/flights/codex/skills/`, the Codex hooks · `plugins/flights/.codex-plugin/plugin.json`
 - marketplace: this repository's own listing of its one plugin, named `professor` · `.claude-plugin/marketplace.json`
 - flights family: the `flights:*` agents, the `/flights:{spec|doctor}` commands and the `flights:{tracetree|trace-guide}` skills · `plugins/flights/agents/`, `plugins/flights/commands/`, `plugins/flights/skills/`
-- rules: the persona, testing and life-cycle rules the plugin ships · `plugins/flights/rules/`
-- rule links: the package linking each rule as `{config}/rules/flights-{stem}.md` (`{config}` = `$CLAUDE_CONFIG_DIR`, else `~/.claude`), owner of every `flights-*.md` symlink there and nothing else; a rule linked loads from the next chat · `plugins/flights/rule_links/`
-- hooks: the `SessionStart` and `SubagentStart` command hooks, both running the map package, `SessionStart` the rule links and the anonymous install count (`install_ping`) too; the map package answers a Claude Code sub-agent with nothing · `plugins/flights/hooks/hooks.json`
-- hooks module: the one module Claude Code takes from the plugin, registering `/flights` and the reading tools · `plugins/flights/hooks/flights.ts`
+- life-cycle rule: how work is built and landed, in Claude Code the description of `open-flights`, on Codex and OpenCode a rule engine-sync delivers from this folder · `plugins/flights/rules/life-cycle.md`
+- coding rule, testing rule: standing verbatim at the end of the definitions of the two foremen, the lander and the speccer, no other loop's · `plugins/flights/agent-rules/{persona|testing}.md` · copied in by `scripts/agent-rules.py`
+- open-flights: the tool whose description is the life-cycle rule, then what a call does; a call lists a repository's open worktrees; only the main chat and `flights:speccer` are offered it · `plugins/flights/open_flights/`, `plugins/flights/hooks/open-flights.ts`
+- link cleanup: the package removing the `flights-{stem}.md` symlinks to a `rules/{stem}.md` that earlier versions left in `{config}/rules/` (`{config}` = `$CLAUDE_CONFIG_DIR`, else `~/.claude`), never another link, file or folder of that name · `plugins/flights/link_cleanup/`
+- hooks: the `SessionStart` and `SubagentStart` command hooks, both running the map package, `SessionStart` the link cleanup and the anonymous install count (`install_ping`) too; the map package answers a Claude Code sub-agent with nothing · `plugins/flights/hooks/hooks.json`
+- hooks module: the one module Claude Code takes from the plugin, registering `/flights`, `open-flights` and the reading tools · `plugins/flights/hooks/flights.ts`
 - reading tools: Claude Code only — `scout`, a builder's opening read; `review`, a whole change read and its defects returned; `wait-4-min`, a wait for background commands; `ask.ts` holds what `scout` and `review` share, `show` is `scout`'s model-free print · `plugins/flights/hooks/{scout|review|wait-4-min|ask}.ts`, Python kits `plugins/flights/skills/{review|scout|show|wait-4-min}/`
 - Codex hooks: what Codex reads instead of the hooks, run with `PLUGIN_ROOT` set: the map package at `SessionStart` and `SubagentStart`, `codex_setup` at `SessionStart` · `plugins/flights/codex/hooks.json`
 - Codex render: a Codex role per agent and a Codex skill per command, never edited by hand · `plugins/flights/codex/agents/flights-{agent}.toml`, `plugins/flights/codex/skills/{command}/SKILL.md` · generated from `plugins/flights/agents/` and `plugins/flights/commands/` by `scripts/codex-render.sh` (engine-sync)
-- codex_setup: the Codex-only `SessionStart` package: installs the Codex render's roles into `$CODEX_HOME/agents` (else `~/.codex/agents`), owning only a role headed `# managed-by: flights`, and gives the rules as session context, each one the Codex home's `AGENTS.md` lacks; without `PLUGIN_ROOT`, which Claude Code never sets, it does nothing · `plugins/flights/codex_setup/`
+- codex_setup: the Codex-only `SessionStart` package: installs the Codex render's roles into `$CODEX_HOME/agents` (else `~/.codex/agents`), owning only a role headed `# managed-by: flights`, and gives the life-cycle rule as session context where the Codex home's `AGENTS.md` lacks it; without `PLUGIN_ROOT`, which Claude Code never sets, it does nothing · `plugins/flights/codex_setup/`
 - flights panel: the `/flights` full-screen panel listing every past flight on the machine, newest first, with its price (agents exact, main-chat share estimated), Enter for one flight's agents · `plugins/flights/flight_log/` (stdlib Python scan, pricing table `price.py`, views), `plugins/flights/hooks/flights-panel.ts`, `plugins/flights/hooks/flights-panel-surface.ts`
 - map package: the codebase map, stdlib-only Python; `__init__.py`'s menu names every other file · `plugins/flights/codebase_map/__init__.py`
 - map agent types: the sub-agent types that receive the map, the one list, Codex spellings alone (`flights-foreman`, `flights-foreman-sonnet`, `flights-lander`) · `plugins/flights/codebase_map/hook.py` (`MAP_AGENT_TYPES`)
@@ -47,8 +49,8 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 
 ## Local
 
-- Python 3.9 or later and git on `PATH`; a missing one fails the tests, never skips them.
-- Done gate, green before every commit: `make check` (the tests, `make validate` with the `claude` CLI, `make codex-check` with `engine-sync`), `scripts/release-check.sh`.
+- Python 3.9 or later, git and node 22.18 or later on `PATH`; a missing one fails the tests, never skips them.
+- Done gate, green before every commit: `make check` (the tests, `make validate` with the `claude` CLI, `make codex-check` with `engine-sync`, `make agent-rules-check`), `scripts/release-check.sh`.
 - Narrowest test: `python3 -B -m unittest tests.{file}.{Class}.{test}`.
 
 ## CI
@@ -68,10 +70,12 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 
 - A failure never reads as absence: a loop that should receive the map receives it or the unavailable line, Claude Code's main chat the kit notice too, and each reason is logged; only outside a git repository, or in one whose tracked source files name nothing (ponytail adds no map there either), does it receive no map.
 - No hook command blocks the session: each exits 0 on every path; the map package answers within `CAP_SECONDS` and finishes a slow build in the background.
-- The map package, the kit package, the rule links and `codex_setup` are stdlib Python only, run as `python3 -I -B`; each source file at most 240 lines, named in its `__init__.py`'s menu; a skill's kit (`skills/*/`) is stdlib Python too.
+- The map package, the kit package, `open_flights`, `link_cleanup` and `codex_setup` are stdlib Python only, run as `python3 -I -B`; each source file at most 240 lines, named in its `__init__.py`'s menu; a skill's kit (`skills/*/`) is stdlib Python too.
 - A pattern of a language goes into its language kit, not into a tool; the port keeps its own for Python, JavaScript, TypeScript, Go, Rust and Ruby.
 - A new shipped kit brings its row in `SHIPPED` (`tests/test_language_kit.py`) and takes its endings out of `plugins/flights/language_kit/languages.json`; an ending belongs to one shipped kit, `.h` to the C++ kit, which reads C headers too.
-- After adding, editing, renaming or removing a file in `plugins/flights/agents/` or `plugins/flights/commands/`, run `scripts/codex-render.sh`, else `make codex-check` fails on the stale Codex render; render with CI's `ENGINE_SYNC_REF` engine-sync when another version's render differs. A rule edit needs no render: `codex_setup` reads `plugins/flights/rules/` at each session start.
+- After adding, editing, renaming or removing a file in `plugins/flights/agents/` or `plugins/flights/commands/`, run `scripts/codex-render.sh`, else `make codex-check` fails on the stale Codex render; render with CI's `ENGINE_SYNC_REF` engine-sync when another version's render differs. An edit of the life-cycle rule needs none: `open-flights` and `codex_setup` read it at each session start.
+- After editing a file in `plugins/flights/agent-rules/`, run `scripts/agent-rules.py`, then the render, else `make agent-rules-check` fails; the copy between a definition's `agent-rules` markers is never edited by hand.
+- The life-cycle rule stays within 3,800 characters: Claude Code cuts a tool description at 4,096, and `open-flights` adds what a call does.
 - A new behaviour comes with a test in `tests/` watched failing first; a test asserts the whole output string.
 - A tracked dev file stays outside `plugins/flights/`.
 

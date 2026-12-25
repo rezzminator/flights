@@ -27,6 +27,19 @@ def epoch(text):
     return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
 
 
+def open_call():
+    sys.path.insert(0, PLUGIN_DIR)
+    try:
+        from open_flights.description import CALL
+    finally:
+        sys.path.remove(PLUGIN_DIR)
+    return CALL
+
+
+RULE_OK = ("ok rule: rules/life-cycle.md readable, the open-flights description "
+           f"{len('# rule') + 2 + len(open_call())} of at most 4095 characters")
+
+
 def row(ts, event, msg, level="error"):
     return json.dumps({"ts": ts, "plugin": "flights", "level": level, "event": event, "msg": msg, "where": "x.py#f"})
 
@@ -35,14 +48,14 @@ class DoctorTest(unittest.TestCase):
     def setUp(self):
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="flights-doctor-"))
         self.addCleanup(shutil.rmtree, self.root, True)
-        # A plugin root of the real code and two rules of its own, so the rule names are this fixture's.
+        # A plugin root of the real code and a rule of its own, so the description's size is this fixture's.
         self.plugin = os.path.join(self.root, "plugin")
         os.makedirs(os.path.join(self.plugin, "rules"))
-        for package in ("codebase_map", "rule_links", "doctor"):
+        for package in ("codebase_map", "link_cleanup", "open_flights", "doctor"):
             os.symlink(os.path.join(PLUGIN_DIR, package), os.path.join(self.plugin, package))
-        for stem in ("persona", "testing"):
-            with open(os.path.join(self.plugin, "rules", stem + ".md"), "w") as out:
-                out.write(f"# {stem}\n")
+        self.rule = os.path.join(self.plugin, "rules", "life-cycle.md")
+        with open(self.rule, "w") as out:
+            out.write("# rule\n")
         self.bin = os.path.join(self.root, "bin")
         os.makedirs(self.bin)
         os.symlink(sys.executable, os.path.join(self.bin, "python3"))
@@ -90,7 +103,7 @@ class DoctorTest(unittest.TestCase):
             self.assertRegex(line, GRAMMAR)
         return lines, done.stderr
 
-    def test_a_fresh_host_has_no_rows_no_map_and_no_links(self):
+    def test_a_fresh_host_has_no_rows_no_map_and_no_leftover_link(self):
         self.with_git()
         self.assertEqual(self.run_doctor("--since", SINCE), ([
             f"ok log-dir: {self.logs} absent: no rows yet",
@@ -101,8 +114,8 @@ class DoctorTest(unittest.TestCase):
             PYTHON,
             f"ok git: {self.bin}/git, the map builder's one prerequisite",
             f"ok map-cache: {self.cache} absent: no map built yet",
-            f"WARN rule-links: flights-persona.md, flights-testing.md not linked in {self.rules}"
-            " — fix: start a new chat: its SessionStart links them",
+            RULE_OK,
+            f"ok rule-links: no flights-*.md link in {self.rules}",
         ], ""))
 
     def test_rows_since_grouped_by_the_plugins_table(self):
@@ -114,6 +127,9 @@ class DoctorTest(unittest.TestCase):
             row("2026-11-30T13:00:00.000Z", "map-unavailable", "Codebase map unavailable: the directory /gone does not exist"),
             row("2026-11-30T14:00:00.500Z", "hook-threw", "internal error:\nKeyError"),
             row("2026-11-30T15:00:00.000Z", "mystery", "x" * 250),
+            row("2026-11-30T15:00:00.000Z", "roles-not-installed", "no role"),
+            row("2026-11-30T15:00:00.000Z", "agents-md-unread", "no agents"),
+            row("2026-11-30T15:00:00.000Z", "rules-not-given", "no rule"),
             "not json",
         ])
         self.write(os.path.join(self.logs, "warnings.jsonl"), [
@@ -133,7 +149,7 @@ class DoctorTest(unittest.TestCase):
         os.makedirs(self.rules)
         os.symlink("/elsewhere/rules/persona.md", os.path.join(self.rules, "flights-persona.md"))
         self.write(os.path.join(self.rules, "flights-testing.md"), ["mine"])
-        os.symlink(os.path.join(self.plugin, "rules", "old.md"), os.path.join(self.rules, "flights-old.md"))
+        os.symlink(self.rule, os.path.join(self.rules, "flights-life-cycle.md"))
         self.write(os.path.join(self.rules, "mine.md"), ["mine"])
         since = f"since {SINCE}, last"
         self.assertEqual(self.run_doctor("--since", SINCE), ([
@@ -141,9 +157,15 @@ class DoctorTest(unittest.TestCase):
             f"WARN errors: not counted: 1 line of {self.logs}/errors.jsonl holding no log row",
             f"WARN errors: 2 map-unavailable rows {since} 2026-11-30T13:00:00Z: Codebase map unavailable: the directory"
             f" /gone does not exist — fix: {MAP_FIX}",
+            f"WARN errors: 1 agents-md-unread rows {since} 2026-11-30T15:00:00Z: no agents — fix: the reason names the"
+            " cause: make the Codex home's AGENTS.md readable",
             f"FAIL errors: 1 hook-threw rows {since} 2026-11-30T14:00:00Z: internal error: KeyError — fix: a bug in the"
             " hook: report the traceback in errors.jsonl to the flights plugin",
             f"WARN errors: 1 mystery rows {since} 2026-11-30T15:00:00Z: {'x' * 200}",
+            f"WARN errors: 1 roles-not-installed rows {since} 2026-11-30T15:00:00Z: no role — fix: the reason names the"
+            " cause: make the Codex home writable, then start a session",
+            f"FAIL errors: 1 rules-not-given rows {since} 2026-11-30T15:00:00Z: no rule — fix: the reason names the cause:"
+            " reinstall the flights plugin",
             f"WARN warnings: 1 cache-prune-failed rows {since} 2026-11-30T15:00:00Z: pruning failed — fix: make the cache"
             " folder the row names writable; until then old cache files stay",
             f"ok warnings: 2 other warning rows since {SINCE}",
@@ -154,21 +176,41 @@ class DoctorTest(unittest.TestCase):
             "FAIL git: git is not on PATH: every loop is told its codebase map is unavailable — fix: install git or put"
             " it on PATH",
             f"ok map-cache: {self.cache}: 2 maps cached, the newest written 2026-11-30T16:00:00Z",
-            f"WARN rule-links: {self.rules}/flights-persona.md points at /elsewhere/rules/persona.md, not this plugin's"
-            f" {self.plugin}/rules/persona.md — fix: start a new chat: its SessionStart re-points it",
-            f"WARN rule-links: {self.rules}/flights-testing.md is not a symlink, so its rule is not installed — fix: move"
-            f" {self.rules}/flights-testing.md aside",
-            f"WARN rule-links: {self.rules}/flights-old.md links a rule this plugin no longer ships — fix: start a new"
-            " chat: its SessionStart removes it",
+            RULE_OK,
+            *(f"WARN rule-links: {self.rules}/flights-{stem}.md is a rule link an earlier version left — fix: start a new"
+              f" chat: its SessionStart removes it, or rm {self.rules}/flights-{stem}.md"
+              for stem in ("life-cycle", "persona")),
         ], ""))
+
+    def test_a_rule_that_is_missing_or_too_long_fails(self):
+        self.with_git()
+        room = 4095 - len(open_call()) - 2
+        rows = [
+            ("fits exactly", "x" * room,
+             "ok rule: rules/life-cycle.md readable, the open-flights description 4095 of at most 4095 characters"),
+            ("one too many", "x" * (room + 1),
+             "FAIL rule: the open-flights description is 4096 characters, 1 too many: Claude Code cuts it — fix: shorten"
+             f" {self.rule}"),
+            ("empty", "", f"FAIL rule: {self.rule} is empty: the chat has no build-and-land rule — fix: reinstall the"
+                          " flights plugin"),
+            ("missing", None, f"FAIL rule: {self.rule} cannot be read: No such file or directory: the chat has no"
+                              " build-and-land rule — fix: reinstall the flights plugin"),
+        ]
+        for name, text, want in rows:
+            with self.subTest(name):
+                if text is None:
+                    os.unlink(self.rule)
+                else:
+                    with open(self.rule, "w") as out:
+                        out.write(text)
+                lines, _ = self.run_doctor("--since", SINCE)
+                self.assertEqual([want], [line for line in lines if line.split(":")[0].endswith(" rule")])
 
     def test_a_file_where_a_folder_belongs_fails_and_is_never_read_as_empty(self):
         self.with_git()
         self.write(self.logs, ["a file"])
         self.write(self.cache, ["a file"])
-        os.makedirs(self.rules)
-        os.symlink(os.path.join(self.plugin, "rules", "persona.md"), os.path.join(self.rules, "flights-persona.md"))
-        os.symlink(os.path.join(self.plugin, "rules", "testing.md"), os.path.join(self.rules, "flights-testing.md"))
+        self.write(self.rules, ["a file"])
         unread = [f"could not read {self.logs}/{name}: Not a directory" for name in ("errors.jsonl.1", "errors.jsonl")]
         self.assertEqual(self.run_doctor("--since", SINCE), ([
             f"FAIL log-dir: {self.logs} is not a directory: every row is lost — fix: move {self.logs} aside",
@@ -181,7 +223,9 @@ class DoctorTest(unittest.TestCase):
             f"ok git: {self.bin}/git, the map builder's one prerequisite",
             f"FAIL map-cache: {self.cache} is not a directory: no map can be cached, so every loop is told its map is"
             f" still building — fix: move {self.cache} aside",
-            f"ok rule-links: flights-persona.md, flights-testing.md linked into {self.rules}",
+            RULE_OK,
+            f"WARN rule-links: could not read the rules folder {self.rules}: Not a directory: leftover rule links were not"
+            " looked for — fix: set CLAUDE_CONFIG_DIR or HOME, and make the rules folder readable",
         ], ""))
 
     def test_an_unset_path_finds_git_where_the_hook_would(self):
