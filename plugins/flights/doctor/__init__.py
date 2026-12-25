@@ -6,7 +6,8 @@ resolved by the code the hooks run (codebase_map.plugin_log, codebase_map.cache,
 link_cleanup.links), never a copy.
 
 - __init__.py: main, the shared base checks (log-dir, errors, warnings, lock, log-size), the line and the time.
-- hooks.py: what the hooks need: python, git, the map cache, the rule, the leftover rule links.
+- hooks.py: what the hooks need: python, git, the map cache, the rule, the leftover rule links; the guard of the current folder's
+  project, where it has one or tools.
 """
 
 import json
@@ -221,4 +222,5 @@ def main(argv, plugin_root):
     hooks.check_map_cache(env)
     hooks.check_rule(plugin_root)
     hooks.check_rule_links(env)
+    hooks.check_project_guard(os.getcwd())
     return 0

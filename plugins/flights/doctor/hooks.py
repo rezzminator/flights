@@ -11,6 +11,8 @@ from codebase_map import cache
 from codebase_map.command import Unavailable
 from link_cleanup import links
 from open_flights import description
+from project_home import tracked
+from project_tools import place
 
 from . import check_folder, say, stamp
 
@@ -90,3 +92,18 @@ def check_rule_links(env):
             f"start a new chat: its SessionStart removes it, or rm {path}")
     if not names:
         say("ok", "rule-links", f"no flights-*.md link in {rules}")
+
+
+def check_project_guard(folder):
+    """Silent in a project with neither a guard nor tools."""
+    home = tracked(folder)
+    if not any(os.path.lexists(os.path.join(home, name)) for name in ("run", "tools")):
+        return
+    try:
+        why = place.behind(folder)
+    except OSError as error:
+        why = f"{os.path.join(home, 'run')} could not be read: {error.strerror}"
+    if why:
+        say("WARN", "project-guard", why, f"python3 -I -B {os.path.dirname(place.SHIPPED)} place {folder}")
+    else:
+        say("ok", "project-guard", f"{os.path.join(home, 'run')} is the guard this plugin brings")

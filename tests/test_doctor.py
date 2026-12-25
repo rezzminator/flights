@@ -51,7 +51,7 @@ class DoctorTest(unittest.TestCase):
         # A plugin root of the real code and a rule of its own, so the description's size is this fixture's.
         self.plugin = os.path.join(self.root, "plugin")
         os.makedirs(os.path.join(self.plugin, "rules"))
-        for package in ("codebase_map", "link_cleanup", "open_flights", "doctor"):
+        for package in ("codebase_map", "link_cleanup", "open_flights", "doctor", "project_home", "project_tools"):
             os.symlink(os.path.join(PLUGIN_DIR, package), os.path.join(self.plugin, package))
         self.rule = os.path.join(self.plugin, "rules", "life-cycle.md")
         with open(self.rule, "w") as out:
@@ -91,10 +91,10 @@ class DoctorTest(unittest.TestCase):
                     found[path] = (info.st_size, info.st_mtime_ns, info.st_mode)
         return found
 
-    def run_doctor(self, *args, code=0):
+    def run_doctor(self, *args, code=0, cwd=None):
         before = self.snapshot()
         started = time.monotonic()
-        done = subprocess.run([DOCTOR, *args], env=self.env, capture_output=True, text=True, timeout=30)
+        done = subprocess.run([DOCTOR, *args], env=self.env, cwd=cwd, capture_output=True, text=True, timeout=30)
         self.assertLess(time.monotonic() - started, 20, "the contract's 20 s")
         self.assertEqual(code, done.returncode, done.stderr)
         self.assertEqual(before, self.snapshot(), "the doctor changed a file")
@@ -117,6 +117,27 @@ class DoctorTest(unittest.TestCase):
             RULE_OK,
             f"ok rule-links: no flights-*.md link in {self.rules}",
         ], ""))
+
+    def test_the_guard_of_the_project_it_is_run_in(self):
+        self.with_git()
+        guard = os.path.join(self.root, "project", ".flights", "run")
+        with open(os.path.join(PLUGIN_DIR, "project_tools", "guard.py")) as source:
+            text = source.read()
+        fix = f"— fix: python3 -I -B {os.path.join(self.plugin, 'project_tools')} place {self.root}/project"
+        number = re.search(r"^# flights guard ([0-9]+)$", text, re.M)[1]
+        rows = [(None, 0o644, f"WARN project-guard: no guard stands at {guard} {fix}"),
+                (text, 0o755, f"ok project-guard: {guard} is the guard this plugin brings"),
+                (text, 0o644, f"WARN project-guard: {guard} cannot be executed {fix}"),
+                (text.replace(f"guard {number}\n", "guard 0\n"), 0o755, f"WARN project-guard: {guard} is guard 0, this plugin brings {number} {fix}"),
+                (text + "#", 0o755, f"WARN project-guard: {guard} was edited by hand {fix}"),
+                ("mine", 0o755, f"WARN project-guard: {guard} is no flights guard {fix}")]
+        os.makedirs(os.path.join(os.path.dirname(guard), "tools"))
+        for held, mode, want in rows:
+            if held is not None:
+                with open(guard, "w") as out:
+                    out.write(held)
+                os.chmod(guard, mode)
+            self.assertEqual(self.run_doctor(cwd=os.path.join(self.root, "project"))[0][-1], want)
 
     def test_rows_since_grouped_by_the_plugins_table(self):
         self.write(os.path.join(self.logs, "errors.jsonl.1"), [

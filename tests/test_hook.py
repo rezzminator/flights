@@ -208,7 +208,7 @@ class HookTest(unittest.TestCase):
 
     def test_the_sub_agent_hook_starts_for_the_loops_that_receive_the_map_alone(self):
         with open(os.path.join(PLUGIN_DIR, "hooks", "hooks.json"), encoding="utf-8") as source:
-            entry, = json.load(source)["hooks"]["SubagentStart"]
+            entry, = [one for one in json.load(source)["hooks"]["SubagentStart"] if "codebase_map" in one["hooks"][0]["command"]]
         for agent_type in hook.MAP_AGENT_TYPES:
             self.assertIsNotNone(re.search(entry["matcher"], agent_type), agent_type)
         for agent_type in ("general-purpose", "flights:tracer", "flights:foreman", "flights:lander", "flights-foreman-haiku",
@@ -421,7 +421,7 @@ class HookTest(unittest.TestCase):
             ("a linked worktree names the main checkout", said(tree), f"{mapped}\n\n{notice}"),
             ("no map, the notice alone", said(bare), notice.replace(repo, bare)),
             ("a linked worktree of a checkout with .professor", said(own_tree),
-             notice.replace(repo, own).replace("/.flights/kit/", "/.professor/flights/kit/")),
+             notice.replace(repo, own).replace("/.flights/kit/", "/.professor/.flights/kit/")),
             ("Codex, which has no kit reader", said(repo, {**self.env, "PLUGIN_ROOT": PLUGIN_DIR}), mapped),
             ("a sub-agent", said(repo, agent_id="a1", agent_type="flights-lander"), mapped),
             ("nothing tracked", said(unborn), "Codebase map unavailable: the repository has no commit yet, and the map is kept per commit"),

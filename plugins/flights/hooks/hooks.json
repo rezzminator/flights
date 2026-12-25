@@ -40,6 +40,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^flights[:-](foreman|foreman-sonnet|lander)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/project_tools\" hook",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

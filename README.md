@@ -2,7 +2,7 @@
 
 # flights
 
-**Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, a kit writer, /flights:spec and /flights:doctor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit**
+**Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, a kit writer, /flights:spec, /flights:doctor and /flights:tailor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit**
 
 [![CI](https://github.com/rezzminator/flights/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/rezzminator/flights/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/version-3.0.0-blue)](./CHANGELOG.md)
@@ -10,7 +10,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [Project tools](#project-tools) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -60,11 +60,14 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | `flights:sub-tracer` | Haiku, effort low | spawned by the tracer: follows one thread of code and writes its hops |
 | `flights:reviewer` | Sonnet, effort medium | reviews a diff of any size and writes its report, fixing and running nothing: it judges what the `review` tool found |
 | `flights:kit-writer` | Sonnet, effort medium | teaches flights a language it has no kit for, see [Languages](#languages); spawned by the main chat alone |
+| `flights:toil-reader` | Sonnet, effort medium | spawned by `/flights:tailor`: reads a few past runs and writes down what each step did |
+| `flights:toil-judge` | Opus, effort high | spawned by `/flights:tailor`: names the jobs behind those steps that a script could do, each with questions from the past and their true answers |
 
 | Command or skill | What it does |
 | --- | --- |
 | `/flights:spec [work \| file]` | grills the request until nothing stays open; returns the `requirements.md` and `spec.md` paths, ready to build |
 | `/flights:doctor [session or agent id]` | measures a flight: landed lines per million input tokens, written and read per agent, the silent share, then where the reading went |
+| `/flights:tailor [ROOT] [--since D] \| report [ROOT]` | finds the small jobs this project's agents do by hand in every flight, prices them, and builds and proves a script for each that pays, see [Project tools](#project-tools); `report` prints what the tools saved |
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
@@ -92,9 +95,33 @@ flights knows a language by its kit: one JSON file of patterns saying where the 
 - **Kits shipped, 20.** C, C#, C++, Dart, Elixir, Go, Haskell, Java, JavaScript, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Shell, Swift, TypeScript (TSX too) and Zig. A `.h` file is read with the C++ kit.
 - **Any other language** is read with general patterns, and nothing stops: the tool's answer then carries a line `NO KIT {language}: …`, as definitions may be missing there. When such a language makes up a real share of a repository, Claude Code's main chat is told at its start, with the ask to spawn `flights:kit-writer` once before the next build.
 - **A new kit.** `flights:kit-writer` reads a fixed sample of the repository's files, lists their definitions by hand as an answer key, and writes the kit. A script scores the kit on files of the sample kept apart (on the whole sample when those hold too few definitions); it counts only at 95% of the types and functions found, 90% of them with the right last line, at most 5% wrong ones, and 95% of the test files told right. Under that bar the kit is not used.
-- **Where it goes.** `.professor/flights/kit/{language}.json` in a project that has a `.professor/` folder, else `.flights/kit/{language}.json`. The agent leaves it uncommitted; commit it and everybody on the project has it. A linked worktree also reads the one of its main checkout. A project's kit comes before a shipped one.
+- **Where it goes.** `.professor/.flights/kit/{language}.json` in a project that has a `.professor/` folder, else `.flights/kit/{language}.json`. The agent leaves it uncommitted; commit it and everybody on the project has it. A linked worktree also reads the one of its main checkout. A project's kit comes before a shipped one.
 - **A kit left out.** A project's kit that is unproven, unreadable or too slow is not used, and the answer names it: `KIT LEFT OUT {file}: {reason}.`
 - **By hand.** `python3 -I -B {plugin}/language_kit missing {repository}` names the languages with a real share of the repository and no kit; `python3 -I -B {plugin}/language_kit definitions {file}` prints what a file's definitions are read as.
+
+## Project tools
+
+`/flights:tailor` reads how this project's past agents really worked, names the small jobs they did by hand again and again (find every caller, say which assertion failed), prices each, and has a script built and proven for each one that pays for itself. The scripts belong to the project; the agents stay the ones flights ships.
+
+- **A script never fails silently.** "Found nothing" and "could not look" are two different answers. A tool ends with what it covered and what it could not read, and a script beside the tools, the guard, decides whether that counts as an answer: a tool that hangs, dies, floods, leaves a process behind or does not say what it covered is `REFUSED`, with the way to do the job by hand under it.
+- **Proven, not trusted.** A tool is used only once it answers questions from your project's own past correctly, some of which its builder never saw, and once more with one thing spoiled at a time: a command it needs gone, a file it depends on missing or empty, a file it reads unreadable. What it reads is watched with `strace`; where nothing can watch, as on macOS, which has no `strace`, every file of a case stands for one it read; a tool that works through `docker` or `ssh` is judged by the names in its code too. Both are said in an `UNOBSERVED` line, in the verdict (`PROVEN …, UNOBSERVED {n}`) and in the tool's `proof.json`. More than 4 files read alike are spoiled as representatives, printed as `GROUP`. A changed answer that still looks like one is `SILENT`, and the tool is not proven; so is a plan of more than 500 spoiled runs.
+- **A wrong question is told from a wrong tool.** Where a tool answers a held case otherwise than the case expects, either may be wrong: `prove` prints `DISPUTED`, proves nothing (exit 2) and writes the question with both answers, not saying whose each is, beside the held cases. A witness, a shell script working the answer out by hand in a file beside it, is then run by `prove` in the case's own files. It agrees with the case: the tool is wrong. It prints exactly the tool's answer: the case is corrected. Anything else, and a script that prints the same where there is nothing to look at, settles nothing. A disputed case that is changed or removed stops the proof.
+- **Proven here and now.** When a command or a file a tool rests on changes, its cases run again before it answers. A tool whose own files changed is refused until it is proven again.
+- **Run it.** `.professor/.flights/run` (`.flights/run` without a `.professor/` folder) lists the tools; `.professor/.flights/run NAME ARGS` asks one. It needs Python 3.9 and git, not flights: CI, Codex and people use the same file. Exit 0 answered, 1 answered and the answer is a red, 2 wrong use, 3 refused, 4 answered in part.
+- **Who is told.** `flights:foreman`, `flights:foreman-sonnet`, `flights:lander` and their Codex roles hear at their start which proven tools the project has, 12 at most.
+- **By hand.** `python3 -I -B {plugin}/project_tools prove {repository} {name}` judges a tool, `list {repository}` names each one with why it is left out, `place {repository}` writes or updates the guard.
+
+### What flights keeps in a project
+
+One folder, `.professor/.flights/` where the main checkout has a `.professor/` folder, else `.flights/`. Commit `kit/`, `run` and `tools/`; the folder's `.gitignore`, which flights writes, keeps everything else out of git.
+
+| Path | What it holds |
+| --- | --- |
+| `kit/` | the project's [language kits](#languages) |
+| `run`, `tools/{name}/` | the guard, and each project tool with its contract, its cases and its proof |
+| `flights/{flight}/` | `requirements.md`, `spec.md` and `review.md` of a flight |
+| `doctor/`, `study/` | the reports of `/flights:doctor`, the studies of `/flights:tailor` |
+| `state/` | the proofs that stand on this machine, and `uses.jsonl`, one row per use of a tool |
 
 ## The map
 
@@ -164,9 +191,9 @@ Claude Code has no plugin component for rules, so flights places each rule where
 
 ## Logs
 
-Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every map that could not be built (`map-unavailable`), every build that failed, every failed look for languages without a kit (`kits-unchecked`), every time a leftover rule link could not be removed (`rule-links-not-removed`), every `open-flights` rule that could not be read, registration refused or call that failed (`open-flights-rule-unread`, `open-flights-tool-refused`, `open-flights-failed`) and every flights panel scan or open that failed (`flight-log-scan-failed`, `flights-panel-scan-failed`, `flights-panel-open-failed`), `warnings.jsonl` for each cache prune that failed (`cache-prune-failed`) each time Claude Code refused the `/flights` command or a panel redraw (`flights-panel-command-refused`, `flights-panel-redraw-refused`) and each transcript the panel could not read or cache (`flight-log-transcript-unreadable`, `flight-log-cache-failed`), `info.jsonl` for each map still building or late (`map-late`), each look for languages without a kit that git answered too late (`kits-late`), each repository with no commit yet (`map-no-commit`) and each worktree whose changed folders could not be read (`flight-folders-unread`), `debug.jsonl` for each cache hit, miss, build and prune.
+Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every map that could not be built (`map-unavailable`), every build that failed, every failed look for languages without a kit (`kits-unchecked`), every hook that broke (`hook-threw`) or got no readable payload (`payload-unreadable`), every time a leftover rule link could not be removed (`rule-links-not-removed`), every `open-flights` rule that could not be read, registration refused or call that failed (`open-flights-rule-unread`, `open-flights-tool-refused`, `open-flights-failed`) and every flights panel scan or open that failed (`flight-log-scan-failed`, `flights-panel-scan-failed`, `flights-panel-open-failed`), `warnings.jsonl` for each project tool an agent is not told of (`tool-left-out`), each cache prune that failed (`cache-prune-failed`), each time Claude Code refused the `/flights` command or a panel redraw (`flights-panel-command-refused`, `flights-panel-redraw-refused`) and each transcript the panel could not read or cache (`flight-log-transcript-unreadable`, `flight-log-cache-failed`), `info.jsonl` for each map still building or late (`map-late`), each look for languages without a kit that git answered too late (`kits-late`), each repository with no commit yet (`map-no-commit`) and each worktree whose changed folders could not be read (`flight-folders-unread`), `debug.jsonl` for each cache hit, miss, build and prune.
 
-`plugins/flights/libexec/doctor [--since <RFC3339 UTC>]` checks the plugin's health, read-only: the log folder, the error and warning rows of the last 24 hours (or since the time given) by event, each level file's size, python3 and git, the map cache, the life-cycle rule (readable, and short enough for a tool description) and any leftover `flights-*.md` rule link. It prints one `ok`, `WARN` or `FAIL` line per check, each problem's fix after ` — fix: `, and exits 0 once it ran; Professor's `pfm doctor` runs it and folds its lines into its own report.
+`plugins/flights/libexec/doctor [--since <RFC3339 UTC>]` checks the plugin's health, read-only: the log folder, the error and warning rows of the last 24 hours (or since the time given) by event, each level file's size, python3 and git, the map cache, the life-cycle rule (readable, and short enough for a tool description) any leftover `flights-*.md` rule link and, run in a project with [project tools](#project-tools), whether its guard is the one this plugin brings. It prints one `ok`, `WARN` or `FAIL` line per check, each problem's fix after ` — fix: `, and exits 0 once it ran; Professor's `pfm doctor` runs it and folds its lines into its own report.
 
 ## Install count
 

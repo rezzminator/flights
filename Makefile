@@ -1,6 +1,6 @@
 # Every check ci.yml runs on a develop -> main pull request, run the same way
 # here first. The tests need python3 (3.9 or later), git and node
-# (22.18 or later, which runs TypeScript) on PATH; a missing one fails the run, never skips it. validate needs the claude CLI,
+# (22.18 or later, which runs TypeScript) on PATH, and strace on Linux; a missing one fails the run, never skips it. validate needs the claude CLI,
 # codex-check engine-sync (scripts/codex-render.sh renders the Codex files).
 MANIFEST := plugins/flights/.claude-plugin/plugin.json
 

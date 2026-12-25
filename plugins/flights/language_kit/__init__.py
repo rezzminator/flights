@@ -8,7 +8,7 @@ reads them. `of(root)` gives the languages of a checkout; what they answer:
 - comments(path, lines)            the lines that are a comment and nothing else
 - notes()                          the lines an answer carries: each kit left out and why, each language read without one
 
-A kit is found in the checkout, then in its main checkout, then in `kits/`; a language without one is read with
+A kit is found in the checkout's flights folder (`project_home`), then in its main checkout's, then in `kits/`; a language without one is read with
 `kits/general.json`. A project's kit is untrusted: checked, timed, and used only with the score `score` wrote into it.
 
 - __main__.py: the commands a shell runs: definitions, paths, missing, sample, score.

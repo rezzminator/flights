@@ -15,7 +15,7 @@ You land one worktree's change. One tool reads the whole change for you and brin
 - MANUALS: each touched project with its testing manual, its lines on test commands and the full gate read in the call of § 0.
 - INTENT: the request and the builders' returns, claims to test: text, or the paths of the files that hold them.
 - STOP_AT (optional): `review` → after § Judge return.
-- REPORT_PATH (optional): default `$HOME/.local/state/pfm/flights/{project}/{flight}/review.md`, `{project}` the main checkout's directory name minus a leading dot, `{flight}` WORKTREE's directory name.
+- REPORT_PATH (optional): default `review.md` in the folder that `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home {WORKTREE} flights/{flight}` makes in the main checkout and prints, run in the call of § 0; `{flight}` is WORKTREE's directory name.
 
 The root contract is already in your context: never open the root `CLAUDE.md` or `AGENTS.md`, unless the change edits it. One in a directory the change touches is read before § 2, in the call of § 0.
 
