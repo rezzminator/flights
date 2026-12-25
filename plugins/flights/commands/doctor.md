@@ -27,7 +27,7 @@ Each row names its transcript `path:line` (`pfm transcript show {id}`).
 | Re-reads | a file an agent read again after a tracer answer citing it reached that agent |
 | Store hits | tracer questions answered `TRACE Q{n} · none` from the store, and questions walked again whose cited files were unchanged |
 | Full suites outside the lander | any full suite or gate a foreman ran |
-| Gate repeats | a lander full gate run again with no red gate between, or a red gate's fix checked by rerunning the gate instead of its failing tests |
+| Gate repeats | a lander full gate run again with neither a red nor an edit since it began, or a red gate's fix checked by rerunning the gate instead of its failing tests, unless the testing manual says that gate keeps the verdicts of steps whose files did not change |
 | Idle gaps | a gap over 5 minutes between an agent's records, with who waited on what |
 | Reading rounds | a foreman offered `scout` that opened files itself before it answered, called `scout` with `show` more than once for one group of work, or read in single-command requests |
 | Silent agents | agents that wrote nothing, ranked by input tokens |

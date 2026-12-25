@@ -6,6 +6,9 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Changed
 
+- `review` puts only HIGH, MEDIUM and OPEN findings to its caller: LOW ones are counted in one line and stand in the report as `waived — LOW, not judged`.
+- `wait-4-min` ends 4 minutes after the calling agent's request went out, not after the call began (never under 15 s; 170 s after the call, and saying so, when that moment is unknown), so calls before it in the same message no longer push the next request past the 5-minute prompt cache; it also reads the `[exited with code N]` line closing a Claude Code background log.
+- `flights:lander` skips the separate affected-test run where the testing manual says the full gate keeps the verdicts of steps whose files did not change.
 - the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it. Beyond `commit` and `list` the script needs the project's committed `.claude/scripts/worktree.conf`, and refuses without it.
 
 ## [3.0.0] — 2026-12-24

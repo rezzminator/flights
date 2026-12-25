@@ -35,7 +35,7 @@ USAGE = """review.py: everything of a review that is no model call.
 plan WORKTREE BASE OUT [INTENT FILE…]  cuts the change into packs, prints the readers' asks
 settle OUT                             groups the readers' claims by place, prints one ask per file with the code that decides them
 again OUT                              the same for the claims that round left open, with the code their own words name
-report OUT [REPORT]                    prints what stands, for the lander; REPORT gets it with a status for each finding
+report OUT [REPORT]                    prints what stands, for the lander; REPORT gets it with a status for each finding, LOW ones counted and waived
 mark REPORT < ORDERS                   writes the lander's judgment into REPORT: `F1, F2 fixed|out|waived|open {why}`, `F3 same F1`, `NEW HIGH file:line`, `VERDICT …`
 
 An ask is {id, prefix, ask}: the prefix is a file many asks share, so the prompt cache serves it; the answer goes to OUT/answers/{id}.txt.

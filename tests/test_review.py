@@ -103,7 +103,8 @@ class ReviewTest(GoldenCase, unittest.TestCase):
         # A report nobody judged is written over; a judged one is kept beside the new one, under the next free number.
         path = f"{repo.out}/review.md"
         kept = []
-        for expected, order in ((0, None), (0, "F1 fixed\n"), (1, "F1 waived — later\n"), (2, None), (2, None)):
+        for expected, order in ((0, None), (0, "F1 fixed\n"), (1, "F1 waived — later\n"), (2, "F2 waived LOW, not judged\nNEW LOW app/use.py:5 a word\n"),
+                                (3, None), (3, None)):
             ran = repo.run("review/review.py", "report", repo.out, path)
             self.assertEqual(ran.returncode, 0, ran.stderr)
             self.assertEqual(sorted(name for name in os.listdir(repo.out) if name.startswith("review")),
@@ -119,7 +120,7 @@ class ReviewTest(GoldenCase, unittest.TestCase):
         repo.run("review/review.py", "mark", path, stdin="NEW LOW app/use.py:5 a word\n")
         ran = repo.run("review/review.py", "report", repo.out, path)
         self.assertEqual(ran.stdout.rstrip("\n").split("\n")[-1],
-                         f"The judged report that stood at {path} is now {repo.out}/review.3.md.", ran.stderr)
+                         f"The judged report that stood at {path} is now {repo.out}/review.4.md.", ran.stderr)
 
     def test_a_change_of_tests_alone(self):
         repo = self.repository({"tests/test_calc.py": CHANGE["tests/test_calc.py"]})
@@ -227,6 +228,32 @@ class ReviewTest(GoldenCase, unittest.TestCase):
             undecided = handle.read().split("# Undecided: LOW, or seen by one reader\n\n")[1]
         self.assertEqual(undecided, "a.py:20 · MEDIUM OPEN ×1 · FAIL unsure.\na.py:30 · MEDIUM OPEN ×1 · claim 3 "
                                     "BY no second reader decided it: read the code\n")
+
+    def test_low_findings_are_counted_and_left_unjudged(self):
+        repo = self.repository()
+        claims = {f"K{n}": {"by": f"r{n}", "file": "a.py", "line": n * 10, "says": f"claim {n}", "sure": True} for n in (1, 2)}
+        repo.write({"claims.json": json.dumps(claims), "plan.json": json.dumps({"worktree": repo.root, "base": repo.base}),
+                    "change.txt": ""}, repo.out)
+        repo.answer(settle1="REAL · LOW · K1 · a.py:10\nFAIL small.\nREAL · LOW · K2 · a.py:20\nFAIL slight.\n")
+        head = ("# 0 findings stand after a check against the code (×n: how many readers brought it); "
+                f"0 fell and 0 stayed undecided: {repo.out}/dropped.txt\n# 2 LOW findings stand unjudged, in ")
+        ran = repo.run("review/review.py", "report", repo.out)
+        self.assertEqual((ran.returncode, ran.stdout), (0, f"{head}{repo.out}/low.txt\n\n"), ran.stderr)
+        with open(f"{repo.out}/low.txt", encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "F1 a.py:10 · LOW ×1 · FAIL small.\nF2 a.py:20 · LOW ×1 · FAIL slight.\n")
+        path = f"{repo.out}/review.md"
+        for _ in range(2):  # the second call writes over the first's report
+            ran = repo.run("review/review.py", "report", repo.out, path)
+            self.assertEqual((ran.returncode, ran.stdout), (0, f"{head}{path}\n\n"), ran.stderr)
+        waived = "status: waived — LOW, not judged"
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), f"VERDICT open — 0 findings to judge\n\nF1 · LOW · a.py:10 · {waived}\nFAIL small.\n\n"
+                             f"F2 · LOW · a.py:20 · {waived}\nFAIL slight.\n\n# RULED OUT\n")
+        ran = repo.run("review/review.py", "mark", path, stdin="VERDICT MERGE\nF2 fixed\n")
+        self.assertEqual((ran.returncode, ran.stdout), (0, "2 findings, 0 open: none\n"), ran.stderr)
+        with open(path, encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), f"VERDICT MERGE\n\nF1 · LOW · a.py:10 · {waived}\nFAIL small.\n\n"
+                             "F2 · LOW · a.py:20 · status: resolved\nFAIL slight.\n\n# RULED OUT\n")
 
     def test_a_reader_answer_is_one_with_a_claim_or_none(self):
         for said, taken in (("C1 · SURE · a.py:1", True), ("NONE: nothing.", True), ("I found NONE.", True),

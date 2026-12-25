@@ -1,4 +1,5 @@
 """The wait-4-min kit (skills/wait-4-min/wait-4-min.py), run as the `wait-4-min` tool runs it, over logs a test writes."""
+import importlib.util
 import os
 import re
 import subprocess
@@ -10,12 +11,24 @@ import unittest
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[1] / "plugins/flights/skills/wait-4-min/wait-4-min.py"
-USAGE = "usage: wait-4-min.py SECONDS LOG... (a positive number, then absolute log paths)\n"
+USAGE = "usage: wait-4-min.py SECONDS AGE LOG... (a positive number, the message's age in seconds or unknown, then absolute log paths)\n"
 
 
-def wait(*args):
+def run(*args):
     return subprocess.run([sys.executable, "-I", "-B", str(KIT), *args], capture_output=True, text=True,
                           encoding="utf-8", timeout=120)
+
+
+def wait(seconds, *logs, age="0"):
+    return run(seconds, age, *logs)
+
+
+def kit():
+    spec = importlib.util.spec_from_file_location("wait_4_min", KIT)
+    module = importlib.util.module_from_spec(spec)
+    sys.dont_write_bytecode = True
+    spec.loader.exec_module(module)
+    return module
 
 
 class WaitTest(unittest.TestCase):
@@ -50,16 +63,29 @@ class WaitTest(unittest.TestCase):
         empty_rc = self.log("empty.log", "", "", age=600)
         missing = self.log("gone.log")
         silent = self.log("silent.log", rc="3\n")
+        noted = self.log("noted.log", "a\n[exited with code 0]\n", age=600)
+        killed = self.log("killed.log", "[exited with code 143]", age=600)
+        quoted = self.log("quoted.log", "[exited with code 1]\nstill going\n", age=600)
+        blank = self.log("blank.log", "[exited with code 1]\n\n", age=600)
+        inside = self.log("inside.log", "x" * 100 + "[exited with code 1]\n", age=600)
+        own_rc = self.log("own-rc.log", "[exited with code 7]\n", "", age=600)
         tail = "".join(f"line {n}\n" for n in range(6, 21))
         began = time.monotonic()
-        ran = wait("1", passed, failed, running, missing, empty_rc, silent)
+        ran = wait("1", passed, failed, running, missing, empty_rc, silent, noted, killed, quoted, blank, inside, own_rc)
         self.assertGreaterEqual(time.monotonic() - began, 1.0, "a running log is waited for until the limit")
         self.assert_answer(ran, f"ENDED {passed} · exit 0 · 0 s ago\n{tail}"
                                 f"ENDED {failed} · exit 1 · 0 s ago\nboom\n"
                                 f"RUNNING {running} · 2 lines, last grew 600 s ago\ntwo\n"
                                 f"NO SUCH LOG {missing}\n"
                                 f"RUNNING {empty_rc} · 0 lines, last grew 600 s ago\n"
-                                f"ENDED {silent} · exit 3 · 0 s ago\n")
+                                f"ENDED {silent} · exit 3 · 0 s ago\n"
+                                f"ENDED {noted} · exit 0, read from its last line · 600 s ago\na\n[exited with code 0]\n"
+                                f"ENDED {killed} · exit 143, read from its last line · 600 s ago\n"
+                                "[exited with code 143]\n"
+                                f"RUNNING {quoted} · 2 lines, last grew 600 s ago\nstill going\n"
+                                f"RUNNING {blank} · 2 lines, last grew 600 s ago\n\n"
+                                f"RUNNING {inside} · 1 lines, last grew 600 s ago\n{'x' * 100}[exited with code 1]\n"
+                                f"RUNNING {own_rc} · 1 lines, last grew 600 s ago\n[exited with code 7]\n")
 
     def test_a_missing_log_and_ended_ones_are_not_waited_for(self):
         missing, ended = self.log("gone.log"), self.log("ok.log", "fine\n", "0\n")
@@ -77,6 +103,49 @@ class WaitTest(unittest.TestCase):
         ran = wait("90", running)
         self.assertLess(time.monotonic() - began, 45)
         self.assert_answer(ran, f"ENDED {running} · exit 0 · 0 s ago\ngo\n")
+
+    def test_a_closing_exit_line_ends_the_wait(self):
+        running = self.log("run.log", "go\n")
+        timer = threading.Timer(1.5, self.log, ("run.log", "go\n[exited with code 2]\n"))
+        timer.start()
+        self.addCleanup(timer.cancel)
+        began = time.monotonic()
+        ran = wait("90", running)
+        self.assertLess(time.monotonic() - began, 45)
+        self.assert_answer(ran, f"ENDED {running} · exit 2, read from its last line · 0 s ago\ngo\n"
+                                "[exited with code 2]\n")
+
+    def test_a_log_removed_after_its_closing_line_was_read_is_still_answered(self):
+        module = kit()
+        log = self.log("gone.log", "go\n[exited with code 2]\n")
+        read = module.noted_exit
+
+        def read_then_remove(path):
+            found = read(path)
+            if os.path.exists(path):
+                os.remove(path)
+            return found
+
+        module.noted_exit = read_then_remove
+        self.assertEqual(module.state(log), (f"ENDED {log} · exit 2, read from its last line · 0 s ago", []))
+
+    def test_the_wait_is_counted_from_the_message(self):
+        budget = kit().budget
+        for age, want in ((0.0, 240), (100.0, 140), (224.0, 16), (225.0, 15), (226.0, 15), (900.0, 15), (None, 170)):
+            with self.subTest(age=age):
+                self.assertEqual(budget(240.0, age), want)
+        running = self.log("run.log", "one\n", age=600)
+        began = time.monotonic()
+        ran = wait("20", running, age="100")
+        took = time.monotonic() - began
+        self.assertTrue(15 <= took < 20, f"an old message leaves the 15 s floor, waited {took}")
+        self.assert_answer(ran, f"RUNNING {running} · 1 lines, last grew 600 s ago\none\n")
+
+    def test_an_unknown_message_age_is_said(self):
+        ended = self.log("ok.log", "fine\n", "0\n")
+        self.assert_answer(wait("240", ended, age="unknown"),
+                           "WAIT CAPPED at 170 s, not 240: when your message was sent is unknown\n"
+                           f"ENDED {ended} · exit 0 · 0 s ago\nfine\n")
 
     def test_long_lines_are_cut_past_300_characters(self):
         ended = self.log("ok.log", f"{'a' * 300}\n{'b' * 301}\n{'c' * 400}\n", "0\n")
@@ -116,10 +185,12 @@ class WaitTest(unittest.TestCase):
 
     def test_usage(self):
         ended = self.log("ok.log", "fine\n", "0\n")
-        for args in ((), ("270",), ("270", "relative.log"), ("270", ended, "relative.log"), ("0", ended),
-                     ("-1", ended), ("nan", ended), ("inf", ended), ("soon", ended)):
+        for args in ((), ("270",), ("270", "0"), ("270", "0", "relative.log"), ("270", "0", ended, "relative.log"),
+                     ("0", "0", ended), ("-1", "0", ended), ("nan", "0", ended), ("inf", "0", ended),
+                     ("soon", "0", ended), ("270", "-1", ended), ("270", "nan", ended), ("270", "", ended),
+                     ("270", ended)):
             with self.subTest(args=args):
-                ran = wait(*args)
+                ran = run(*args)
                 self.assertEqual((ran.returncode, ran.stdout, ran.stderr), (2, "", USAGE))
 
 

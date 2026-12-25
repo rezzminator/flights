@@ -10,6 +10,7 @@ from textfile import read, write
 ANSWER = 47_000  # past 50,000 Claude Code hands the lander a file to open instead
 CITED = 14_000  # characters of code shown beside a change that stands there whole
 LISTED = ANSWER - 5_000  # characters of claim rows one answer lists; the rest stand in a file
+WAIVED = "waived — LOW, not judged"
 
 
 def report(out, path=None):
@@ -17,35 +18,46 @@ def report(out, path=None):
     keep, drop, weak = _standing(out, numbered)
     findings = None
     if path:
-        findings = "\n\n".join(f"F{i} · {entry['weight']} · {entry['at']} · status: open\n" + "\n".join(entry["says"])
-                               for i, entry in enumerate(keep, 1))
+        findings = "\n\n".join(f"F{i} · {entry['weight']} · {entry['at']} · status: {'open' if _to_judge(entry) else WAIVED}\n"
+                               + "\n".join(entry["says"]) for i, entry in enumerate(keep, 1))
+    judged = sum(map(_to_judge, keep))
     listed = []
+    low = []
     last = None
     for number, entry in enumerate(keep, 1):
+        if not _to_judge(entry):
+            low.append(f"F{number} {_file(entry)}{_row(entry)}\n")
+            continue
         if _file(entry) != last:
             last = _file(entry)
             listed.append(f"\n{last}")
         listed.append(f"F{number} {_row(entry)}")
     _write_dropped(out, numbered, drop, weak)
-    said = (f"# {len(keep)} findings stand after a check against the code (×n: how many readers brought it); "
-            f"{len(drop)} fell and {len(weak)} stayed undecided: {out}/dropped.txt\n" + _fitting(out, listed))
+    said = (f"# {judged} findings stand after a check against the code (×n: how many readers brought it); "
+            f"{len(drop)} fell and {len(weak)} stayed undecided: {out}/dropped.txt\n")
+    if low:
+        if not path:
+            write(f"{out}/low.txt", "".join(low))
+        said += f"# {len(low)} LOW findings stand unjudged, in {path or f'{out}/low.txt'}\n"
+    said += _fitting(out, listed)
     answer = "\n".join([*_code_parts(out, keep, said), said])
     if path:  # written last: a call that fails leaves no report that reads as this run's
         moved = _keep_judged(path)
-        write(path, f"VERDICT open — {len(keep)} findings to judge\n\n{findings}\n\n# RULED OUT\n")
+        write(path, f"VERDICT open — {judged} findings to judge\n\n{findings}\n\n# RULED OUT\n")
         answer += f"\nThe judged report that stood at {path} is now {moved}." if moved else ""
     return answer
 
 
 def _keep_judged(path):
     """A report that holds judgments moves to the next free `name.N.md` beside it, whose path is returned; one as
-    `report` wrote it is written over."""
+    `report` wrote it, its LOW ones waived, is written over."""
     if not os.path.exists(path):
         return ""
     text = read(path)
     written = re.match(r"VERDICT open — (\d+) findings to judge\n", text)
-    statuses = re.findall(r"(?m)^F\d+ · .*· status: (.*)$", text)
-    if written and int(written[1]) == len(statuses) and all(status == "open" for status in statuses):
+    statuses = re.findall(r"(?m)^F\d+ · (\w+) · .*· status: (.*)$", text)
+    untouched = all(status == "open" or (weight, status) == ("LOW", WAIVED) for weight, status in statuses)
+    if written and untouched and int(written[1]) == sum(status == "open" for _, status in statuses):
         return ""
     stem, kind = os.path.splitext(path)
     number = 1
@@ -71,6 +83,11 @@ def _file(entry):
 
 def _place(entry):
     return _file(entry), line_of(entry)
+
+
+def _to_judge(entry):
+    """A LOW one is counted and kept in the report, never put to the lander."""
+    return entry["weight"] != "LOW"
 
 
 def _row(entry):
@@ -131,7 +148,7 @@ def _code_parts(out, keep, said):
     else:
         whole = ""
     shown = shown_lines(whole)
-    places = [place for entry in keep if entry["weight"] != "LOW" or entry["is"] == "OPEN"
+    places = [place for entry in keep if _to_judge(entry)
               for place in [_place(entry), *cited_places(plan["worktree"], " ".join(entry["says"]))]
               if place[1] not in shown.get(place[0], ())]
     more = ""
