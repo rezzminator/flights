@@ -4,6 +4,14 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ## [Unreleased]
 
+### Added
+
+- the tool `open-flights`, offered to the main chat and `flights:speccer`: its description is the life-cycle rule, so each chat offered it reads it from the prompt cache, and a call lists the repository's open worktrees. It needs Claude Code's plugin tools.
+
+### Removed
+
+- the plugin links no rule into the user's rules folder. A session start removes the `flights-*.md` symlinks earlier versions made there, those pointing at a `rules/` file of the same stem, and leaves every other link, regular file and folder. The coding and testing rules moved to `agent-rules/` and stand in the definitions of the two foremen, the lander and the speccer: the main chat and other sub-agents no longer get them. In Codex the hook gives the main chat the life-cycle rule alone.
+
 ### Changed
 
 - `review` puts only HIGH, MEDIUM and OPEN findings to its caller: LOW ones are counted in one line and stand in the report as `waived — LOW, not judged`.

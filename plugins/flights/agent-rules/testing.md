@@ -1,8 +1,3 @@
----
-visible-to:
-  include: ["main", "flights:foreman", "flights:foreman-sonnet", "flights:lander", "flights:speccer"]
----
-
 # Tests: the fewest that reach the most
 
 Binds every agent writing tests.
