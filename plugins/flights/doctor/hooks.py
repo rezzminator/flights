@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 
 from codebase_map import cache
 from codebase_map.command import Unavailable
+from project_home import tracked
+from project_tools import place
 from rule_links import links
 
 from . import check_folder, say, stamp
@@ -108,3 +110,18 @@ def check_rule_links(plugin_root, env):
         say("ok", "rule-links", f"{', '.join(linked)} linked into {rules}")
 
 
+
+
+def check_project_guard(folder):
+    """Silent in a project with neither a guard nor tools."""
+    home = tracked(folder)
+    if not any(os.path.lexists(os.path.join(home, name)) for name in ("run", "tools")):
+        return
+    try:
+        why = place.behind(folder)
+    except OSError as error:
+        why = f"{os.path.join(home, 'run')} could not be read: {error.strerror}"
+    if why:
+        say("WARN", "project-guard", why, f"python3 -I -B {os.path.dirname(place.SHIPPED)} place {folder}")
+    else:
+        say("ok", "project-guard", f"{os.path.join(home, 'run')} is the guard this plugin brings")

@@ -5,10 +5,12 @@ import os
 import re
 import subprocess
 
+import project_home
+from project_home import main_checkout, top  # noqa: F401  asked here by every reader of kits
+
 from .kit import CHECKED_NAME, KitError, load
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDERS = (os.path.join(".professor", "flights", "kit"), os.path.join(".flights", "kit"))
 MOST_KITS = 40  # files looked at in one folder
 VENDORED = re.compile(r"(^|/)(node_modules|vendor|third_party|bower_components|\.yarn|dist)/")
 
@@ -36,29 +38,6 @@ def tracked(root, timeout=60, env=None):
     return [path for path in git(root, "ls-files", "-z", timeout=timeout, env=env).split("\0") if path]
 
 
-def top(path):
-    """The checkout holding a path: the nearest folder above it with a `.git`; the path's own folder outside one."""
-    start = at = os.path.realpath(path if os.path.isdir(path) else os.path.dirname(os.path.abspath(path)))
-    while not os.path.lexists(os.path.join(at, ".git")):
-        if os.path.dirname(at) == at:
-            return start
-        at = os.path.dirname(at)
-    return at
-
-
-def main_checkout(root):
-    """The repository's main checkout when root is a linked worktree, else root: read from git's own two files, `.git` and
-    `commondir`, so that no answer waits for a git process."""
-    try:
-        with open(os.path.join(root, ".git"), encoding="utf-8") as handle:
-            place = os.path.join(root, re.match(r"gitdir: (.*)", handle.read(5000))[1].strip())
-        with open(os.path.join(place, "commondir"), encoding="utf-8") as handle:
-            common = os.path.realpath(os.path.join(place, handle.read(5000).strip()))
-    except (OSError, TypeError, ValueError):  # `.git` is a folder, or a submodule's file: no linked worktree
-        return root
-    return os.path.dirname(common) if os.path.basename(common) == ".git" else root
-
-
 def project_folder(root, name):
     """Where flights keeps its `name` folder for this repository: in its main checkout, so that every worktree finds it."""
     main = main_checkout(root)
@@ -67,7 +46,7 @@ def project_folder(root, name):
 
 def new_folder(root):
     """Where a kit written for this repository goes."""
-    return project_folder(root, "kit")
+    return os.path.join(project_home.folder(root), "kit")
 
 
 def new_file(root, language):
@@ -76,7 +55,8 @@ def new_file(root, language):
 
 
 def folders(root):
-    return [os.path.join(place, folder) for place in dict.fromkeys((root, main_checkout(root))) for folder in FOLDERS]
+    """The checkout's own, whose branch may bring a kit, then the main one's."""
+    return [os.path.join(place, "kit") for place in dict.fromkeys((project_home.tracked(root), project_home.folder(root)))]
 
 
 def kits(root):

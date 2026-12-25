@@ -18,7 +18,8 @@ SKILLS = PLUGIN / "skills"
 
 # Claude Code names a plugin agent `flights:{frontmatter name}`, a command `flights:{file name}` shown as its
 # frontmatter name when that already starts with `flights:`, a skill `flights:{folder}`.
-AGENT_NAMES = ["foreman", "foreman-sonnet", "kit-writer", "lander", "reviewer", "speccer", "sub-tracer", "tracer"]
+AGENT_NAMES = ["foreman", "foreman-sonnet", "kit-writer", "lander", "reviewer", "speccer", "sub-tracer", "toil-judge", "toil-reader",
+               "tracer"]
 COMMAND_NAMES = {"doctor": "flights:doctor", "spec": "flights:spec", "tailor": "flights:tailor"}
 SKILL_NAMES = {"trace-guide": "trace-guide", "tracetree": "tracetree"}
 
@@ -44,6 +45,7 @@ FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flig
                  "mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, "
                  "mcp__thinking-harder__effort_ask\n")
 MARK_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/review/review.py mark {REPORT_PATH}"
+PROJECT_HOME_CALL = "python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home"
 TRACETREE_CALL = "python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py"
 EFFORT_ASK = "mcp__thinking-harder__effort_ask"
 
@@ -111,7 +113,8 @@ class FlightContractsTest(unittest.TestCase):
         cast = {
             "foreman": ("opus", "medium"), "foreman-sonnet": ("sonnet", "medium"), "lander": ("sonnet", "medium"),
             "speccer": ("opus", "xhigh"), "reviewer": ("sonnet", "medium"), "kit-writer": ("sonnet", "medium"),
-            "tracer": ("sonnet", "high"), "sub-tracer": ("haiku", "low"),
+            "tracer": ("sonnet", "high"), "sub-tracer": ("haiku", "low"), "toil-reader": ("sonnet", "medium"),
+            "toil-judge": ("opus", "high"),
         }
         self.assertEqual(sorted(cast), AGENT_NAMES, "every shipped agent has its tier")
         for name, (model, effort) in cast.items():
@@ -174,10 +177,21 @@ class FlightContractsTest(unittest.TestCase):
                 self.assertNotRegex(body, r"/(Users|home)/", f"{agent(name)}: no machine-absolute path")
 
     def test_lander_report_lives_in_the_flight_directory(self):
-        review = "`$HOME/.local/state/pfm/flights/{project}/{flight}/review.md`"
-        lander = text("lander")
-        self.assertIn(f"- REPORT_PATH (optional): default {review}, ", lander,
+        self.assertIn("- REPORT_PATH (optional): default `review.md` in the folder that `" + PROJECT_HOME_CALL
+                      + " {WORKTREE} flights/{flight}` makes in the main checkout and prints, ", text("lander"),
                       f"{agent('lander')}: the review defaults into the flight directory")
+
+    def test_prompts_make_the_flight_and_doctor_folders_through_the_project_home(self):
+        for path, part in ((agent("speccer"), "flights/{flight}"), (COMMANDS / "spec.md", "flights/{flight}"),
+                           (COMMANDS / "doctor.md", "doctor")):
+            with self.subTest(path.name):
+                self.assertIn(f"`{PROJECT_HOME_CALL} {{the checkout}} {part}`", path.read_text(encoding="utf-8"),
+                              f"{path}: its folder comes from the project home")
+        for path in sorted([*AGENTS.glob("*.md"), *COMMANDS.glob("*.md"), *(PLUGIN / "rules").glob("*.md")]):
+            with self.subTest(path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"),
+                                    r"state/pfm/flights|/tmp/\{project\}/doctor|\.professor/flights",
+                                    f"{path}: a folder flights no longer writes")
 
     def test_tracer_runs_the_plugin_kit(self):
         kit = Path(TRACETREE_CALL.split()[1].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))

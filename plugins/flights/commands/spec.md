@@ -6,7 +6,7 @@ argument-hint: '[work | file holding it]'
 
 # Spec — settle the work, then spec it
 
-Two deliverables in the flight directory `$HOME/.local/state/pfm/flights/{project}/{flight}/`: `requirements.md`, written by you once the grill leaves no decision open, and `spec.md`, written from it by `flights:speccer`. You walk, grill, write and hand off; you build nothing, and the spec waits for the user's go. Input: $ARGUMENTS — the work inline, a file holding it, or nothing (then ask what the work is for). `{project}` is the checkout's directory name minus any leading dot; `{flight}` is short kebab-case, with `-v2` appended on a collision under `$HOME/.local/state/pfm/flights/{project}/`.
+Two deliverables in the flight directory: `requirements.md`, written by you once the grill leaves no decision open, and `spec.md`, written from it by `flights:speccer`. You walk, grill, write and hand off; you build nothing, and the spec waits for the user's go. Input: $ARGUMENTS — the work inline, a file holding it, or nothing (then ask what the work is for). `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home {the checkout} flights/{flight}` makes that directory in the main checkout and prints its path; `{flight}` is short kebab-case, with `-v2` appended when `ls` of the folder the same call prints for `flights` already shows it.
 
 ## S1 — Walk only what asking needs
 

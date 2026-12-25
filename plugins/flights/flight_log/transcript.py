@@ -160,3 +160,60 @@ def read(cache_dir: str, path: str) -> tuple[dict, OSError | None]:
     except OSError as error:
         return summary, error
     return summary, None
+
+
+def requests(lines) -> tuple[list[dict], str, int]:
+    """A transcript request by request, for a reading that needs each call with its result: (requests, the brief, the
+    lines that are not a JSON object). A request is {id, model, ms, end_ms, tokens [input, output, cache read, cache
+    write 5m, cache write 1h], fast, texts, calls: [{id, name, input, ms, end_ms (None without a result), result, error}]}.
+    """
+    out: list[dict] = []
+    by_id: dict = {}
+    calls: dict = {}
+    brief, bad = None, 0
+    for raw in lines:
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            bad += 1 if raw.strip() else 0
+            continue
+        if not isinstance(line, dict):
+            bad += 1
+            continue
+        message, kind, ms = line.get("message"), line.get("type"), parse_ms(line.get("timestamp"))
+        if not isinstance(message, dict) or ms is None:
+            continue
+        content = message.get("content") if isinstance(message.get("content"), list) else []
+        parts = [part for part in content if isinstance(part, dict)]
+        if kind == "user":
+            if brief is None:
+                brief = _text_of(message.get("content"))
+            for part in parts:
+                call = calls.get(part.get("tool_use_id")) if part.get("type") == "tool_result" else None
+                if call:
+                    call.update(end_ms=ms, result=_text_of(part.get("content")), error=bool(part.get("is_error")))
+        model = message.get("model")
+        if kind != "assistant" or not isinstance(model, str) or model.startswith("<"):
+            continue
+        key = message.get("id") or f"line-{len(out)}"
+        if key not in by_id:
+            by_id[key] = {"id": key, "model": model, "ms": ms, "end_ms": ms, "tokens": [0, 0, 0, 0, 0], "fast": False, "texts": [], "calls": []}
+            out.append(by_id[key])
+        request = by_id[key]
+        request["end_ms"] = ms
+        usage = message.get("usage")
+        if isinstance(usage, dict):
+            try:
+                request["tokens"], request["fast"] = _usage_tokens(usage), usage.get("speed") == "fast"
+            except (ValueError, TypeError):
+                bad += 1
+        for part in parts:
+            if part.get("type") == "text" and str(part.get("text") or "").strip():
+                request["texts"].append(str(part["text"]).strip())
+            elif part.get("type") == "tool_use" and part.get("id") and part["id"] not in calls:
+                given = part.get("input") if isinstance(part.get("input"), dict) else {}
+                calls[part["id"]] = {"id": part["id"], "name": str(part.get("name") or ""), "input": given, "ms": ms, "end_ms": None,
+                                     "result": "", "error": False}
+                request["calls"].append(calls[part["id"]])
+    # A request without a prompt is none that was billed.
+    return [one for one in out if sum(one["tokens"]) - one["tokens"][1] > 0], brief or "", bad

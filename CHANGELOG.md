@@ -6,7 +6,15 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Added
 
-- `/flights:tailor`: finds in the transcripts a job this project's agents keep repeating, replays past runs of it in a sandbox by the standard agent and by a cheaper way, and keeps that way only when it wins on runs held back from whoever wrote it. The replays need Linux with bubblewrap.
+- `/flights:tailor`: reads how this project's past agents worked, prices the small jobs they did by hand, and gets a script built for each one that pays. Two agents of its own, `flights:toil-reader` and `flights:toil-judge`.
+- project tools: a script of the project answers only through the guard, `.professor/.flights/run` (`.flights/run` without a `.professor/` folder), one Python file that works with no plugin present. A tool that is unproven, changed, late, killed or silent about what it covered is `REFUSED`, with the way by hand. `python3 -I -B {plugin}/project_tools prove {repository} {name}` proves one on cases from the project's past, whole and with one thing spoiled at a time.
+- at their start `flights:foreman`, `flights:foreman-sonnet`, `flights:lander` and their Codex roles hear which proven tools the project has.
+- the plugin's doctor names a project's guard that is missing, older or edited, when it runs in a project with tools.
+
+### Changed
+
+- everything flights keeps for a project stands in one folder, `.professor/.flights/` where the main checkout has a `.professor/` folder, else `.flights/`: kits and tools for git, and flights, reports, studies and state ignored by a `.gitignore` flights writes there.
+- **To do in a project with a `.professor/` folder and a language kit of its own:** move the kits, `mkdir -p .professor/.flights && git mv .professor/flights/kit .professor/.flights/kit`; kits in `.flights/kit/` of such a project move there too. The old places are no longer read. A project without `.professor/` moves nothing.
 
 ## [3.0.0] — 2026-12-24
 

@@ -327,7 +327,7 @@ class ProjectKitTest(KitCase):
         return self.repository({"a.quill": QUILL_TEXT, **dict(files), f"{folder}/{name}": text})
 
     def test_a_proven_kit_reads_its_language(self):
-        for folder in (".flights/kit", ".professor/flights/kit"):
+        for folder in (".flights/kit", ".professor/.flights/kit"):
             with self.subTest(folder):
                 languages = language_kit.Languages(self.with_kit(proven(QUILL), folder=folder).root)
                 self.assertEqual(told(languages.definitions("a.quill", QUILL_TEXT.split("\n"))), QUILL_READ)
@@ -430,10 +430,10 @@ class ProjectKitTest(KitCase):
         repo.git("worktree", "add", "-q", tree)
         self.assertEqual(find.new_file(tree, "Quill++"), os.path.join(repo.root, ".flights/kit/quillpp.json"))
         os.makedirs(os.path.join(repo.root, ".professor"))
-        self.assertEqual(find.new_file(tree, "C#"), os.path.join(repo.root, ".professor/flights/kit/csharp.json"))
-        repo.write({".professor/flights/kit/quill.json": json.dumps(proven(QUILL))})
+        self.assertEqual(find.new_file(tree, "C#"), os.path.join(repo.root, ".professor/.flights/kit/csharp.json"))
+        repo.write({".professor/.flights/kit/quill.json": json.dumps(proven(QUILL))})
         self.assertEqual(language_kit.Languages(tree).kit("a.quill").language, "Quill")
-        repo.write({".flights/kit/own.json": json.dumps(proven({**QUILL, "language": "Own"}))}, tree)
+        repo.write({".professor/.flights/kit/own.json": json.dumps(proven({**QUILL, "language": "Own"}))}, tree)
         self.assertEqual(language_kit.Languages(tree).kit("a.quill").language, "Own", "the worktree's own comes first")
 
 
