@@ -1,14 +1,14 @@
 # Every check ci.yml runs on a develop -> main pull request, run the same way
-# here first. The tests need python3 (3.9 or later), git and, on Linux, bwrap on PATH; a
-# missing one fails the run, never skips it. validate needs the claude CLI,
+# here first. The tests need python3 (3.9 or later), git and node
+# (22.18 or later, which runs TypeScript) on PATH, and strace on Linux; a missing one fails the run, never skips it. validate needs the claude CLI,
 # codex-check engine-sync (scripts/codex-render.sh renders the Codex files).
 MANIFEST := plugins/flights/.claude-plugin/plugin.json
 
-.PHONY: release-check check test validate codex-check release
+.PHONY: release-check check test validate codex-check agent-rules-check release
 
 release-check: check release
 
-check: test validate codex-check
+check: test validate codex-check agent-rules-check
 
 test:
 	python3 -B -m unittest discover -s tests -t . -v
@@ -19,6 +19,10 @@ validate:
 # The shipped Codex roles and command skills equal a fresh render; rewrite them with scripts/codex-render.sh.
 codex-check:
 	scripts/codex-render.sh check
+
+# Each code-writing agent's definition carries agent-rules/ verbatim; rewrite with scripts/agent-rules.py.
+agent-rules-check:
+	scripts/agent-rules.py check
 
 # Run `git fetch origin main` first: the version must move past main's.
 release:

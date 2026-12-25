@@ -50,6 +50,7 @@ Each chore has at least 6, from at least 3 runs: 3 or more that answer, from 2 o
 - `exit`: 0 answered, 1 answered and the answer is a red. `says`: whole lines the output must hold, or `out`, the whole output; `never`: strings no line may hold. One line shape for all cases of a chore: the builder learns it from them alone.
 - `break`: what is spoiled before the run, each `{"remove": path}`, `{"empty": path}`, `{"unreadable": path}` or `{"hide": command}`, always something the answer needs; `exit` is then 3 (refused) or 4 (answered in part).
 - The true answer comes from the files at `at` (`git -C ROOT show {at}:{path}`, `git -C ROOT grep … {at}`, or a `git archive` of it in the scratchpad), never from what the past agent believed: it may have missed a line.
+- A script of your own that writes an answer never checks it too: run the real command once and read its whole output. An answer with several parts names every one, never the first alone. Where a chore's answer can have several, a case with `held` false has several, so the builder sees how they are written.
 - Cases are committed to the project: no secret, no personal data, no machine-absolute path in one; take another case, or `made` with invented values.
 
 ## Rules

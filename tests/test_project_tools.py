@@ -20,6 +20,18 @@ HELD = [{"held": True, "from": "0a0a0a0a #3", "made": {"layout.txt": ".conf", "�
          "says": ["ü x.conf:1 sets zone"]}]
 
 
+# Linux runs these with strace on PATH, and fails without it; macOS has none, so there `prove` watches nothing and says so.
+IS_WATCHED = sys.platform == "linux"
+UNOBSERVED = ("UNOBSERVED every read: {}; every file of a case stood for one it read, files alike as representatives, "
+              "so one it did read may not have been spoiled")
+UNWATCHED = [] if IS_WATCHED else [UNOBSERVED.format("there is no strace on PATH")]
+
+
+def proven(counts, answering):
+    """The verdict of a tool with so many answering cases."""
+    return f"PROVEN {counts}" + ("" if IS_WATCHED else f", UNOBSERVED {answering}")
+
+
 class ToolCase(unittest.TestCase):
     def tools(self):
         repo = Tools()
@@ -39,18 +51,19 @@ class ProveTest(ToolCase):
         held = os.path.join(repo.folder, "held ö.json")
         with open(held, "w", encoding="utf-8") as handle:
             json.dump(HELD, handle)
-        same = "0 of {0} spoiled runs gave the same answer: what was spoiled was not needed there\nPROVEN 5 cases, 1 held, {0} spoiled\n"
-        self.assertEqual(self.judged(repo, "setters", "--held", held), (0, same.format(20), ""))
+        lines = [*UNWATCHED, "0 of 20 spoiled runs gave the same answer: what was spoiled was not needed there", proven("5 cases, 1 held, 20 spoiled", 4)]
+        self.assertEqual(self.judged(repo, "setters", "--held", held), (0, "\n".join(lines) + "\n", ""))
         folder = os.path.join(repo.home, "tools", "setters")
         with open(os.path.join(folder, "cases", "held-1.json"), encoding="utf-8") as handle:
             self.assertEqual(json.load(handle), {key: value for key, value in HELD[0].items() if key != "held"})
         with open(os.path.join(folder, "proof.json"), encoding="utf-8") as handle:
             proof = json.load(handle)
-        self.assertEqual({key: proof[key] for key in ("cases", "held", "spoiled")}, {"cases": 5, "held": 1, "spoiled": 20})
+        self.assertEqual({key: proof[key] for key in ("cases", "held", "spoiled", "unobserved")},
+                         {"cases": 5, "held": 1, "spoiled": 20, "unobserved": 0 if IS_WATCHED else 4})
         code, out, _ = repo.door("prove", repo.root, "setters", "--held", held)
-        self.assertEqual((code, out.splitlines()[-1]), (0, "PROVEN 5 cases, 1 held, 20 spoiled"), "a held case is taken in once and stays held")
+        self.assertEqual((code, out.splitlines()[-1]), (0, proven("5 cases, 1 held, 20 spoiled", 4)), "a held case is taken in once and stays held")
         code, out, _ = repo.door("prove", repo.root, "setters")
-        self.assertEqual((code, out.splitlines()[-1]), (0, "PROVEN 5 cases, 1 held, 20 spoiled"), "without --held too")
+        self.assertEqual((code, out.splitlines()[-1]), (0, proven("5 cases, 1 held, 20 spoiled", 4)), "without --held too")
 
         mute = SETTERS.replace('            unread.append(f"{path} {type(error).__name__}")\n', "")
         self.assertNotEqual(mute, SETTERS)
@@ -73,38 +86,54 @@ class ProveTest(ToolCase):
             with self.subTest(name):
                 code, out, err = self.judged(repo, name)
                 self.assertEqual((code, out.replace(": \n", ":\n"), err),
-                                 (1, "".join(line.rstrip() + "\n" for line in faults) + f"NOT PROVEN {len(faults)} faults\n", ""))
+                                 (1, "".join(line.rstrip() + "\n" for line in (faults if name == "lost" else UNWATCHED + faults)) + f"NOT PROVEN {len(faults)} faults\n", ""))
                 self.assertFalse(os.path.exists(os.path.join(repo.home, "tools", name, "proof.json")))
 
     def test_an_input_is_what_a_run_read_not_what_the_code_names(self):
         repo = self.tools()
         repo.reader({f"data/{at}/stdout": "x\n" for at in range(3)}, read="layout.txt", depends=["layout.txt"])
         code, out, _ = repo.door("prove", repo.root, "reader")
-        self.assertEqual((code, out.splitlines()[-1]), (0, "PROVEN 4 cases, 0 held, 6 spoiled"), out)
-        self.assertNotIn("UNOBSERVED", out)
+        self.assertEqual((code, out.splitlines()[-1]), (0, proven(f"4 cases, 0 held, {6 if IS_WATCHED else 15} spoiled", 3)), out)
+        self.assertEqual([line for line in out.splitlines() if line.startswith("UNOBSERVED")], UNWATCHED)
+
+    def test_a_file_the_question_names_is_no_undeclared_input(self):
+        code = ("import json, os, sys\nasked = {}\ntry:\n    if asked.endswith('.json'):\n        asked = json.load(open(asked))['file']\n"
+                "    state = open(asked).read().strip()\nexcept OSError as error:\n    sys.exit(f'could not look: {{error}}')\n"
+                "print(state)\nprint('COVERED 1 file')\nprint('UNREAD none')\n")
+        real = {"from": "a1 #1", "made": {"state": "green\n"}, "args": ["state"], "exit": 0, "says": ["green"]}
+        cases = {"a": real, "b": {**real, "from": "b2 #1"}, "gone": {**real, "exit": 3, "says": [], "break": [{"remove": "state"}]},
+                 "list": {**real, "made": {**real["made"], "list.json": '{"file": "state"}'}, "args": ["list.json"]}}
+        for name, asked, args, last in (("asked", "sys.argv[1]", None, proven("4 cases, 0 held, 4 spoiled", 3)),
+                                        ("sly", "'state'", ["other"], "NOT PROVEN 3 faults")):
+            with self.subTest(name):
+                repo = self.tools()
+                repo.add(name, code.format(asked), {case: {**raw, "args": args or raw["args"]} for case, raw in cases.items()}, needs=[], depends=[])
+                _, out, _ = repo.door("prove", repo.root, name)
+                self.assertEqual((out.splitlines()[-1], out.count(": UNDECLARED: without state ")), (last, 3 if args else 0), out)
 
     def test_files_read_alike_are_spoiled_as_representatives(self):
         repo = self.tools()
         data = {f"data/{at}.txt": "x\n" for at in range(6)}
         repo.reader(data, read="data")
         code, out, _ = repo.door("prove", repo.root, "reader")
-        self.assertEqual((code, out.splitlines()[-1]), (0, "PROVEN 4 cases, 0 held, 4 spoiled"), out)
+        self.assertEqual((code, out.splitlines()[-1]), (0, proven(f"4 cases, 0 held, {4 if IS_WATCHED else 7} spoiled", 3)), out)
         self.assertEqual([line for line in out.splitlines() if line.startswith("GROUP ")], [
             "GROUP data/**/*.txt (read): 6 files, spoiled only as representatives: without data/0.txt, with data/1.txt empty, "
             "with data/2.txt reshaped, with data/3.txt unreadable"])
         few = self.tools()
         few.reader({f"data/{at}.txt": "x\n" for at in range(4)}, read="data")
         code, out, _ = few.door("prove", few.root, "reader")
-        self.assertEqual((code, out.splitlines()[-1]), (0, "PROVEN 4 cases, 0 held, 12 spoiled"), "a group of 4 is spoiled file by file")
+        self.assertEqual((code, out.splitlines()[-1]), (0, proven(f"4 cases, 0 held, {12 if IS_WATCHED else 15} spoiled", 3)), "a group of 4 is spoiled file by file")
         self.assertNotIn("GROUP", out)
         silent = self.tools()
         silent.reader(data, read="data", on_error="print('less'); continue")
-        code, out, _ = silent.door("prove", silent.root, "reader")
-        self.assertEqual((code, out.splitlines()[1].split(": expected")[0]),
-                         (1, "case a.json: SILENT: with data/3.txt unreadable (one of 6 data/**/*.txt)"), out)
+        for env in (None, silent.shim("strace", "exit 1")):  # watched or not, its silence is found
+            code, out, _ = silent.door("prove", silent.root, "reader", env=env)
+            self.assertEqual((code, [line.split(": expected")[0] for line in out.splitlines() if "SILENT" in line]),
+                             (1, ["case a.json: SILENT: with data/3.txt unreadable (one of 6 data/**/*.txt)"]), out)
 
-    def test_what_it_cannot_observe_is_said_and_taken_by_name(self):
-        for tracer, why, spoiled in (("exit 1", "UNOBSERVED every read: strace cannot trace here: it ended with exit 1", 12), (None, None, 16)):
+    def test_what_it_cannot_observe_is_said(self):
+        for tracer, why in (("exit 1", UNOBSERVED.format("strace cannot trace here: it ended with exit 1")), (None, None)):
             with self.subTest(tracer):
                 repo = self.tools()
                 repo.setters()
@@ -113,11 +142,10 @@ class ProveTest(ToolCase):
                 else:
                     env = repo.shim("docker", "exit 0")
                     repo.setters(code=SETTERS.replace("    try:\n", "    subprocess.run([\"docker\"], check=True)\n    try:\n", 1))
-                    why = "UNOBSERVED case host.json: the tool ran docker: what is read there is not seen; inputs were taken by name too"
+                    why = (UNWATCHED or ["UNOBSERVED case host.json: the tool ran docker: what is read there is not seen; inputs were taken by name too"])[0]
                 code, out, _ = repo.door("prove", repo.root, "setters", env=env)
-                self.assertEqual((code, out.splitlines()[0].split(";")[0], out.splitlines()[-1]),
-                                 (0, why.split(";")[0], f"PROVEN 5 cases, 0 held, {spoiled} spoiled"), out)
-                self.assertIn(why, out)
+                self.assertEqual((code, out.splitlines()[0], out.splitlines()[-1]),
+                                 (0, why, "PROVEN 5 cases, 0 held, 16 spoiled, UNOBSERVED 3"), out)
 
     def test_it_reports_progress_and_refuses_a_plan_above_its_limit(self):
         repo = self.tools()
@@ -128,12 +156,12 @@ class ProveTest(ToolCase):
         self.assertEqual(sorted(re.sub(r": (?:a|b|c|stuck)\.json.*", "", line) for line in lines[1:5]), [f"prove: case {at} of 4" for at in (1, 2, 3, 4)])
         self.assertEqual(lines[5], "prove: plan: 9 spoiled runs in 2 groups")
         self.assertEqual(sorted(line.split(" done: ")[0] for line in lines[6:]), ["prove: group 1 of 2", "prove: group 2 of 2"])
-        for most, want in ((9, (0, "PROVEN 4 cases, 0 held, 9 spoiled")), (8, (1, "NOT PROVEN 1 faults"))):
+        for most, want in ((9, (0, proven("4 cases, 0 held, 9 spoiled", 3))), (8, (1, "NOT PROVEN 1 faults"))):
             with self.subTest(most), mock.patch.object(prove, "MOST_SPOILED", most), mock.patch.dict(os.environ, repo.env, clear=True):
                 with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
                     code = prove.prove(repo.root, "reader")
                 self.assertEqual((code, out.getvalue().splitlines()[-1]), want, out.getvalue())
-        self.assertEqual(out.getvalue().splitlines()[0], "plan: 9 spoiled runs are more than MOST_SPOILED 8: nothing was spoiled")
+        self.assertEqual(out.getvalue().splitlines()[len(UNWATCHED)], "plan: 9 spoiled runs are more than MOST_SPOILED 8: nothing was spoiled")
 
     def test_runs_at_once_are_a_quarter_of_the_cpus(self):
         self.assertEqual([prove.at_once(cpus) for cpus in (None, 1, 7, 8, 23, 64)], [1, 1, 1, 2, 5, 8])
@@ -152,18 +180,67 @@ class ProveTest(ToolCase):
                          'connect(3<UNIX:[1]>, {sa_family=AF_UNIX, sun_path="/var/run/docker.sock"}, 23) = 0\n')
         self.assertEqual(observe.seen(logs, "/t"), ({"bö", "run.sh"}, {"d/seen", "plain"}, ["docker"]))
 
-    def test_a_held_cases_fault_tells_its_kind_alone(self):
+    def test_a_held_case_the_tool_answers_otherwise_waits_for_a_witness(self):
         repo = self.tools()
         repo.setters()
         held = os.path.join(repo.folder, "held.json")
-        secret = {**HELD[0], "says": ["secret answer"]}
         with open(held, "w", encoding="utf-8") as handle:
-            json.dump([secret, {**HELD[0], "exit": 1}, {**HELD[0], "never": ["sets zone"]}, {**HELD[0], "exit": 9}], handle)
+            json.dump([{**HELD[0], "says": ["secret answer"]}, {**HELD[0], "exit": 1}, {**HELD[0], "never": ["sets zone"]}], handle)
         repo.ready("setters")
-        self.assertEqual(self.judged(repo, "setters", "--held", held),
-                         (1, "held case 4: case\nheld case 1: answer\nheld case 2: exit\nheld case 3: never\nNOT PROVEN 4 faults\n", ""))
+        code, out, err = self.judged(repo, "setters", "--held", held)
+        waits = "".join(f"DISPUTED held case {at}: {repo.folder}/held.disputed-HASH.json waits for its witness, the same name ending in .sh\n" for at in (1, 2))
+        self.assertEqual((code, re.sub("disputed-[0-9a-f]{12}", "disputed-HASH", out), err),
+                         (2, waits + "NOT JUDGED: the tool or a held case is wrong, and nothing here says which: its witness decides\n", ""))
         self.assertEqual(sorted(os.listdir(os.path.join(repo.home, "tools", "setters"))), ["cases", "setters.py", "tool.json"], "no proof stands on")
         self.assertEqual(len(os.listdir(os.path.join(repo.home, "tools", "setters", "cases"))), 5)
+
+    def test_a_witness_tells_a_wrong_case_from_a_wrong_tool(self):
+        right, by_hand = HELD[0], "grep -Hn \"^$1=\" *.conf | sed 's/:\\([0-9]*\\):.*/:\\1 sets '$1/"
+        wrong = {**right, "says": ["ü x.conf:2 sets zone"]}
+        idle = {**right, "made": {**right["made"], "spare": "x"}, "break": [{"remove": "spare"}], "exit": 3, "says": []}
+        needed = {**idle, "made": {**right["made"], "a.conf": "b=1\n"}, "break": [{"unreadable": "ü x.conf"}]}
+        blind = SETTERS.replace("if line.startswith(", 'if args[0] != "zone" and line.startswith(')
+        mute = SETTERS.replace('            unread.append(f"{path} {type(error).__name__}")\n', "")
+        agrees, was_wrong = "its witness agrees with the case", "the case was wrong, it takes the answer its witness and the tool agree on"
+        nothing = "the witness {} settles nothing: "
+        rows = [("a wrong case", SETTERS, wrong, by_hand, 0, was_wrong, {**right, "says": right["says"]}),
+                ("a wrong tool", blind, right, by_hand, 1, agrees, None),
+                ("a wrong tool, its answer echoed", blind, right, "echo none", 2, nothing + "it answers the same where there is nothing to look at", None),
+                ("a wrong tool, the witness as blind", blind, right, "test -f layout.txt && echo nothing", 2, nothing + "it agrees with neither answer", None),
+                ("a witness that breaks", SETTERS, wrong, "echo half; exit 9", 2,
+                 nothing + "it gives no answer: it ended with exit 9, its last error line: none", None),
+                ("a break nothing needs", SETTERS, idle, by_hand, 0, was_wrong, {key: value for key, value in {**idle, **right}.items() if key != "break"} | {"made": idle["made"]}),
+                ("a break said in part", SETTERS, needed, by_hand, 0, was_wrong, {**needed, "exit": 4}),
+                ("a break not said", mute, needed, by_hand, 1, agrees, None)]
+        for what, code, case, witness, want, said, stored in rows:
+            with self.subTest(what):
+                repo = self.tools()
+                repo.setters(code=code)
+                held = os.path.join(repo.folder, "held.json")
+                with open(held, "w", encoding="utf-8") as handle:
+                    json.dump([case], handle)
+                self.assertEqual(self.judged(repo, "setters", "--held", held)[0], 2)
+                file, = (os.path.join(repo.folder, name) for name in os.listdir(repo.folder) if name.startswith("held.disputed-"))
+                script = file.removesuffix(".json") + ".sh"
+                with open(script, "w", encoding="utf-8") as handle:
+                    handle.write(witness)
+                got, out, _ = self.judged(repo, "setters", "--held", held)
+                first = "NOT JUDGED: " + said.format(script) if want == 2 else f"SETTLED held case 1: {said}"
+                self.assertEqual((got, out.splitlines()[0]), (want, first), out)
+                proof = os.path.join(repo.home, "tools", "setters", "proof.json")
+                self.assertEqual(os.path.exists(proof), want == 0)
+                if want == 1:
+                    self.assertIn(f"held case 1: {'exit' if case is needed else 'answer'}", out.splitlines())
+                    self.assertRegex(out.splitlines()[-1], "^NOT PROVEN [1-9]")
+                if stored:
+                    with open(os.path.join(repo.home, "tools", "setters", "cases", "held-1.json"), encoding="utf-8") as handle:
+                        self.assertEqual(json.load(handle), {key: value for key, value in stored.items() if key != "held"})
+                    self.assertEqual(self.judged(repo, "setters", "--held", held)[:2], (0, out), "a settled case is taken in once")
+                for less in ([], [{**case, "says": ["none"], "exit": 0, "break": []}]):  # thrown out, or bent to the tool
+                    with open(held, "w", encoding="utf-8") as handle:
+                        json.dump(less, handle)
+                    self.assertEqual(self.judged(repo, "setters", "--held", held),
+                                     (2, f"NOT JUDGED: the held case disputed in {file} was changed or taken out of {held}: put it back\n", ""))
 
     def test_too_few_cases_and_bad_ones(self):
         repo = self.tools()
@@ -178,9 +255,10 @@ class ProveTest(ToolCase):
         repo.write({".flights/tools/moody/tool.json": json.dumps({**tool, "depends": ["etc/z*"]}), ".flights/tools/moody/cases/h.json": "{"})
         code, out, _ = repo.door("prove", repo.root, "moody")
         self.assertEqual((code, out.splitlines()), (1, [
-            "the case h.json cannot be read: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+            *UNWATCHED,
             "case d.json: case: \"says\" is no list of lines, and there is no \"out\"",
             "case g.json: case: \"made\" is no table of path and text",
+            "the case h.json cannot be read: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
             "cases with \"break\": expected at least 1, found 0",
             "past runs behind the answering cases: expected at least 2, found 1",
             f"case c.json: case: commit {repo.base} does not hold all of gone",
@@ -195,9 +273,15 @@ class ProveTest(ToolCase):
         bad = os.path.join(repo.folder, "bad.json")
         with open(bad, "w", encoding="utf-8") as handle:
             handle.write('{"cases": []}')
+        odd, gone = os.path.join(repo.folder, "odd.json"), os.path.join(repo.folder, "gone.json")
+        for file, more in ((odd, {"exit": 9}), (gone, {"at": "f" * 40, "paths": ["etc"]})):
+            with open(file, "w", encoding="utf-8") as handle:
+                json.dump([{**HELD[0], **more}], handle)
         tools = os.path.join(repo.home, "tools")
         rows = [(("none",), f"NOT JUDGED: there is no tool none in {tools}\n"),
                 (("setters", "--held", bad), f"NOT JUDGED: {bad} is no list of cases\n"),
+                (("setters", "--held", odd), f"NOT JUDGED: held case 1 in {odd} is no case: \"exit\" is none of 0, 1, 2, 3, 4\n"),
+                (("setters", "--held", gone), f"NOT JUDGED: held case 1 is wrong, not the tool: this clone does not hold {'f' * 40}\n"),
                 (("setters", "--held", bad + "x"), f"NOT JUDGED: the held cases in {bad}x cannot be read: [Errno 2] No such file or directory: '{bad}x'\n")]
         for args, want in rows:
             with self.subTest(args):

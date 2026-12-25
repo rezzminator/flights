@@ -14,7 +14,7 @@
           },
           {
             "type": "command",
-            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/rule_links\"",
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/link_cleanup\"",
             "timeout": 10
           }
         ]

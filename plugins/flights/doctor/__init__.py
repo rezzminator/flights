@@ -1,11 +1,13 @@
 """doctor: flights' health check per the plugin doctor contract, one `ok|WARN|FAIL {check}: {text}` line per finding.
 
 `libexec/doctor [--since <RFC3339 UTC>]` restarts itself as `python3 -I -B`, puts the plugin root on sys.path and calls
-`main`; read-only, it writes, moves and deletes nothing. The log folder, the map cache and the rule links are resolved by
-the code the hooks run (codebase_map.plugin_log, codebase_map.cache, rule_links.links), never a copy.
+`main`; read-only, it writes, moves and deletes nothing. The log folder, the map cache, the rule and the leftover rule links are
+resolved by the code the hooks run (codebase_map.plugin_log, codebase_map.cache, open_flights.description,
+link_cleanup.links), never a copy.
 
 - __init__.py: main, the shared base checks (log-dir, errors, warnings, lock, log-size), the line and the time.
-- hooks.py: what the hooks need: python, git, the map cache, the rule links; the guard of the current folder's project, where it has one or tools.
+- hooks.py: what the hooks need: python, git, the map cache, the rule, the leftover rule links; the guard of the current folder's
+  project, where it has one or tools.
 """
 
 import json
@@ -26,8 +28,15 @@ ERROR_EVENTS = {
                                 " failing, a repository with no commit; the next session start tries again"),
     "map-build-failed": ("WARN", "the reason names the cause; the next session start at that commit builds again"),
     "payload-unreadable": ("WARN", "Claude Code sends a JSON object on stdin: a hand run of the hook pipes one"),
-    "rules-not-installed": ("WARN", "the reason names the cause: move a file standing on a flights-*.md name aside,"
-                                    " or make the rules folder writable"),
+    "rule-links-not-removed": ("WARN", "the reason names the cause: make the rules folder writable, or remove its"
+                                       " flights-*.md links by hand"),
+    "open-flights-rule-unread": ("FAIL", "the reason names the cause: reinstall the flights plugin"),
+    "open-flights-tool-refused": ("FAIL", "the reason says why Claude Code refused the tool: report it to the flights"
+                                          " plugin"),
+    "open-flights-failed": ("WARN", "the reason names the git command that failed"),
+    "roles-not-installed": ("WARN", "the reason names the cause: make the Codex home writable, then start a session"),
+    "agents-md-unread": ("WARN", "the reason names the cause: make the Codex home's AGENTS.md readable"),
+    "rules-not-given": ("FAIL", "the reason names the cause: reinstall the flights plugin"),
     "hook-threw": ("FAIL", "a bug in the hook: report the traceback in errors.jsonl to the flights plugin"),
     "plugin-log-rows-dropped": ("FAIL", "rows were lost: make the log folder writable"),
 }
@@ -211,6 +220,7 @@ def main(argv, plugin_root):
     check_log_size(directory, plugin_log.LEVEL_FILES.values(), plugin_log.CAP_BYTES)
     hooks.check_tools(env)
     hooks.check_map_cache(env)
-    hooks.check_rule_links(plugin_root, env)
+    hooks.check_rule(plugin_root)
+    hooks.check_rule_links(env)
     hooks.check_project_guard(os.getcwd())
     return 0

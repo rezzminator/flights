@@ -55,4 +55,4 @@ A `BLOCKED` return, or a `SPEC` whose `OPEN` holds a question for the user, goes
 
 ## Present
 
-The speccer's last return as it came — its first line (a `PARTIAL` included), `BOLDEST`, `ROWS`, `COST`, `OPEN` — then the absolute paths of `requirements.md` and `spec.md`, the number of S5 rounds and the decision each one closed, and that the spec is ready to build. The build starts only on the user's go: the main chat then runs the flights life cycle (the `flights-life-cycle` rule) with `spec.md` as the request.
+The speccer's last return as it came — its first line (a `PARTIAL` included), `BOLDEST`, `ROWS`, `COST`, `OPEN` — then the absolute paths of `requirements.md` and `spec.md`, the number of S5 rounds and the decision each one closed, and that the spec is ready to build. The build starts only on the user's go: the main chat then runs the flights life cycle (the life-cycle rule) with `spec.md` as the request.

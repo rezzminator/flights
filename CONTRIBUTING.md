@@ -16,10 +16,10 @@ that way is the easiest to merge.
 
 ## Set up
 
-Python 3.9 or later and git on `PATH`, plus bubblewrap (`bwrap`) on Linux (where AppArmor keeps unprivileged user namespaces closed, as on recent Ubuntu, `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0` opens them); the `claude` CLI for `make validate`.
+Python 3.9 or later, git, node 22.18 or later and, on Linux, `strace` on `PATH`; the `claude` CLI for `make validate`.
 
 ```sh
-make test               # every test; a missing git fails the run
+make test               # every test; a missing one of them fails the run
 make validate           # claude plugin validate --strict
 scripts/release-check.sh
 ```

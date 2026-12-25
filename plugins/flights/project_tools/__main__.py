@@ -2,6 +2,7 @@
 
   prove ROOT NAME [--held FILE]   whether the tool may be used: PROVEN, or its faults and NOT PROVEN; writes its proof.json
                                    on stderr: progress; UNOBSERVED and GROUP lines say what was not seen or not spoiled one by one
+                                   DISPUTED: a held case and the tool differ; exit 2 until the witness beside it settles it
   list ROOT                       the proven tools, each other one with why, the guard when it is not the current one
   place ROOT                      writes or updates the guard, says which
   hook                            answers a SubagentStart payload on stdin

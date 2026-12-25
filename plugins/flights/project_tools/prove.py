@@ -10,14 +10,12 @@ import time
 
 import project_home
 
-from . import contract, observe
+from . import contract, dispute, observe
+from .cases import gathered, wrong
 from .guard import Project, Refused, Unlooked, Wrong, fault, inside, matching, read, short
 from .plan import plan
 
-FEWEST_ANSWERS, FEWEST_RUNS, FEWEST_BROKEN = 3, 2, 1
 MOST_SPOILED = 500  # a plan above it is not run
-# `is_held`: its faults name their kind alone; `is_new`: it comes from --held and is not stored yet
-Case = collections.namedtuple("Case", "label is_held raw is_new")
 Right = collections.namedtuple("Right", "case answer files depends seen")
 
 
@@ -28,11 +26,6 @@ def at_once(cpus):
 
 def progress(text):
     print(f"prove: {text}", file=sys.stderr, flush=True)
-
-
-def wrong(case, kind, detail):
-    """One fault's line; a held case's names its kind alone, for these lines reach the tool's builder."""
-    return f"{case.label}: {kind}" if case.is_held else short(f"{case.label}: {kind}: {detail}", 1500)
 
 
 def came(answer):
@@ -67,6 +60,7 @@ class Trial:
         self.code = "\n".join(texts)
         self.strace, self.blind = observe.tracer()
         self.unseen = {}  # case label: why its reads are not all observed
+        self.apart = {}  # label of a held case it answers otherwise: its answer
 
     def put(self, case):
         """A case as it stands: its fault's line, or Right."""
@@ -100,13 +94,17 @@ class Trial:
                     self.unseen[case.label] = f"the tool ran {', '.join(seen[2])}: what is read there is not seen; inputs were taken by name too"
         else:
             answer, found = run(self.tool)
+        if found and case.is_new:
+            if not answer:  # the case could not be put to the tool
+                raise Unlooked(f"{case.label} is wrong, not the tool: {found[1]}")
+            self.apart[case.label] = answer
         return wrong(case, *found) if found else Right(case, answer, sorted(files), depends, seen)
 
     def notes(self):
         """What was not observed, said before any verdict: nothing unobserved counts as proven."""
         if self.blind:
-            return [f"UNOBSERVED every read: {self.blind}; inputs were taken by the names in the tool's code and answers, "
-                    "so a file it reads without naming was not spoiled"]
+            return [f"UNOBSERVED every read: {self.blind}; every file of a case stood for one it read, files alike as "
+                    "representatives, so one it did read may not have been spoiled"]
         return [f"UNOBSERVED {label}: {why}" for label, why in sorted(self.unseen.items())]
 
     def spoil(self, right, told, spoil, may_refuse):
@@ -125,41 +123,8 @@ class Trial:
         return wrong(right.case, "SILENT", f"{told}: expected {short(lost[0]) if lost else 'the same answer'} or a refusal, {came(answer)}"), False
 
 
-def gathered(project, name, held_file):
-    """([Case], [faults]) of the tool's own cases and the held ones."""
-    folder, cases, faults = os.path.join(project.tools, name, "cases"), [], []
-    rows = []
-    for file in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        try:
-            rows.append(Case(f"case {file}", file.startswith("held-"), read(os.path.join(folder, file), f"the case {file}", True), False))
-        except Refused as error:
-            faults.append(str(error))
-    if held_file:
-        try:
-            with open(held_file, "rb") as handle:
-                held = json.loads(handle.read())
-        except (OSError, ValueError) as error:
-            raise Unlooked(f"the held cases in {held_file} cannot be read: {error}") from None
-        if not isinstance(held, list) or not all(isinstance(one, dict) for one in held):
-            raise Unlooked(f"{held_file} is no list of cases")
-        rows += [Case(f"held case {at}", True, one, True) for at, one in enumerate(held, 1)]
-    for one in rows:
-        try:
-            cases.append(one._replace(raw=contract.case(one.raw)))
-        except Wrong as error:
-            faults.append(wrong(one, *error.args))
-    own = [one.raw for one in cases if not one.is_held]
-    answering, broken = [raw for raw in own if contract.answers(raw)], [raw for raw in own if raw.get("break")]
-    for found, fewest, what in ((len(answering), FEWEST_ANSWERS, "answering cases"), (len(broken), FEWEST_BROKEN, "cases with \"break\""),
-                                (len({raw["from"].split()[0] for raw in answering}), FEWEST_RUNS, "past runs behind the answering cases")):
-        if found < fewest:
-            faults.append(f"{what}: expected at least {fewest}, found {found}")
-    stored = [one.raw for one in cases if not one.is_new]
-    return [one for one in cases if not one.is_new or one.raw not in stored], faults
-
-
 def judge(project, name, held_file):
-    """([notes], [lines], is it proven); Unlooked when nothing can be said about the tool."""
+    """([notes], [lines], is it proven, None while a held case is disputed); Unlooked when nothing can be said about the tool."""
     if not os.path.isdir(os.path.join(project.tools, name)):
         raise Unlooked(f"there is no tool {name} in {project.tools}")
     try:
@@ -170,7 +135,7 @@ def judge(project, name, held_file):
         raise
     except Refused as error:
         return [], [str(error)], False
-    cases, faults = gathered(project, name, held_file)
+    cases, faults, settlements, settled = gathered(project, name, held_file)
     progress(f"plan: {len(cases)} cases")
     with concurrent.futures.ThreadPoolExecutor(at_once(os.cpu_count())) as pool:
         running = {pool.submit(trial.put, case): at for at, case in enumerate(cases)}
@@ -179,12 +144,18 @@ def judge(project, name, held_file):
             at = running[future]
             put[at] = future.result()
             progress(f"case {done} of {len(cases)}: {cases[at].label.removeprefix('case ')} {'a fault' if isinstance(put[at], str) else 'right'}")
+        # Either may be wrong until a witness says which: no line of it reaches the builder, and nothing is proven.
+        open_ = [case for case in cases if case.label in trial.apart and case.label not in settled
+                 and dispute.record(held_file, case, trial.apart[case.label])]
+        if open_:
+            return settlements, [f"DISPUTED {one.label}: {dispute.paths(held_file, one.raw)[0]} waits for its witness, the same name ending in .sh"
+                                 for one in open_], None
         faults += [one for one in put if isinstance(one, str)]
         rights = [one for one in put if isinstance(one, Right)]
         tried = {glob for one in rights for glob, files in one.depends.items() if files}
         faults += [f"depends {glob}: NOT TRIED: no case that came out right holds a file it matches" for glob in tool["depends"] if glob not in tried]
         jobs, groups = plan([one for one in rights if contract.answers(one.case.raw)], tool["needs"], trial.code)
-        notes = trial.notes() + groups
+        notes = settlements + trial.notes() + groups
         left = collections.Counter(job.group for job in jobs)
         progress(f"plan: {len(jobs)} spoiled runs in {len(left)} groups")
         if len(jobs) > MOST_SPOILED:
@@ -205,11 +176,13 @@ def judge(project, name, held_file):
     held = [one.raw for one in cases if one.is_held]
     if project.files_hash(name) != found:
         raise Unlooked("its files changed while it was proven: prove it again")
-    counts = {"cases": len(cases) - len(held), "held": len(held), "spoiled": len(spoiled)}
+    unseen = sum(contract.answers(one.raw) for one in cases) if trial.blind else len(trial.unseen)
+    counts = {"cases": len(cases) - len(held), "held": len(held), "spoiled": len(spoiled), "unobserved": unseen}
     write(project, name, [one.raw for one in cases if one.is_new], counts)
     same = sum(is_same for _, is_same in spoiled)
     return notes, [f"{same} of {len(spoiled)} spoiled runs gave the same answer: what was spoiled was not needed there",
-                   f"PROVEN {counts['cases']} cases, {counts['held']} held, {counts['spoiled']} spoiled"], True
+                   f"PROVEN {counts['cases']} cases, {counts['held']} held, {counts['spoiled']} spoiled"
+                   + (f", UNOBSERVED {unseen}" if unseen else "")], True
 
 
 def write(project, name, held, counts):
@@ -225,16 +198,17 @@ def write(project, name, held, counts):
 
 
 def prove(root, name, held_file=None):
-    """Prints the verdict; 0 proven, 1 not, 2 when it could not judge."""
+    """Prints the verdict; 0 proven, 1 not, 2 when it could not judge or a held case is disputed."""
     project = Project(project_home.tracked(root))
     try:
         notes, lines, is_proven = judge(project, name, held_file)
         if not is_proven:
-            lines.append(f"NOT PROVEN {len(lines)} faults")
+            lines.append(f"NOT PROVEN {len(lines)} faults" if is_proven is False else
+                         "NOT JUDGED: the tool or a held case is wrong, and nothing here says which: its witness decides")
             if os.path.lexists(os.path.join(project.tools, name, "proof.json")):  # an earlier proof stands for nothing now
                 os.unlink(os.path.join(project.tools, name, "proof.json"))
     except (Refused, OSError) as error:
         print(f"NOT JUDGED: {error}")
         return 2
     print("\n".join(notes + lines))
-    return 0 if is_proven else 1
+    return {True: 0, False: 1, None: 2}[is_proven]

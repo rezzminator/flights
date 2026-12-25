@@ -8,13 +8,25 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 - `/flights:tailor`: reads how this project's past agents worked, prices the small jobs they did by hand, and gets a script built for each one that pays. Two agents of its own, `flights:toil-reader` and `flights:toil-judge`.
 - project tools: a script of the project answers only through the guard, `.professor/.flights/run` (`.flights/run` without a `.professor/` folder), one Python file that works with no plugin present. A tool that is unproven, changed, late, killed or silent about what it covered is `REFUSED`, with the way by hand. `python3 -I -B {plugin}/project_tools prove {repository} {name}` proves one on cases from the project's past, whole and with one thing spoiled at a time.
+- a held case a tool answers otherwise is `DISPUTED`: `prove` proves nothing until a witness, a script that works the answer out by hand, says whether the case or the tool is wrong; a disputed case cannot be changed or removed.
+- without `strace`, as on macOS, `prove` cannot see what a tool reads: it spoils every kind of file a case holds instead and ends its verdict with `UNOBSERVED {n}`.
 - at their start `flights:foreman`, `flights:foreman-sonnet`, `flights:lander` and their Codex roles hear which proven tools the project has.
 - the plugin's doctor names a project's guard that is missing, older or edited, when it runs in a project with tools.
+- the tool `open-flights`, offered to the main chat and `flights:speccer`: its description is the life-cycle rule, so each chat offered it reads it from the prompt cache, and a call lists the repository's open worktrees. It needs Claude Code's plugin tools.
+
+### Removed
+
+- the plugin links no rule into the user's rules folder. A session start removes the `flights-*.md` symlinks earlier versions made there, those pointing at a `rules/` file of the same stem, and leaves every other link, regular file and folder. The coding and testing rules moved to `agent-rules/` and stand in the definitions of the two foremen, the lander and the speccer: the main chat and other sub-agents no longer get them. In Codex the hook gives the main chat the life-cycle rule alone.
 
 ### Changed
 
 - everything flights keeps for a project stands in one folder, `.professor/.flights/` where the main checkout has a `.professor/` folder, else `.flights/`: kits and tools for git, and flights, reports, studies and state ignored by a `.gitignore` flights writes there.
 - **To do in a project with a `.professor/` folder and a language kit of its own:** move the kits, `mkdir -p .professor/.flights && git mv .professor/flights/kit .professor/.flights/kit`; kits in `.flights/kit/` of such a project move there too. The old places are no longer read. A project without `.professor/` moves nothing.
+- `review` puts only HIGH, MEDIUM and OPEN findings to its caller: LOW ones are counted in one line and stand in the report as `waived — LOW, not judged`.
+- `wait-4-min` ends 4 minutes after the calling agent's request went out, not after the call began (never under 15 s; 170 s after the call, and saying so, when that moment is unknown), so calls before it in the same message no longer push the next request past the 5-minute prompt cache; it also reads the `[exited with code N]` line closing a Claude Code background log.
+- `flights:lander` skips the separate affected-test run where the testing manual says the full gate keeps the verdicts of steps whose files did not change.
+- the life-cycle rule yields to the project's own rule on where work is built: a project that works in its one checkout, or wants small code in a worktree, is followed instead of the flight worktree.
+- the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it. Beyond `commit` and `list` the script needs the project's committed `.claude/scripts/worktree.conf`, and refuses without it.
 
 ## [3.0.0] — 2026-12-24
 

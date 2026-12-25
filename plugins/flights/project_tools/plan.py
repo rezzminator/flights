@@ -20,6 +20,15 @@ def pattern(path):
     return "/".join([*folders[:2], "**", kind]) if folders else kind
 
 
+def names(text, word):
+    return bool(re.search(r"(?<![\w.-])" + re.escape(word) + r"(?![\w-]|\.\w)", text))
+
+
+def question(raw):
+    """The case's arguments, with the text of each file they name that the case brings along."""
+    return "\n".join([*raw["args"], *(raw["made"][one] for one in raw["args"] if one in raw.get("made", {}))])
+
+
 def roles(path, right, declared, said, code):
     """What the file is to this case; none when it is no input of it."""
     found = ["declared"] if path in declared else []
@@ -27,12 +36,14 @@ def roles(path, right, declared, said, code):
         return found + ["answered"]
     if found:
         return found
-    by_name = bool(re.search(r"(?<![\w.-])" + re.escape(os.path.basename(path)) + r"(?![\w-]|\.\w)", code))
+    by_name = names(code, os.path.basename(path))
+    # What the question names is what the tool answers about, never an input to declare, however common the word is in its code.
+    named = "read" if names(question(right.case.raw), path) else "named"
     if right.seen is None:
-        return ["named"] if by_name else []
+        return [named if by_name else "read"]  # nobody saw what it read: any file may be an input
     read, looked, far = right.seen
     if by_name and (path in read or path in looked or far):
-        return ["named"]
+        return [named]
     return ["read"] if path in read else []
 
 

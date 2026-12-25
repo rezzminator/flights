@@ -39,8 +39,8 @@ Open the reply with the table: chore, saving, building cost, taken or left and w
 
 ## 6 Build
 
-1. One worktree for all tools, as the `flights-life-cycle` rule makes it: WORKTREE. Then `TOOLS place WORKTREE`, which writes the guard.
-2. Per chore: `TOIL brief STUDY {chore} WORKTREE > STUDY/brief-{chore}.md`. The held cases go to `STUDY/held/{chore}.json`; no prompt names that folder.
+1. One worktree for all tools, as the flights life-cycle rule makes it: WORKTREE. Then `TOOLS place WORKTREE`, which writes the guard.
+2. Per chore: `TOIL brief STUDY {chore} WORKTREE > STUDY/brief-{chore}.md`. The held cases go to `STUDY/held/{chore}.json`; no builder's prompt names that folder.
 3. Where `TOOLS list ROOT` shows no tool yet, the dearest chore goes first and alone to one `flights:foreman`: the others copy it and start once § 7 finds it `PROVEN`. Every other chore gets a `flights:foreman-sonnet`, all side by side. Prompt: the brief's path as the work, WORKTREE, the tool's own folder and the door's file as all it writes, `prove` as the acceptance, the finished tool to copy, and the agents whose tool goes behind the same door.
 
 ## 7 Prove
@@ -49,7 +49,10 @@ Per tool, by you, never taken from a return: `TOOLS prove WORKTREE {chore} --hel
 
 - `PROVEN` → it lands.
 - `NOT PROVEN` → its builder gets the fault lines once, as printed (`SendMessage`): a held case's line names only the kind of its fault, and you add nothing to it. Prove again. Still `NOT PROVEN` → the tool is dropped: the builder deletes its folder and takes back its change to the door. Where that was the first tool, the next chore takes its place.
-- Exit 2: it could not judge. Mend what it names and prove again; that is no try of the builder's.
+- Exit 2 with `DISPUTED {case}: {file}.json` → the tool or the held case is wrong. Per such line, one fresh `general-purpose` agent, neither the tool's builder nor the judge, gets that file's path and the next bullet, nothing more: never whose answer is whose, never the tool. Then prove again: `prove` runs its script and settles the case. `NOT JUDGED: the witness … settles nothing` → delete that `.sh`, one more fresh agent; again → the tool is dropped. A disputed case is never changed or removed.
+- The witness: write `{file}.sh` beside `{file}.json`, opening nothing else in that folder: `sh` text that works the answer out by hand from the files in the working directory (the question's arguments are `$1`, `$2`, …), prints it as the two answers are written, one line each, and ends with exit 0, or 1 where the answer is a red. It neither handles nor mentions what the question's `break` spoils: `prove` runs it on the whole files too and compares.
+- Any other exit 2: it could not judge. Mend what it names and prove again.
+- No exit 2 is a try of the builder's, and none of its lines goes to the builder.
 
 ## 8 Land
 
@@ -59,12 +62,12 @@ One `flights:lander` for WORKTREE, INTENT the paths of the briefs and the foreme
 
 ```text
 TAILORED {n} tools | NOTHING BUILT: {why} · {STUDY}
-TOOL {name}: {the question it answers} · saves ${n} and {n} min in {the surveyed days} · {n} cases, {n} held, as § 7 printed them
-DROPPED {name}: {the fault that stood after the second try}
+TOOL {name}: {the question it answers} · saves ${n} and {n} min in {the surveyed days} · {n} cases, {n} held{, UNOBSERVED {n}: what it read was not fully watched}, as § 7 printed them
+DROPPED {name}: {the fault that stood after the second try, or the dispute no witness settled}
 LEFT {chore}: {why no tool pays}
 CAUSE {what} · {what its rows cost} · {who can end it}
 NOT READ {runs left out, and why} | none
-COST ${n} the readers, as the survey estimated, and {n} agents that judged, built and landed
+COST ${n} the readers, as the survey estimated, and {n} agents that judged, built, settled disputes and landed
 ```
 
 End with the day from which `/flights:tailor report` can say what the tools really saved: after about 10 flights.

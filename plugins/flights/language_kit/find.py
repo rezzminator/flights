@@ -38,12 +38,6 @@ def tracked(root, timeout=60, env=None):
     return [path for path in git(root, "ls-files", "-z", timeout=timeout, env=env).split("\0") if path]
 
 
-def project_folder(root, name):
-    """Where flights keeps its `name` folder for this repository: in its main checkout, so that every worktree finds it."""
-    main = main_checkout(root)
-    return os.path.join(main, *((".professor", "flights") if os.path.isdir(os.path.join(main, ".professor")) else (".flights",)), name)
-
-
 def new_folder(root):
     """Where a kit written for this repository goes."""
     return os.path.join(project_home.folder(root), "kit")

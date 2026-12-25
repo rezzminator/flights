@@ -47,7 +47,7 @@ The one law: a tool never fails silently. "Found nothing" and "could not look" a
 - The contract is valid, with at least 3 answering cases, from at least 2 past runs, and 1 case with `break`.
 - Every case is right, and so are cases you are not shown: answer the question, never the cases.
 - No silence: each answering case runs again with one thing spoiled at a time (each `needs` command hidden, each `depends` file removed, then emptied, each file its right answer names made unreadable). An answer that lost or changed a line and still exits 0 or 1 is `SILENT`.
-- Nothing undeclared: each file the tool's code names is in `depends` or named by its answer. `prove` removes the ones that are neither: a changed answer or a refusal is `UNDECLARED`, a fault.
+- Nothing undeclared: each file the tool's code names is in `depends`, or named by its answer or by the question (the arguments, a file of `made` they name). `prove` removes the ones that are none of these: a changed answer or a refusal is `UNDECLARED`, a fault.
 - Nothing untried: at least one right case holds a file each `depends` glob matches; a glob without one is `NOT TRIED`, a fault.
 
 ### The commands

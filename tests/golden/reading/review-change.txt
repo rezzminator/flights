@@ -278,18 +278,16 @@ $ review/review.py report OUT OUT/review.md -> 0
      3 | 
      4 | def double_all(values):
      5 |     return [scale(value) for value in values]
-# 2 findings stand after a check against the code (×n: how many readers brought it); 0 fell and 1 stayed undecided: OUT/dropped.txt
-
-app/calc.py
-F1 :6 · LOW ×1 · FAIL the docstring names a removed function. BY `The sum of what`
+# 1 findings stand after a check against the code (×n: how many readers brought it); 0 fell and 1 stayed undecided: OUT/dropped.txt
+# 1 LOW findings stand unjudged, in OUT/review.md
 
 app/use.py
 F2 :5 · HIGH ×2 · FAIL importing app.use raises ImportError. BY `from app.calc import scale`
 
 --- review.md
-VERDICT open — 2 findings to judge
+VERDICT open — 1 findings to judge
 
-F1 · LOW · app/calc.py:6 · status: open
+F1 · LOW · app/calc.py:6 · status: waived — LOW, not judged
 FAIL the docstring names a removed function.
 BY `The sum of what`
 

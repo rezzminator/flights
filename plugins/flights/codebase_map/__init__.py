@@ -39,7 +39,7 @@ CAP_SECONDS = 4.5
 
 def main(argv: list[str]) -> int:
     """Answer one hook call from stdin, or run the background build; always exit 0, never blocking the session."""
-    # Imported here: rule_links takes plugin_log alone from this package.
+    # Imported here: link_cleanup takes plugin_log alone from this package.
     from . import cache, hook
     from .command import UNAVAILABLE
 
