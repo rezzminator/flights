@@ -3,7 +3,7 @@ import glob
 import os
 import re
 
-from gitread import git
+from language_kit import find
 from textfile import read
 
 HISTORY = re.compile(r"(^|/)(CHANGELOG|HISTORY|CHANGES|NEWS)[^/]*$|(^|/)(releases|CHANGELOG)/", re.I)
@@ -13,9 +13,8 @@ OPENS = re.compile(r"^\W*OPEN `?([^\s`·](?:[^`·]*[^\s`·])?)`?\s*(?:·\s*(.*))
 
 
 def tree(root):
-    """The files worth reading: tracked or new, on disk, no binaries, no histories."""
-    listed = git(root, "ls-files", "--cached", "--others", "--exclude-standard", ok=(0,)).split("\n")
-    return [path for path in dict.fromkeys(listed) if path and not BINARY.search(path) and not HISTORY.search(path)
+    """The files worth reading: tracked or new (in no repository, all that stand there), on disk, no binaries, no histories."""
+    return [path for path in dict.fromkeys(find.present(root)) if path and not BINARY.search(path) and not HISTORY.search(path)
             and os.path.isfile(os.path.join(root, path))]
 
 

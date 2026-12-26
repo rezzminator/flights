@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code';
-import { logRow, said } from './plugin-log.ts';
+import { logRow, said, unbound } from './plugin-log.ts';
 
 // The `wait-4-min` tool: one call waits for commands an agent started in the background. Claude Code moves a sub-agent's Bash
 // call to the background after 180 s, a plugin's tool it lets run; skills/wait-4-min/wait-4-min.py does the waiting and the printing.
@@ -45,13 +45,15 @@ async function wait4Min($: EngineInterface, logs: unknown, agentId: string | und
   return out;
 }
 
-/** Offers the tool as the session starts; refused, the agents wait with Bash. */
-export async function offerWait4Min($: EngineInterface): Promise<void> {
+/** Offers the tool as the session starts; refused, the agents wait with Bash. False where no session is bound. */
+export async function offerWait4Min($: EngineInterface): Promise<boolean> {
   try {
     await $.tool.register({ name: NAME, description: DESCRIPTION, inputSchema: INPUT, isDeferred: false, isConcurrencySafe: true, title: 'Wait for background commands' });
   } catch (error) {
+    if (unbound(error)) return false;
     void logRow($, 'warning', 'wait-4-min-tool-refused', `Claude Code refused the ${NAME} tool: ${said(error)}; the agents wait with Bash`);
   }
+  return true;
 }
 
 export function registerWait4Min(on: Parameters<Register>[0]): void {

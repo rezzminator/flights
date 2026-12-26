@@ -78,7 +78,8 @@ def is_claude_main_chat(payload: dict, env: dict[str, str]) -> bool:
 
 
 def kit_lines(payload: dict, env: dict[str, str], timeout: float, log: PluginLog) -> list[str]:
-    """One line for each language without a kit in the repository holding the chat's folder; [] outside one. It raises
+    """One line for each language without a kit in the repository holding the chat's folder; [] outside one, a `.git`
+    that is no repository included: a kit is written from commits, so none could be sent for there. It raises
     nothing: what goes wrong here is a line of its own beside the map, logged, info where git was only slow."""
     try:
         from language_kit import Languages, census, find  # here alone: no other loop pays for it
@@ -86,7 +87,10 @@ def kit_lines(payload: dict, env: dict[str, str], timeout: float, log: PluginLog
         root = find.top(payload.get("cwd") or os.getcwd())
         if not os.path.lexists(os.path.join(root, ".git")):
             return []
-        return census.notice(Languages(root), timeout, env)
+        try:
+            return census.notice(Languages(root), timeout, env)
+        except find.NoRepository:
+            return []
     except Exception as error:
         reason = str(error) if isinstance(error, ValueError) else f"internal error: {type(error).__name__}: {error}"
         late = type(error).__name__ == "Late"

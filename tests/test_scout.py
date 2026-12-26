@@ -1,10 +1,23 @@
 """The scout kit (skills/scout) over a small repository with recorded answers: the packs and asks of each step, the
 lines printed, what the builder has already been shown, and the pages."""
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import unittest
+from unittest import mock
 
+from tests import PLUGIN_DIR
 from tests.reading import BASE, CHANGE, GoldenCase, Repository
+
+if PLUGIN_DIR not in sys.path:
+    sys.path.insert(0, PLUGIN_DIR)
+from language_kit import find  # noqa: E402
+
+sys.path.insert(0, os.path.join(PLUGIN_DIR, "skills", "review"))
+import gitread  # noqa: E402
 
 BRIEF = "Rename `scale` to `scaled` in app/calc.py and keep double_all() working.\n"
 
@@ -30,6 +43,79 @@ class ScoutTest(GoldenCase, unittest.TestCase):
         repo.run("scout/scout.py", "check", repo.out)
         with open(f"{repo.out}/places.json", encoding="utf-8") as handle:
             self.assertEqual([one[:3] for one in json.load(handle)[0]], [["Parsable Properties/Option.swift", 1, 2]])
+
+    def test_a_folder_that_is_no_repository_is_walked_and_searched_without_its_skipped_folders(self):
+        # The second kind of folder git answers so for: under a `.git` that is no repository.
+        for stray in (False, True):
+            with self.subTest(stray=stray):
+                repo = self.repository()
+                shutil.rmtree(os.path.join(repo.root, ".git"))
+                repo.write({"node_modules/dep/calc.py": "def scale(x):\n    return x\n", "__pycache__/calc.py": "scale\n"})
+                if stray:
+                    os.makedirs(os.path.join(repo.folder, ".git"))
+                seek = repo.run("scout/scout.py", "seek", repo.root, repo.out, f"{repo.folder}/brief.md")
+                self.assertEqual((seek.returncode, seek.stderr), (0, ""))
+                self.assertEqual(json.loads(seek.stdout)["say"], "6 files, 1 named")
+                with open(f"{repo.out}/plan.json", encoding="utf-8") as handle:
+                    plan = json.load(handle)
+                self.assertEqual((plan["named"], plan["defs"]["scale"]), (["app/calc.py"], [["app/calc.py", 1]]))
+                shown = repo.run("show/show.py", repo.root, "scale")
+                self.assertEqual((shown.returncode, shown.stderr), (0, ""))
+                self.assertIn("app/use.py:5: return [scale(value) for value in values]", shown.stdout)
+                self.assertNotIn("node_modules", shown.stdout)
+
+    def test_a_walk_past_its_cap_is_refused(self):
+        repo = self.repository()
+        with mock.patch.object(find, "MOST_WALKED", 6):
+            self.assertEqual(sorted(find.walk(repo.root)), sorted(BASE))
+        with mock.patch.object(find, "MOST_WALKED", 5), self.assertRaises(ValueError) as refused:
+            find.walk(repo.root)
+        self.assertEqual(str(refused.exception),
+                         f"{repo.root} is no git repository and holds more than 5 files: give a project folder")
+
+    def test_a_folder_removed_while_the_walk_runs_is_left_out_and_a_missing_root_is_refused(self):
+        repo = self.repository()
+        shutil.rmtree(os.path.join(repo.root, ".git"))
+        repo.write({"gone/late.py": "x\n"})
+        scandir = os.scandir
+
+        def vanishing(path):
+            if os.path.basename(path) == "gone":
+                raise FileNotFoundError(2, "No such file or directory", path)
+            return scandir(path)
+
+        with mock.patch.object(os, "scandir", vanishing):
+            self.assertEqual(sorted(find.walk(repo.root)), sorted(BASE))
+        with self.assertRaises(ValueError) as refused:
+            find.walk(os.path.join(repo.root, "nope"))
+        self.assertIn("cannot be read", str(refused.exception))
+
+    def test_the_listing_of_a_checkout_waits_for_a_slow_git(self):
+        repo = self.repository()
+        run, bounds = subprocess.run, []
+
+        def recording(*args, **options):
+            bounds.append(options["timeout"])
+            return run(*args, **options)
+
+        with mock.patch.object(find.subprocess, "run", recording):
+            self.assertEqual(sorted(find.present(repo.root)), sorted(BASE))
+        self.assertEqual(bounds, [None])
+
+    def test_a_grep_outside_a_repository_needs_no_english_git(self):
+        repo = self.repository()
+        git = gitread.git
+
+        def translated(worktree, *args, **options):
+            if "--no-index" not in args:
+                raise ValueError("git grep: fatal: Kein Git-Repository")
+            return git(worktree, *args, **options)
+
+        with mock.patch.object(gitread, "git", translated):
+            with self.assertRaises(ValueError):  # a repository: the failure is git's own, never searched around
+                gitread.grep(repo.root, "-l", "-w", "scale")
+            shutil.rmtree(os.path.join(repo.root, ".git"))
+            self.assertIn("app/calc.py", gitread.grep(repo.root, "-l", "-w", "scale"))
 
     def test_from_the_brief_to_the_lines(self):
         repo = self.repository()

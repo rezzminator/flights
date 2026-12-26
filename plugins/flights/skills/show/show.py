@@ -6,7 +6,6 @@ import functools
 import json
 import os
 import re
-import subprocess
 import sys
 import zlib
 
@@ -16,6 +15,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "review")]
 sys.path.append(os.path.join(HERE, "..", ".."))
 
 import language_kit  # noqa: E402
+from language_kit import find  # noqa: E402
 from textfile import disk as _disk  # noqa: E402
 
 disk = functools.cache(_disk)  # one call, one read of each file: what is recorded as shown is what was printed
@@ -34,11 +34,10 @@ HISTORY = re.compile(r"(^|/)(CHANGELOG|HISTORY|CHANGES)[^/]*$|(^|/)releases/", r
 
 
 def files(root):
-    command = ["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
-    done = subprocess.run(command, capture_output=True, text=True)
-    if done.returncode:
-        sys.exit(f"FAILED git ls-files in {root}: {done.stderr.strip()[:200]}")
-    return [path for path in done.stdout.split("\0") if path]
+    try:
+        return find.present(root)
+    except ValueError as error:
+        sys.exit(f"FAILED listing the files of {root}: {error}")
 
 
 def mark(lines, first, last):

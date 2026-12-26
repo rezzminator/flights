@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code';
 import { answer, briefOf, keep, nothingSpent, script, spentLine, spentOf, withSpent, type Round } from './ask.ts';
-import { logRow, said } from './plugin-log.ts';
+import { logRow, said, unbound } from './plugin-log.ts';
 
 // The `scout` tool: from a request to the lines of the repository its builder needs, in one call. skills/scout/scout.py does
 // everything that is text (ranks the files, cuts the packs, prints the kept lines); small readers choose the files and the lines.
@@ -87,13 +87,15 @@ async function scout($: EngineInterface, e: Call, signal: AbortSignal): Promise<
   }
 }
 
-/** Offers the tool as the session starts; refused, the builder opens the files itself. */
-export async function offerScout($: EngineInterface): Promise<void> {
+/** Offers the tool as the session starts; refused, the builder opens the files itself. False where no session is bound. */
+export async function offerScout($: EngineInterface): Promise<boolean> {
   try {
     await $.tool.register({ name: NAME, description: DESCRIPTION, inputSchema: INPUT, isDeferred: false, isConcurrencySafe: true, title: 'Scout a request' });
   } catch (error) {
+    if (unbound(error)) return false;
     void logRow($, 'warning', 'scout-tool-refused', `Claude Code refused the ${NAME} tool: ${said(error)}; the builder opens the files itself`);
   }
+  return true;
 }
 
 export function registerScout(on: Parameters<Register>[0]): void {

@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code';
-import { logRow, said } from './plugin-log.ts';
+import { logRow, said, unbound } from './plugin-log.ts';
 
 // The `open-flights` tool: its description carries the build-and-land rule (rules/life-cycle.md) to the main chat and the
 // speccer, and a call lists the repository's open worktrees. The package open_flights composes both; nothing is written.
@@ -24,8 +24,8 @@ async function openFlights($: EngineInterface, args: string[], timeoutMs = TIMEO
   return ran.stdout;
 }
 
-/** Offers the tool as the session starts, described by the rule as it stands on disk then. */
-export async function offerOpenFlights($: EngineInterface): Promise<void> {
+/** Offers the tool as the session starts, described by the rule as it stands on disk then; false where no session is bound. */
+export async function offerOpenFlights($: EngineInterface): Promise<boolean> {
   let description = UNDESCRIBED, fault: string | null = null;
   try {
     ({ description, fault } = JSON.parse(await openFlights($, ['describe'], DESCRIBE_TIMEOUT_MS)) as { description: string; fault: string | null });
@@ -37,8 +37,10 @@ export async function offerOpenFlights($: EngineInterface): Promise<void> {
   try {
     await $.tool.register({ name: NAME, description, inputSchema: INPUT, isDeferred: false, isConcurrencySafe: true, title: 'Open flights' });
   } catch (error) {
+    if (unbound(error)) return false;
     await logRow($, 'error', 'open-flights-tool-refused', `Claude Code refused the ${NAME} tool: ${said(error)}; the chat has no build-and-land rule`);
   }
+  return true;
 }
 
 export function registerOpenFlights(on: Parameters<Register>[0]): void {

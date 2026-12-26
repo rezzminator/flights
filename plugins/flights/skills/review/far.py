@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import language_kit
 from definitions import SPOT, cut
-from gitread import git
+from gitread import grep as git_grep
 from textfile import Paths, disk
 
 WORD = re.compile(r"[A-Za-z_]\w{3,}")
@@ -15,14 +15,14 @@ USES = 25  # a name used more often than this says nothing by its uses
 
 def grep(worktree, names, files_only):
     """Lines that name one of the names, up to sixty a file; or only the files that do."""
-    args = ["grep", "-I", *(["-l"] if files_only else ["-n", "-m", "60"])]
+    args = ["-I", *(["-l"] if files_only else ["-n", "-m", "60"])]
     try:
-        return git(worktree, *args, "-P", rf"\b(?:{'|'.join(names)})\b")
+        return git_grep(worktree, *args, "-P", rf"\b(?:{'|'.join(names)})\b")
     except ValueError as error:
         if "fatal" not in str(error):
             raise
         # A git built without Perl patterns.
-        return git(worktree, *args, "-w", "-F", *(word for name in names for word in ("-e", name)))
+        return git_grep(worktree, *args, "-w", "-F", *(word for name in names for word in ("-e", name)))
 
 
 class Far:

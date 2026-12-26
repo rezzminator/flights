@@ -29,6 +29,11 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 - the life-cycle rule yields to the project's own rule on where work is built: a project that works in its one checkout, or wants small code in a worktree, is followed instead of the flight worktree.
 - the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it. Beyond `commit` and `list` the script needs the project's committed `.claude/scripts/worktree.conf`, and refuses without it.
 
+### Fixed
+
+- A session that leaves while its start is still running no longer fails to offer the tools with `no session is bound`: what was not offered is offered at the next prompt, and one `registration-waits` warning says so.
+- A git marker on a folder that is no repository, such as an empty `/tmp/.git`, no longer fails the language kits (`kits-unchecked`, `git ls-files` exit 128): the folder reads as plain files, and `scout` and `show` search it without git's index.
+
 ## [3.0.0] — 2026-12-24
 
 - The tracer's map reads every programming language through its language kit (Makefiles and markdown keep their own patterns), and the codebase map every one but Python, JavaScript, TypeScript, Go, Rust and Ruby; a language without a kit is read by the general patterns.

@@ -8,6 +8,11 @@ export function said(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** Claude Code takes no `$.tool` or `$.command` call before its session is bound, nor once the chat is leaving. */
+export function unbound(error: unknown): boolean {
+  return said(error).includes('no session is bound');
+}
+
 export function flightLog($: EngineInterface): string[] {
   return ['python3', '-I', '-B', `${$.plugin.root}/flight_log`];
 }

@@ -12,11 +12,19 @@ from .kit import CHECKED_NAME, KitError, load
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOST_KITS = 40  # files looked at in one folder
+# A folder git knows nothing of has no ignore rules to read: what these hold is nobody's own code.
+SKIPPED = (".git", ".hg", ".svn", "node_modules", "bower_components", ".yarn", "vendor", "third_party", "dist", ".venv",
+           "venv", "__pycache__", ".cache")
+MOST_WALKED = 20_000  # shortcut: a walk has no index to stand on; raise it when a real project folder is refused
 VENDORED = re.compile(r"(^|/)(node_modules|vendor|third_party|bower_components|\.yarn|dist)/")
 
 
 class Late(ValueError):
     """git was slower than its bound: a loaded host, no fault."""
+
+
+class NoRepository(ValueError):
+    """The folder is in no git repository, a `.git` that is none included."""
 
 
 def git(root, *args, timeout=60, raw=False, feed=b"", env=None):
@@ -30,12 +38,39 @@ def git(root, *args, timeout=60, raw=False, feed=b"", env=None):
         raise ValueError(f"git could not start: {error.strerror}") from None
     if done.returncode:
         said = done.stderr.decode("utf-8", "replace").strip().split("\n")[-1]
-        raise ValueError(f"git {args[0]} failed (exit {done.returncode}): {said[:200]}")
+        kind = NoRepository if "not a git repository" in said else ValueError
+        raise kind(f"git {args[0]} failed (exit {done.returncode}): {said[:200]}")
     return done.stdout if raw else done.stdout.decode("utf-8", "replace")
 
 
 def tracked(root, timeout=60, env=None):
     return [path for path in git(root, "ls-files", "-z", timeout=timeout, env=env).split("\0") if path]
+
+
+def walk(root):
+    """The files of a folder in no repository, relative to it, less the SKIPPED folders; ValueError past MOST_WALKED, a
+    part of a tree never passing for all of it, and where a folder cannot be read."""
+    def unread(error):
+        if isinstance(error, FileNotFoundError) and error.filename != root:
+            return  # removed while the walk ran: no file of the folder any more
+        raise ValueError(f"the folder {error.filename} cannot be read: {error.strerror}")
+
+    found = []
+    for folder, folders, names in os.walk(root, onerror=unread):
+        folders[:] = sorted(name for name in folders if name not in SKIPPED)
+        found += (os.path.relpath(os.path.join(folder, name), root) for name in sorted(names))
+        if len(found) > MOST_WALKED:
+            raise ValueError(f"{root} is no git repository and holds more than {MOST_WALKED} files: give a project folder")
+    return found
+
+
+def present(root):
+    """The files of a checkout, tracked or new; of a folder in no repository, what stands in it."""
+    try:
+        listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", timeout=None)  # a slow host is no fault
+        return [path for path in listed.split("\0") if path]
+    except NoRepository:
+        return walk(root)
 
 
 def new_folder(root):

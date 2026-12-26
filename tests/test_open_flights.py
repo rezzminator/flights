@@ -25,8 +25,10 @@ NONE_OPEN = "No open worktree: the repository has no linked worktree."
 HARNESS = """
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-const { root, cwd, refuse, offers, calls } = JSON.parse(readFileSync(0, 'utf8'));
-const registered = [], logged = [], hooks = [];
+const { root, cwd, refuse, unbound, offers, calls } = JSON.parse(readFileSync(0, 'utf8'));
+const registered = [], commands = [], logged = [], hooks = [];
+let bound = !unbound;
+const needsSession = (noun) => { if (!bound) throw new Error(`$.${noun}.register is not available in this mode: no session is bound in this process`); };
 const $ = {
   plugin: { root },
   process: {
@@ -36,8 +38,8 @@ const $ = {
       return { exitCode: ran.status, stdout: ran.stdout, stderr: ran.stderr };
     },
   },
-  tool: { register: async (tool) => { if (tool.name === refuse) throw new Error('name taken'); registered.push(tool); } },
-  command: { register: async () => {} },
+  tool: { register: async (tool) => { needsSession('tool'); if (tool.name === refuse) throw new Error('name taken'); registered.push(tool); } },
+  command: { register: async (command) => { needsSession('command'); commands.push(command.name); } },
   ui: { log: () => {}, register: async () => {}, invalidate: () => {} },
   session: { cwd: async () => cwd, info: async () => ({}), id: async () => 's' },
 };
@@ -46,12 +48,15 @@ register((name, filter, hook) => { hooks.push({ name, tool: hook ? filter.tool :
 const next = async () => ({ isOffered: true });
 next.signal = new AbortController().signal;
 for (const h of hooks.filter((h) => h.name === 'session.start')) await h.hook($, {}, next);
+const atStart = [registered.length, commands.length];
+bound = true;
+if (unbound) for (let i = 0; i < 2; i++) for (const h of hooks.filter((h) => h.name === 'prompt.submit')) await h.hook($, {}, next);
 const on = (name) => hooks.find((h) => h.name === name && h.tool === 'mcp__flights__open-flights').hook;
 const offered = [], results = [];
 for (const e of offers) offered.push((await on('tool.offer')($, e, next)).isOffered);
 for (const e of calls) results.push(await on('tool.run')($, e, next));
 await new Promise((done) => setImmediate(done));
-console.log(JSON.stringify({ registered, logged, offered, results }));
+console.log(JSON.stringify({ registered, commands, atStart, logged, offered, results }));
 """
 
 
@@ -248,10 +253,10 @@ class ListingTest(Case):
 class HooksModuleTest(Case):
     """The hooks module in node, which runs TypeScript as written."""
 
-    def session(self, plugin=PLUGIN_DIR, offers=(), calls=(), cwd=None, refuse=None):
+    def session(self, plugin=PLUGIN_DIR, offers=(), calls=(), cwd=None, refuse=None, unbound=False):
         node = shutil.which("node")
         self.assertIsNotNone(node, "node is not on PATH: the hooks module cannot be run")
-        ask = {"root": plugin, "cwd": cwd or self.root, "refuse": refuse, "offers": list(offers), "calls": list(calls)}
+        ask = {"root": plugin, "cwd": cwd or self.root, "refuse": refuse, "unbound": unbound, "offers": list(offers), "calls": list(calls)}
         done = subprocess.run([node, "--input-type=module", "-e", HARNESS], input=json.dumps(ask), env=self.env,
                               capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(0, done.returncode, done.stderr)
@@ -279,6 +284,14 @@ class HooksModuleTest(Case):
         said = self.session(refuse="open-flights")
         self.assertEqual([["error", "open-flights-tool-refused", "Claude Code refused the open-flights tool: name taken;"
                            " the chat has no build-and-land rule"]], said["logged"])
+
+    def test_a_start_with_no_session_bound_offers_everything_at_the_next_prompt_and_says_so_once(self):
+        said = self.session(unbound=True)
+        self.assertEqual(([0, 0], ["flights"]), (said["atStart"], said["commands"]))
+        self.assertEqual(["open-flights", "review", "scout", "wait-4-min"],
+                         sorted(tool["name"] for tool in said["registered"]))
+        self.assertEqual([["warning", "registration-waits", "no session is bound yet (the chat is starting or leaving):"
+                           " /flights and the tools are offered at the next prompt"]], said["logged"])
 
     def test_only_the_main_chat_and_the_speccer_are_offered_it(self):
         rows = [({}, True), ({"agentId": "a1", "subagentType": "flights:speccer"}, True),

@@ -415,6 +415,9 @@ class HookTest(unittest.TestCase):
             out = hook.respond(payload, env, time.monotonic() + deadline, log)
             return out and json.loads(out)["hookSpecificOutput"]["additionalContext"]
 
+        stray = os.path.join(self.root, "stray", "work")
+        os.makedirs(os.path.join(self.root, "stray", ".git"))
+        write_tree(stray, {"a.kt": ""})
         rows = [
             ("the main chat", said(repo), f"{mapped}\n\n{notice}"),
             ("the main chat at its next start, from a folder", said(os.path.join(repo, "lib")), f"{mapped}\n\n{notice}"),
@@ -425,6 +428,7 @@ class HookTest(unittest.TestCase):
             ("Codex, which has no kit reader", said(repo, {**self.env, "PLUGIN_ROOT": PLUGIN_DIR}), mapped),
             ("a sub-agent", said(repo, agent_id="a1", agent_type="flights-lander"), mapped),
             ("nothing tracked", said(unborn), "Codebase map unavailable: the repository has no commit yet, and the map is kept per commit"),
+            ("a folder under a `.git` that is no repository", said(stray), None),
         ]
         for name, got, want in rows:
             with self.subTest(name):

@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code';
 import { answer, briefOf, nothingSpent, script, spentLine, spentOf, withSpent, type Effort, type Round } from './ask.ts';
-import { logRow, said } from './plugin-log.ts';
+import { logRow, said, unbound } from './plugin-log.ts';
 
 // The `review` tool: one call reads a whole change. skills/review/review.py does everything that is text (cuts the change
 // into packs, words the questions, groups the claims, writes the report); this module puts its questions to a small model,
@@ -65,13 +65,15 @@ function begin($: EngineInterface, key: string, input: Input): Job {
   return job;
 }
 
-/** Offers the tool as the session starts; refused, the lander reads the change itself. */
-export async function offerReview($: EngineInterface): Promise<void> {
+/** Offers the tool as the session starts; refused, the lander reads the change itself. False where no session is bound. */
+export async function offerReview($: EngineInterface): Promise<boolean> {
   try {
     await $.tool.register({ name: NAME, description: DESCRIPTION, inputSchema: INPUT, isDeferred: false, isConcurrencySafe: true, title: 'Review a change' });
   } catch (error) {
+    if (unbound(error)) return false;
     void logRow($, 'warning', 'review-tool-refused', `Claude Code refused the ${NAME} tool: ${said(error)}; the lander reads the change itself`);
   }
+  return true;
 }
 
 export function registerReview(on: Parameters<Register>[0]): void {
