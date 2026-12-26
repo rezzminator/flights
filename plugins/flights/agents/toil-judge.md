@@ -7,6 +7,9 @@ visibility:
 model: opus
 effort: high
 tools: Read, Write, Bash, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask
+engines:
+  opencode:
+    mode: subagent
 ---
 
 You turn a study's priced rows into `STUDY/chores.json`: the jobs behind the rows that a script of this project can answer, each with cases whose true answers you checked yourself, and beside them the causes that cost many runs and are no script.

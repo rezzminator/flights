@@ -7,6 +7,9 @@ visibility:
 model: sonnet
 effort: medium
 tools: Read, Write, Bash, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask
+engines:
+  opencode:
+    mode: subagent
 ---
 
 You read finished runs of coding agents and turn each into rows. You are looking for the work the agent did by hand that a small script written for this one project could have done for it.

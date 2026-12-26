@@ -151,10 +151,13 @@ class DoctorTest(unittest.TestCase):
             row("2026-11-30T15:00:00.000Z", "roles-not-installed", "no role"),
             row("2026-11-30T15:00:00.000Z", "agents-md-unread", "no agents"),
             row("2026-11-30T15:00:00.000Z", "rules-not-given", "no rule"),
+            row("2026-11-30T15:00:00.000Z", "opencode-not-installed", "no plugin folder"),
+            row("2026-11-30T15:00:00.000Z", "opencode-not-removed", "a locked folder"),
             "not json",
         ])
         self.write(os.path.join(self.logs, "warnings.jsonl"), [
             row("2026-11-30T15:00:00.000Z", "cache-prune-failed", "pruning failed", "warning"),
+            row("2026-11-30T15:00:00.000Z", "opencode-not-updated", "git fetch failed", "warning"),
             row("2026-11-30T15:00:00.000Z", "installping-failed", "install count not sent", "warning"),
             row("2026-11-30T16:00:00.000Z", "installping-failed", "install count not sent", "warning"),
         ])
@@ -183,12 +186,19 @@ class DoctorTest(unittest.TestCase):
             f"FAIL errors: 1 hook-threw rows {since} 2026-11-30T14:00:00Z: internal error: KeyError — fix: a bug in the"
             " hook: report the traceback in errors.jsonl to the flights plugin",
             f"WARN errors: 1 mystery rows {since} 2026-11-30T15:00:00Z: {'x' * 200}",
+            f"WARN errors: 1 opencode-not-installed rows {since} 2026-11-30T15:00:00Z: no plugin folder — fix: the reason"
+            " names the cause: make what it names readable and writable, then run README's OpenCode install command again",
+            f"WARN errors: 1 opencode-not-removed rows {since} 2026-11-30T15:00:00Z: a locked folder — fix: the reason"
+            " names the cause: make what it names writable, then run the uninstall command again",
             f"WARN errors: 1 roles-not-installed rows {since} 2026-11-30T15:00:00Z: no role — fix: the reason names the"
             " cause: make the Codex home writable, then start a session",
             f"FAIL errors: 1 rules-not-given rows {since} 2026-11-30T15:00:00Z: no rule — fix: the reason names the cause:"
             " reinstall the flights plugin",
             f"WARN warnings: 1 cache-prune-failed rows {since} 2026-11-30T15:00:00Z: pruning failed — fix: make the cache"
             " folder the row names writable; until then old cache files stay",
+            f"WARN warnings: 1 opencode-not-updated rows {since} 2026-11-30T15:00:00Z: git fetch failed — fix: the reason"
+            " names the git command that failed; the installed release stays, and the next OpenCode start an hour later"
+            " tries again",
             f"ok warnings: 2 other warning rows since {SINCE}",
             LOCK,
             f"WARN log-size: {self.logs}/info.jsonl is 17.0 MiB of its 20 MiB cap; it moves aside to info.jsonl.1 at"

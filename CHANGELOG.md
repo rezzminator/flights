@@ -6,6 +6,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Added
 
+- OpenCode installs flights (README § OpenCode): one command places the agents, the commands and the life-cycle rule for it, each new release is fetched in the background at an OpenCode start, and `uninstall` removes every file it placed. Files of engine-sync's or the user's are left as they are, and the rule is not given twice where engine-sync gives it.
 - `/flights:tailor`: reads how this project's past agents worked, prices the small jobs they did by hand, and gets a script built for each one that pays. Two agents of its own, `flights:toil-reader` and `flights:toil-judge`.
 - project tools: a script of the project answers only through the guard, `.professor/.flights/run` (`.flights/run` without a `.professor/` folder), one Python file that works with no plugin present. A tool that is unproven, changed, late, killed or silent about what it covered is `REFUSED`, with the way by hand. `python3 -I -B {plugin}/project_tools prove {repository} {name}` proves one on cases from the project's past, whole and with one thing spoiled at a time.
 - a held case a tool answers otherwise is `DISPUTED`: `prove` proves nothing until a witness, a script that works the answer out by hand, says whether the case or the tool is wrong; a disputed case cannot be changed or removed.

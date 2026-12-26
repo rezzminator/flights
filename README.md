@@ -10,7 +10,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [Project tools](#project-tools) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [OpenCode](#opencode) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [Project tools](#project-tools) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -45,6 +45,30 @@ Codex runs a plugin's hooks only once you trust them: start `codex`, open `/hook
 - **The skills.** The plugin's skills, plus `$flights:spec` and `$flights:doctor` (the two commands, as skills). `$flights:doctor` reads runs through Professor's `pfm`.
 - **The map.** The main chat at each start, and the `flights-foreman`, `flights-foreman-sonnet` and `flights-lander` roles at theirs.
 - **Not in Codex.** The `open-flights` and reading tools, the rule link cleanup, the `/flights` panel and the install count are Claude Code's alone.
+
+## OpenCode
+
+OpenCode (1.19 or later) gets the agents, the commands and the life-cycle rule, with nothing else of Professor or Claude Code installed:
+
+```sh
+d=$(mktemp -d) && git clone -q --depth 1 --branch main https://github.com/rezzminator/flights "$d" && python3 -I -B "$d/plugins/flights/opencode_setup" install; rm -rf "$d"
+```
+
+Needs `python3` (3.9 or later) and `git`. The command asks nothing, exits 0 when flights is in place and is safe to repeat: a repeat brings the newest release, or changes nothing. A new OpenCode session loads what it placed. The first OpenCode start after it takes longer: OpenCode then fetches its own plugin package.
+
+- **What is placed.** The released plugin stands in `${XDG_DATA_HOME:-~/.local/share}/flights/opencode/`. In `${XDG_CONFIG_HOME:-~/.config}/opencode/` it places the agents (`agents/flights-*.md`, spawned as `flights-foreman`, `flights-lander`, …), the commands (`command/flights-*.md`: `/flights-spec`, `/flights-doctor`, `/flights-tailor`, `/flights-trace-guide`, `/flights-tracetree`) and `plugins/flights.js`.
+- **The rule.** `plugins/flights.js` adds the life-cycle rule to OpenCode's instructions, agent names in their OpenCode spelling. OpenCode gives its instructions to sub-agents too. On a Professor host, where engine-sync's instructions file already carries the rule, it is not added a second time.
+- **Updates.** At an OpenCode start the same file looks for a new release in the background, at most once an hour; the next session loads it. A failed look is logged (see [Logs](#logs)) and the installed release stays.
+- **Your files.** Only a file carrying flights' own `managed-by: flights` header is written or removed. engine-sync's twins on a Professor host and a file of yours under the same name stay as they are, and the command names each one it left. A file of flights' that you edit is rewritten by the next update; delete its `managed-by: flights` line to keep your text.
+- **Models.** The agents name Claude Code's models, which OpenCode does not know: each runs on the model of the chat that spawned it.
+- **Agents that spawn agents.** OpenCode lets a sub-agent spawn none unless you raise the nesting depth, so `flights-tracer` reads without its readers. To allow it, add to `opencode.json`: `"subagent_depth": 3`.
+- **Not in OpenCode.** The codebase map, the project tools' news, the plugin's four tools, the `/flights` panel and the install count.
+
+Remove it, every file it placed included:
+
+```sh
+python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/flights/opencode/source/plugins/flights/opencode_setup" uninstall
+```
 
 ## The agents
 
@@ -191,7 +215,7 @@ Claude Code has no plugin component for rules, so flights places each rule where
 
 ## Logs
 
-Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every map that could not be built (`map-unavailable`), every build that failed, every failed look for languages without a kit (`kits-unchecked`), every hook that broke (`hook-threw`) or got no readable payload (`payload-unreadable`), every time a leftover rule link could not be removed (`rule-links-not-removed`), every `open-flights` rule that could not be read, registration refused or call that failed (`open-flights-rule-unread`, `open-flights-tool-refused`, `open-flights-failed`) and every flights panel scan or open that failed (`flight-log-scan-failed`, `flights-panel-scan-failed`, `flights-panel-open-failed`), `warnings.jsonl` for each project tool an agent is not told of (`tool-left-out`), each cache prune that failed (`cache-prune-failed`), each time Claude Code refused the `/flights` command or a panel redraw (`flights-panel-command-refused`, `flights-panel-redraw-refused`) and each transcript the panel could not read or cache (`flight-log-transcript-unreadable`, `flight-log-cache-failed`), `info.jsonl` for each map still building or late (`map-late`), each look for languages without a kit that git answered too late (`kits-late`), each repository with no commit yet (`map-no-commit`) and each worktree whose changed folders could not be read (`flight-folders-unread`), `debug.jsonl` for each cache hit, miss, build and prune.
+Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every map that could not be built (`map-unavailable`), every build that failed, every failed look for languages without a kit (`kits-unchecked`), every hook that broke (`hook-threw`) or got no readable payload (`payload-unreadable`), every time a leftover rule link could not be removed (`rule-links-not-removed`), every `open-flights` rule that could not be read, registration refused or call that failed (`open-flights-rule-unread`, `open-flights-tool-refused`, `open-flights-failed`), every install, update or removal for OpenCode that failed (`opencode-not-installed`) and every flights panel scan or open that failed (`flight-log-scan-failed`, `flights-panel-scan-failed`, `flights-panel-open-failed`), `warnings.jsonl` for each project tool an agent is not told of (`tool-left-out`), each cache prune that failed (`cache-prune-failed`), each new release OpenCode's copy could not fetch (`opencode-not-updated`), each time Claude Code refused the `/flights` command or a panel redraw (`flights-panel-command-refused`, `flights-panel-redraw-refused`) and each transcript the panel could not read or cache (`flight-log-transcript-unreadable`, `flight-log-cache-failed`), `info.jsonl` for each map still building or late (`map-late`), each look for languages without a kit that git answered too late (`kits-late`), each repository with no commit yet (`map-no-commit`) and each worktree whose changed folders could not be read (`flight-folders-unread`), `debug.jsonl` for each cache hit, miss, build and prune.
 
 `plugins/flights/libexec/doctor [--since <RFC3339 UTC>]` checks the plugin's health, read-only: the log folder, the error and warning rows of the last 24 hours (or since the time given) by event, each level file's size, python3 and git, the map cache, the life-cycle rule (readable, and short enough for a tool description) any leftover `flights-*.md` rule link and, run in a project with [project tools](#project-tools), whether its guard is the one this plugin brings. It prints one `ok`, `WARN` or `FAIL` line per check, each problem's fix after ` — fix: `, and exits 0 once it ran; Professor's `pfm doctor` runs it and folds its lines into its own report.
 
@@ -205,7 +229,7 @@ Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `
 
 ## Limits
 
-- OpenCode receives no map, and loads none of the agents, commands or skills from this plugin; Codex gets what [Codex](#codex) lists.
+- Codex gets what [Codex](#codex) lists, OpenCode what [OpenCode](#opencode) lists.
 - The agents hand work on to Professor's agents (`gitter` for every git write but the worktree script's, `pcm`, `documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
 - The map is read from the work tree when its commit is first seen; edits made after that show at the next commit.
 - Work trees at one commit share one build, read from whichever tree asked first: when that tree held uncommitted edits, the others see its names rather than the commit's — names it added, and none it removed — until the next commit.

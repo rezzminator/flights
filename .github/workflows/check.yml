@@ -21,8 +21,8 @@ env:
   # and git are the runner's own.
   CLAUDE_CODE_VERSION: "2.1.355"
   NODE_VERSION: "22"
-  # engine-sync renders the Codex roles and command skills `make codex-check`
-  # compares against, and the Go that builds it.
+  # engine-sync renders the Codex and OpenCode files `make codex-check` and
+  # `make opencode-check` compare against, and the Go that builds it.
   ENGINE_SYNC_REF: "1ad6ea13bacf48563a4894285552ca389c5c1864"
   GO_VERSION: "1.27.5"
 

@@ -36,6 +36,10 @@ ERROR_EVENTS = {
     "open-flights-failed": ("WARN", "the reason names the git command that failed"),
     "roles-not-installed": ("WARN", "the reason names the cause: make the Codex home writable, then start a session"),
     "agents-md-unread": ("WARN", "the reason names the cause: make the Codex home's AGENTS.md readable"),
+    "opencode-not-installed": ("WARN", "the reason names the cause: make what it names readable and writable, then run"
+                                       " README's OpenCode install command again"),
+    "opencode-not-removed": ("WARN", "the reason names the cause: make what it names writable, then run the uninstall"
+                                     " command again"),
     "rules-not-given": ("FAIL", "the reason names the cause: reinstall the flights plugin"),
     "hook-threw": ("FAIL", "a bug in the hook: report the traceback in errors.jsonl to the flights plugin"),
     "plugin-log-rows-dropped": ("FAIL", "rows were lost: make the log folder writable"),
@@ -43,6 +47,8 @@ ERROR_EVENTS = {
 # The warnings.jsonl events worth a line of their own; every other warning is summed into one ok line.
 WARNING_EVENTS = {
     "cache-prune-failed": ("WARN", "make the cache folder the row names writable; until then old cache files stay"),
+    "opencode-not-updated": ("WARN", "the reason names the git command that failed; the installed release stays, and the"
+                                     " next OpenCode start an hour later tries again"),
     "log-capped": ("WARN", None),
 }
 

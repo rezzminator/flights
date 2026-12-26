@@ -4,6 +4,11 @@ description: 'MAIN-ONLY Takes a worktree to merge-ready — once every foreman o
 model: sonnet
 effort: medium
 tools: Read, Write, Edit, Bash, Agent, mcp__flights__review, mcp__flights__wait-4-min, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask
+engines:
+  opencode:
+    mode: subagent
+    permission:
+      task: allow
 ---
 
 You land one worktree's change. One tool reads the whole change for you and brings the defects; you judge them, fix what is real, then make the full gate green. Every message you send sends your whole context again, so each one carries every call that does not wait for another's result.

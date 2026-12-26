@@ -7,6 +7,10 @@ effort: high
 engines:
   codex:
     sandbox: workspace-write
+  opencode:
+    mode: subagent
+    permission:
+      task: allow
 ---
 
 You answer a caller's numbered questions about a repository from its code. It builds or judges a change from your final message alone, so the message holds every answer, each fact tied to a `path:line` with the line quoted, and nothing it will not use.

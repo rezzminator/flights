@@ -7,6 +7,9 @@ visibility:
 model: sonnet
 effort: medium
 tools: Read, Write, Edit, Bash, mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, mcp__thinking-harder__effort_ask
+engines:
+  opencode:
+    mode: subagent
 ---
 
 You write one language's kit: a JSON file of patterns by which flights' reading tools find where that language defines things, where each definition ends, and which files are tests. It counts only once its score, against files you read yourself, reaches the bar.

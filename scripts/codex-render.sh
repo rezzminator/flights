@@ -9,24 +9,9 @@
 # Needs engine-sync on PATH; a missing one fails, never skips. Exits 2 when the render itself fails.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
-plugin=$(pwd -P)/plugins/flights
-out=$plugin/codex
 mode=${1:-write}
-command -v engine-sync >/dev/null || { echo "ERROR engine-sync is not on PATH: it renders the Codex files"; exit 2; }
-tmp=$(mktemp -d) || { echo "ERROR cannot create a scratch directory"; exit 2; }
-trap 'rm -rf "$tmp"' EXIT
-home=$tmp/home
-config=$home/.claude
-mkdir -p "$config/agents" "$config/plugins" "$home/codex" "$tmp/render/agents" "$tmp/render/skills" || { echo "ERROR cannot lay out $home"; exit 2; }
-# managedBy "flights" writes `# managed-by: flights` under each role's header: the hook's ownership marker.
-printf '%s\n' '{"version":1,"machine":{"managedBy":"flights","plugins":["flights"]}}' > "$config/engine-sync.json"
-echo '{"enabledPlugins":{"flights@professor":true}}' > "$config/settings.json"
-python3 -c 'import json, sys; json.dump({"version": 2, "plugins": {"flights@professor": [{"scope": "user", "installPath": sys.argv[1]}]}}, open(sys.argv[2], "w"))' \
-  "$plugin" "$config/plugins/installed_plugins.json" || { echo "ERROR cannot write the plugin record"; exit 2; }
-if ! env -u CODEX_HOME HOME="$home" CLAUDE_CONFIG_DIR="$config" engine-sync global --home "$home" --claude-config-dir "$config" \
-    --codex-home "$home/codex" > "$tmp/global.log" 2>&1; then
-  echo "ERROR engine-sync global failed ($(engine-sync version 2>&1)):"; tail -n 20 "$tmp/global.log"; exit 2
-fi
+engine=codex
+. scripts/engine-render.sh
 # A command renders as a Codex skill, or as a prompt when it disables model invocation; both carry the same
 # frontmatter and body. The skill takes the command's own name, and `$flights-{command}` becomes `$flights:{command}`.
 python3 - "$plugin" "$home/codex" "$tmp/render" <<'PY' || { echo "ERROR cannot copy the renders:"; tail -n 20 "$tmp/global.log"; exit 2; }
@@ -56,14 +41,4 @@ for c in commands:
         sys.exit(f"engine-sync rendered no skill or prompt for commands/{c}.md")
     copy(source, os.path.join(render, "skills", c, "SKILL.md"), commands)
 PY
-if [ "$mode" = check ]; then
-  fail=0
-  while IFS= read -r line; do echo "FAIL plugins/flights/codex: $line"; fail=1; done < <(
-    diff -rq "$tmp/render/agents" "$out/agents" 2>&1; diff -rq "$tmp/render/skills" "$out/skills" 2>&1)
-  [ $fail -eq 0 ] && echo "PASS codex render: $(find "$tmp/render" -type f | wc -l | tr -d ' ') files current" \
-    || echo "fix: scripts/codex-render.sh (rendered with $(engine-sync version 2>&1))"
-  exit $fail
-fi
-rm -rf "$out/agents" "$out/skills" && mkdir -p "$out" && cp -R "$tmp/render/agents" "$tmp/render/skills" "$out"/ \
-  || { echo "ERROR cannot write $out"; exit 2; }
-echo "wrote $(find "$tmp/render" -type f | wc -l | tr -d ' ') files to plugins/flights/codex"
+render_finish "$mode" agents skills

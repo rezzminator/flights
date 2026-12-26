@@ -7,7 +7,8 @@ session) and answers with one context: the rules the Codex home's AGENTS.md lack
 skill needs, and one line per role change or failure, logged. `main` is the entry point; it exits 0 on every path.
 
 - __main__.py: puts the package's parent on sys.path, which `python3 -I` leaves out, and calls main.
-- roles.py: the roles: the Codex home, the ownership marker, the atomic write, the sync and its line.
+- roles.py: the roles: the Codex home, the ownership marker, the atomic write, the sync and its line; opencode_setup
+  installs its files by them.
 - rules.py: the rules in rules/: AGENTS.md's compiled-rule labels, the frontmatter cut, the flights:{agent} → flights-{agent} rename.
 
 The hook's JSON answer and the logging library are codebase_map's (hook.response, plugin_log), shared, not copied.

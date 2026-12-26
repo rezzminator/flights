@@ -39,7 +39,7 @@ SONNET_FOREMAN_LINES = {
 # The one body line that differs, the foreman's and the Sonnet foreman's ending of it.
 CRITICAL_ENDING = (", or that others will build on, goes to `SendMessage(to: \"main\")` with the choice you go on with; "
                    "an answer that differs is adopted when it comes.", " is the first of DECISIONS.")
-FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
+FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools", "engines"]
 EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: high\n  parentTag: ignore\n"
 FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, SendMessage, "
                  "mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, "
@@ -106,6 +106,32 @@ class ShippedNamesTest(unittest.TestCase):
         self.assertEqual(hook.MAP_AGENT_TYPES, want)
         shipped = {p.stem for p in (AGENTS.parent / "codex" / "agents").glob("flights-*.toml")}
         self.assertEqual(hook.MAP_AGENT_TYPES - shipped, set(), f"{AGENTS}: a map agent type no agent carries")
+
+
+class OpenCodeRenderTest(unittest.TestCase):
+    def test_every_agent_is_a_subagent_and_only_the_spawning_ones_may_spawn(self):
+        rendered = {p.stem: p.read_text(encoding="utf-8").split("\n---\n")[0] for p in
+                    (AGENTS.parent / "opencode" / "agents").glob("flights-*.md")}
+        self.assertEqual(sorted(f"flights-{p.stem}" for p in AGENTS.glob("*.md")), sorted(rendered))
+        self.assertTrue(rendered, f"no render beside {AGENTS}")
+        self.assertEqual([], [name for name, front in rendered.items() if "\nmode: subagent\n" not in front])
+        self.assertEqual(["flights-lander", "flights-speccer", "flights-sub-tracer", "flights-tracer"],
+                         sorted(name for name, front in rendered.items() if "\npermission:\n  task: allow" in front))
+
+    def test_an_agent_that_writes_files_is_not_denied_edit(self):
+        # OpenCode's `edit: false` takes its write tool too.
+        writers = [p.stem for p in AGENTS.glob("*.md") if re.search(r"^tools:.*\bWrite\b", p.read_text(encoding="utf-8"), re.M)]
+        self.assertTrue(writers, f"no agent under {AGENTS} writes")
+        renders = AGENTS.parent / "opencode" / "agents"
+        self.assertEqual([], [name for name in writers
+                              if "\n  edit: false\n" in (renders / f"flights-{name}.md").read_text(encoding="utf-8")])
+
+    def test_no_render_names_what_opencode_would_not_read_as_meant(self):
+        renders = list((AGENTS.parent / "opencode").glob("*/flights-*.md"))
+        self.assertTrue(renders, f"no render beside {AGENTS}")
+        self.assertEqual([], [p.name for p in renders if "/flights:" in p.read_text(encoding="utf-8")])
+        commands = [p for p in renders if p.parent.name == "command"]
+        self.assertEqual([], [p.name for p in commands if re.search(r"\$\d", p.read_text(encoding="utf-8"))])
 
 
 class FlightContractsTest(unittest.TestCase):

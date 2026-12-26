@@ -8,7 +8,7 @@ import re
 
 from open_flights.description import FRONTMATTER
 
-# engine-sync's global rules fence in {codex home}/AGENTS.md labels each rule `<!-- rule: flights/rules/{stem}.md -->`;
+# engine-sync's global rules, in {codex home}/AGENTS.md and in OpenCode's instructions file, label each rule `<!-- rule: flights/rules/{stem}.md -->`;
 # a fence compiled while the rules were linked labels it `<!-- rule: {rules dir}/flights-{stem}.md -->`.
 COMPILED = "<!-- rule: (?:flights/rules/{stem}|[^\n]*/flights-{stem})\\.md -->"
 
@@ -25,7 +25,7 @@ def stems(folder: str) -> list[str]:
         raise Unreadable(f"{folder} cannot be read: {error.strerror}") from None
 
 
-def to_codex(text: str, agents: list[str]) -> str:
+def dashed(text: str, agents: list[str]) -> str:
     """Each `flights:{agent}` written `flights-{agent}`, word-bounded as engine-sync does: `p:a` never touches `p:a-b`."""
     for agent in agents:
         text = re.sub(rf"flights:{re.escape(agent)}(?![\w-])", f"flights-{agent}", text)
@@ -47,6 +47,17 @@ def carried(home: str | None) -> tuple[str, str | None]:
         return "", f"{path} cannot be read: {error.strerror}"
 
 
+def text(folder: str, stem: str, agents: list[str]) -> str:
+    """The rule as Codex and OpenCode get it: under its own label, without frontmatter, the agents in their spelling."""
+    path = os.path.join(folder, stem + ".md")
+    try:
+        with open(path, encoding="utf-8") as f:
+            body = FRONTMATTER.sub("", f.read(), count=1)
+    except OSError as error:
+        raise Unreadable(f"{path} cannot be read: {error.strerror}") from None
+    return f"<!-- rule: flights/{stem}.md -->\n{dashed(body, agents).strip()}"
+
+
 def context(plugin_root: str, home: str | None) -> tuple[str | None, str | None]:
     """The rules AGENTS.md lacks, joined, or None when it carries them all; and the reason AGENTS.md went unread, when
     it did (every rule is then given: a rule twice beats a rule missing)."""
@@ -57,11 +68,5 @@ def context(plugin_root: str, home: str | None) -> tuple[str | None, str | None]
     for stem in stems(folder):
         if re.search(COMPILED.format(stem=re.escape(stem)), compiled):
             continue
-        path = os.path.join(folder, stem + ".md")
-        try:
-            with open(path, encoding="utf-8") as f:
-                body = FRONTMATTER.sub("", f.read(), count=1)
-        except OSError as error:
-            raise Unreadable(f"{path} cannot be read: {error.strerror}") from None
-        parts.append(f"<!-- rule: flights/{stem}.md -->\n{to_codex(body, agents).strip()}")
+        parts.append(text(folder, stem, agents))
     return ("\n\n".join(parts) or None), unread
