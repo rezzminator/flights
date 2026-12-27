@@ -28,6 +28,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/old-claude-code.sh\" flights 2.1.334", "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [

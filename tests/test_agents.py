@@ -186,7 +186,8 @@ class FlightContractsTest(unittest.TestCase):
             with self.subTest(name):
                 body = text(name)
                 self.assertIn("Wait with `mcp__flights__wait-4-min` and their logs, alone in its message, again while one is "
-                              "RUNNING; without that tool: `timeout 170 bash -c 'until [ -s \"$1\" ]; do sleep 5; done; "
+                              "RUNNING or UNKNOWN; at a run's second UNKNOWN never call it passed from its log: a run passed only when its `{log}.rc` holds 0; with no such file, wait again, and once no process of the run lives report it ended with no exit code; "
+                              "without that tool: `timeout 170 bash -c 'until [ -s \"$1\" ]; do sleep 5; done; "
                               "cat \"$1\"; tail -n 15 \"$2\"' _ {log}.rc {log}` (Bash `timeout` 175000).", body,
                               f"{agent(name)}: the tool wait, and a Bash wait ending before the harness backgrounds it")
 

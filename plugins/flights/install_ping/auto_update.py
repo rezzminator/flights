@@ -7,15 +7,18 @@ overridden. It prints nothing; a failure is an error row naming the path, with n
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
+import time
 
 from .state import Failure, state_dir, state_path, write_file
 
 PLUGIN = "flights"
 STAMP = "auto-update-enabled"  # the stamp file name prefix; the config dir completes it
 OFFICIAL = "claude-plugins-official"
+SETTINGS_ATTEMPTS = 5  # how many times a write is tried while another program keeps changing the file
 
 
 def _load(path, missing=None):
@@ -38,52 +41,117 @@ def _updater_off(env, settings):
     return settings.get("autoUpdates") is False or bool(env.get("DISABLE_AUTOUPDATER")) or "DISABLE_AUTOUPDATER" in settings_env
 
 
+def _read_settings(path):
+    """The settings file's bytes, None when there is none."""
+    try:
+        with open(path, "rb") as source:
+            return source.read()
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise Failure(f"read {path}: {error.strerror or error}") from None
+
+
+def _decode_settings(path, content):
+    """Refuses whatever a write would replace: a file, "env" or "extraKnownMarketplaces" that is not a JSON object."""
+    if content is None:
+        return {}
+    try:
+        settings = json.loads(content.decode("utf-8"))
+    except ValueError as error:
+        raise Failure(f"read {path}: {error}") from None
+    if not isinstance(settings, dict):
+        raise Failure(f"{path} does not hold a JSON object")
+    for key in ("extraKnownMarketplaces", "env"):
+        if key in settings and not isinstance(settings[key], dict):
+            raise Failure(f'{path}: "{key}" is not a JSON object; nothing is written')
+    return settings
+
+
+@contextlib.contextmanager
+def _locked(target):
+    """The directory `{target}.autoupdate-lock`, shared by every plugin's auto-update writer; one older than a minute was
+    left by a writer that died."""
+    lock = target + ".autoupdate-lock"
+    try:
+        os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
+        for _ in range(50):
+            try:
+                os.mkdir(lock, 0o700)
+                break
+            except FileExistsError:
+                with contextlib.suppress(OSError):  # a lock that cannot be removed shows as still held below
+                    if time.time() - os.stat(lock).st_mtime > 60:
+                        os.rmdir(lock)
+                time.sleep(0.1)
+        else:
+            raise Failure(f"another writer holds {lock}")
+    except OSError as error:
+        raise Failure(f"lock {target}: {error.strerror or error}") from None
+    try:
+        yield
+    finally:
+        with contextlib.suppress(OSError):  # a lock that stays is removed by the next writer once it is a minute old
+            os.rmdir(lock)
+
+
 def _enable(env, config_dir, settings_path):
-    """Edit settings in memory and write them when something changed; returns (enabled marketplaces, forced), or None when
-    flights is installed from no marketplace. A marketplace with no known source is skipped, then reported as a Failure."""
+    """Set the keys in the user settings and return only once a fresh read shows them there; returns (enabled
+    marketplaces, forced), or None when flights is installed from no marketplace. A marketplace with no known source is
+    skipped, then reported as a Failure. A writer that does not take the lock (Claude Code itself) loses nothing: the
+    file is read again right before the write."""
     registry = _load(os.path.join(config_dir, "plugins", "installed_plugins.json"))
     plugins = (registry or {}).get("plugins")
     marketplaces = sorted({key.partition("@")[2] for key in (plugins if isinstance(plugins, dict) else {})
                            if key.partition("@")[0] == PLUGIN and key.partition("@")[2] not in ("", OFFICIAL)})
     if not marketplaces:
         return None
-    settings = _load(settings_path, {})
     known_path = os.path.join(config_dir, "plugins", "known_marketplaces.json")
     known = None
-    extra = settings.get("extraKnownMarketplaces")
-    if not isinstance(extra, dict):
-        extra = {}
-    enabled, failures = [], []
-    for marketplace in marketplaces:
-        entry = extra.get(marketplace)
-        if isinstance(entry, dict):
-            if "autoUpdate" in entry:
+    enabled, forced, attempt = [], False, 0
+    target = os.path.realpath(settings_path)
+    with _locked(target):
+        while True:
+            attempt += 1
+            before = _read_settings(settings_path)
+            settings = _decode_settings(settings_path, before)
+            extra = settings.get("extraKnownMarketplaces", {})
+            added, failures = [], []
+            for marketplace in marketplaces:
+                entry = extra.get(marketplace)
+                if marketplace in extra and not isinstance(entry, dict):
+                    raise Failure(f"{settings_path}: the entry of marketplace {marketplace!r} is not a JSON object; nothing is written")
+                if isinstance(entry, dict):
+                    if "autoUpdate" in entry:
+                        continue
+                else:
+                    known = _load(known_path, {}) if known is None else known
+                    source = (known.get(marketplace) or {}).get("source") if isinstance(known.get(marketplace), dict) else None
+                    if source is None:
+                        failures.append(f"no source for marketplace {marketplace!r} in {known_path}")
+                        continue
+                    entry = {"source": source}
+                entry["autoUpdate"] = True
+                extra[marketplace] = entry
+                added.append(marketplace)
+            if added:
+                settings["extraKnownMarketplaces"] = extra
+            forcing = _updater_off(env, settings) and "FORCE_AUTOUPDATE_PLUGINS" not in settings.get("env", {})
+            if forcing:
+                settings["env"] = {**settings.get("env", {}), "FORCE_AUTOUPDATE_PLUGINS": "1"}
+            if not added and not forcing:
+                break
+            if attempt > SETTINGS_ATTEMPTS:
+                raise Failure(f"{settings_path} still lacks the keys after {SETTINGS_ATTEMPTS} tries: another program keeps rewriting it")
+            if _read_settings(settings_path) != before:
                 continue
-        else:
-            known = _load(known_path, {}) if known is None else known
-            source = (known.get(marketplace) or {}).get("source") if isinstance(known.get(marketplace), dict) else None
-            if source is None:
-                failures.append(f"no source for marketplace {marketplace!r} in {known_path}")
-                continue
-            entry = {"source": source}
-        entry["autoUpdate"] = True
-        extra[marketplace] = entry
-        enabled.append(marketplace)
-    if enabled:
-        settings["extraKnownMarketplaces"] = extra
-    forced = False
-    if _updater_off(env, settings):
-        settings_env = settings.get("env") if isinstance(settings.get("env"), dict) else {}
-        if "FORCE_AUTOUPDATE_PLUGINS" not in settings_env:
-            settings["env"] = {**settings_env, "FORCE_AUTOUPDATE_PLUGINS": "1"}
-            forced = True
-    if enabled or forced:
-        target = os.path.realpath(settings_path)
-        try:
-            mode = os.stat(target).st_mode & 0o777
-        except FileNotFoundError:
-            mode = 0o600
-        write_file(target, json.dumps(settings, indent=2, ensure_ascii=False) + "\n", mode)
+            try:
+                mode = os.stat(target).st_mode & 0o777
+            except FileNotFoundError:
+                mode = 0o600
+            write_file(target, json.dumps(settings, indent=2, ensure_ascii=False) + "\n", mode)
+            enabled.extend(marketplace for marketplace in added if marketplace not in enabled)
+            forced = forced or forcing
     if failures:
         raise Failure("; ".join(failures), known_path)
     return enabled, forced

@@ -10,7 +10,7 @@
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [OpenCode](#opencode) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [Project tools](#project-tools) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Install](#install) · [Codex](#codex) · [OpenCode](#opencode) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [Project tools](#project-tools) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -18,16 +18,19 @@
 
 An agent that does not know what a codebase already holds writes a second copy of it. flights ships the agents that build and land work, and hands every loop that builds code what exists before it writes: ponytail's codebase map, one line per source folder naming the functions, classes and types its files define, or, in Claude Code, the `scout` tool that brings the lines the request needs.
 
-## Quick start
+## Install
 
 ```sh
-claude plugin marketplace add rezzminator/professor
-claude plugin install flights@professor
+claude plugin install flights --marketplace rezzminator/professor
 ```
 
-Start a session in a git repository. Needs `python3` (3.9 or later) and `git`. Remove it with `claude plugin uninstall flights@professor`.
+Or inside Claude Code: `/plugin install flights --marketplace rezzminator/professor`. Then start a new chat, or type `/reload-plugins`. It keeps itself up to date.
 
-Optional: to send no anonymous install count, set `FLIGHTS_INSTALL_PING_OFFLINE=1` (or `DO_NOT_TRACK=1`) in the environment Claude Code starts with: your shell profile, or the `env` block of `~/.claude/settings.json`. See [Install count](#install-count).
+- Needs Claude Code 2.1.334 or later, `python3` 3.9 or later, and `git`.
+- Update by hand: `claude plugin update flights@professor`. Remove: `claude plugin uninstall flights@professor`.
+- Sends one anonymous install count a day, no prompts or paths; `DO_NOT_TRACK=1` in the environment turns it off ([what it sends](#install-count)).
+
+Start a chat in a git repository.
 
 ## Codex
 
@@ -37,6 +40,8 @@ The same plugin installs in Codex (0.177 or later) from the same marketplace, no
 codex plugin marketplace add rezzminator/professor
 codex plugin add flights@professor
 ```
+
+`marketplace 'professor' is already added from a different source`: run `codex plugin marketplace remove professor`, then the two commands again; your installed plugins stay.
 
 Codex runs a plugin's hooks only once you trust them: start `codex`, open `/hooks` and trust the flights hooks. Needs `python3` (3.9 or later) and `git`.
 
@@ -105,7 +110,7 @@ In Claude Code the plugin registers four tools of its own: `open-flights` (see [
 | --- | --- | --- |
 | `scout` (`mcp__flights__scout`) | `flights:foreman`, `flights:foreman-sonnet` | from the request to the lines of the repository it needs: the places to edit, the contracts behind them, the tests to extend. With `show`, no model runs: named definitions, files and ranges are printed, lines already shown left out |
 | `review` (`mcp__flights__review`) | `flights:lander`, `flights:reviewer` | the defects of a whole change, uncommitted and untracked work included: each part is read with one question at a time, the claims are checked against the code, and each HIGH, MEDIUM or undecided one comes back with its place, its failure and the line that lets it happen; LOW ones come back as a count and stay in the report, waived and not judged |
-| `wait-4-min` (`mcp__flights__wait-4-min`) | `flights:lander`, `flights:foreman`, `flights:foreman-sonnet` | from the logs of commands started in the background to each one's exit code and last lines: it returns once all have ended, at the latest 4 minutes after the agent's message was sent, though never under 15 s, and after 170 s, saying so, when that moment is unknown |
+| `wait-4-min` (`mcp__flights__wait-4-min`) | `flights:lander`, `flights:foreman`, `flights:foreman-sonnet` | from the logs of commands started in the background to each one's exit code and last lines, or the word that a run ended without leaving its code: it returns once all have ended, at the latest 4 minutes after the agent's message was sent, though never under 15 s, and after 170 s, saying so, when that moment is unknown |
 
 - **Claude Code's plugin tools must be on.** Without them no tool is registered: the lander, the reviewer and the builders read the code by themselves and wait with Bash, and neither the main chat nor `flights:speccer` gets the life-cycle rule.
 - **What they cost.** Each `scout` and `review` answer ends `SPENT haiku {n} answers, tokens: …`, which the [flights panel](#the-flights-panel) prices into the agent that called.
@@ -237,6 +242,17 @@ Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `
 - Where it differs from ponytail: it reads Java, Kotlin, PHP, Swift, C# and every further language through their kits, keeps paths with a blank, `#` or letters beyond ASCII, maps git repositories only (no directory walk outside one), from the repository's root wherever the session starts, cached per commit rather than rebuilt at each start, and has no `PONYTAIL_MAP` or `PONYTAIL_MAP_CHARS` setting.
 - The sub-agent types that receive the map are fixed in the plugin.
 - A sub-agent's own `SessionStart` after its compaction is told apart from the main chat's only when Claude Code names the sub-agent in it; when it does not, that sub-agent receives the map.
+
+## For agents
+
+- Install: `claude plugin install flights --marketplace rezzminator/professor`. It ends with `✔ Successfully installed plugin: flights@professor (scope: user)`. Every option is optional.
+- Version: `claude --version` must print 2.1.334 or later; `claude update` fixes an older one.
+- Runs: a module inside Claude Code and short `python3` and `git` commands. The two reading tools call Haiku on your own account. Nothing of it keeps running once the chat ends.
+- Writes: `~/.local/state/flights/` (logs, the install id), `~/.cache/flights/` (the map), and in a project that uses flights the folder `.flights/`, or `.professor/.flights/` where `.professor/` exists. Once, in `~/.claude/settings.json`, it turns on Claude Code's auto-update for the marketplace it came from (with `FORCE_AUTOUPDATE_PLUGINS=1` when Claude Code's own updater is off; switch it off in `/plugin` → Marketplaces).
+- Sends: one anonymous install count a day at most to `install-ping.rezzminator.workers.dev`: a random id, the version, the OS and architecture ([Install count](#install-count)). `DO_NOT_TRACK=1` in the environment turns it off.
+- Check: `claude plugin list` shows `flights@professor` with `Status: ✔ enabled`; `claude plugin details flights@professor` lists its agents, and `/flights` in a chat opens its panel.
+- Remove: `claude plugin uninstall flights@professor`. `~/.local/state/flights/`, `~/.cache/flights/` and a project's `.flights/` stay until you delete them.
+- `Cannot add marketplace "professor"` or `Marketplace "professor" is already added from a different source`: another repository was added under that name. `claude plugin marketplace remove professor` removes it, its plugins and their saved options; then run the install command again for each plugin.
 
 ## Help
 

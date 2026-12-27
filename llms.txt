@@ -1,0 +1,7 @@
+# flights
+
+> A Claude Code and Codex plugin: agents that build, review and land work, reading tools for them, and a one-line-per-folder map of the codebase.
+
+- [For agents](README.md#for-agents): the install command, the oldest Claude Code it runs on, what it runs, writes and sends, how to check it loaded, how to remove it
+- [README](README.md): everything it does, and every option
+- [Changelog](CHANGELOG.md)

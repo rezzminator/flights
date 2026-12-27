@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import install_ping
 from codebase_map.plugin_log import PluginLog
+from install_ping import auto_update
 from install_ping.auto_update import stamp_name
 from tests import PLUGIN_DIR
 
@@ -367,6 +368,33 @@ class AutoUpdateTest(unittest.TestCase):
         self.write(os.path.join(first, "settings.json"), '{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}')
         install_ping.enable_marketplace_auto_update({**self.env, "CLAUDE_CONFIG_DIR": first}, self.log)
         self.assertEqual('{"extraKnownMarketplaces":{"pro":{"autoUpdate":false}}}', self.read(os.path.join(first, "settings.json")))
+
+    def test_the_settings_write_beside_another_writer(self):
+        # The file is every plugin's and Claude Code's: a write never carries what was read before another writer's
+        # change, and never replaces what is not a JSON object.
+        added = '{\n  "theme": "dark",\n  ' + FORCED_ENTRY + '\n}\n'
+        refused = ["null", '{"autoUpdates":false,"env":"A=b"}', '{"extraKnownMarketplaces":[]}', '{"extraKnownMarketplaces":{"pro":"off"}}']
+        rows = [("a change after the read is kept", "{}", '{"theme":"dark"}', added, True),
+                *[(settings, settings, None, settings, False) for settings in refused]]
+        for name, settings, change, want, want_stamp in rows:
+            with self.subTest(name):
+                shutil.rmtree(self.root, True)
+                self.write(os.path.join(self.config, "plugins", "installed_plugins.json"), json.dumps(INSTALLED))
+                self.write(os.path.join(self.config, "plugins", "known_marketplaces.json"), json.dumps(KNOWN))
+                self.write(self.settings, settings)
+                real, changes = auto_update._read_settings, [change] if change else []
+
+                def read_then_change(path):
+                    content = real(path)
+                    if changes:
+                        self.write(path, changes.pop())
+                    return content
+
+                with unittest.mock.patch.object(auto_update, "_read_settings", read_then_change):
+                    install_ping.enable_marketplace_auto_update(self.env, self.log)
+                self.assertEqual(want, self.read(self.settings), self.settings)
+                self.assertEqual(want_stamp, os.path.exists(self.stamp()), self.stamp())
+                self.assertFalse(os.path.exists(self.settings + ".autoupdate-lock"))
 
     def test_stamp_name_is_the_config_dir_digest(self):
         self.assertEqual("auto-update-enabled-b4596838f0cb", stamp_name("/cfg/one"))

@@ -10,6 +10,18 @@ At each `SessionStart` of the main chat, and at the `SubagentStart` of the Codex
 
 The life-cycle rule (`rules/life-cycle.md`) is read at each session start into the description of `open-flights`; in Codex the `SessionStart` hook hands it to the main chat, and in OpenCode the installed plugin file adds it to the instructions. The coding and testing rules (`agent-rules/`) stand in the definitions of the two foremen, the lander and the speccer. At each main-chat `SessionStart` every `flights-{stem}.md` symlink to a `rules/{stem}.md` that an earlier version left in `$CLAUDE_CONFIG_DIR/rules` (else `~/.claude/rules`) is removed; any other link, file or folder of that name is never touched.
 
-Install with `claude plugin install flights@professor` after `claude plugin marketplace add rezzminator/professor`. Needs `python3` 3.9 or later and `git`. Codex and OpenCode install it by the commands of the full documentation (OpenCode: `python3 -I -B opencode_setup install` from any copy of this folder). Limits: Codex and OpenCode get the agents, the commands and the life-cycle rule but none of the four tools, and OpenCode no map; the agents' hand-offs need Professor. Remove it with `claude plugin uninstall flights@professor`; a `flights-*.md` link an earlier version left there is then yours to delete. Full documentation: <https://github.com/rezzminator/flights>
+## Install
+
+```sh
+claude plugin install flights --marketplace rezzminator/professor
+```
+
+Or inside Claude Code: `/plugin install flights --marketplace rezzminator/professor`. Then start a new chat, or type `/reload-plugins`. It keeps itself up to date.
+
+- Needs Claude Code 2.1.334 or later, `python3` 3.9 or later, and `git`.
+- Update by hand: `claude plugin update flights@professor`. Remove: `claude plugin uninstall flights@professor`.
+- Sends one anonymous install count a day, no prompts or paths; `DO_NOT_TRACK=1` in the environment turns it off ([what it sends](https://github.com/rezzminator/flights#install-count)).
+
+Codex and OpenCode install it by the commands of the full documentation (OpenCode: `python3 -I -B opencode_setup install` from any copy of this folder). Limits: Codex and OpenCode get the agents, the commands and the life-cycle rule but none of the four tools, and OpenCode no map; the agents' hand-offs need Professor. After a removal, a `flights-*.md` link an earlier version left in the rules folder is yours to delete. Full documentation: <https://github.com/rezzminator/flights>
 
 Built and maintained with [Professor](https://github.com/rezzminator/professor).

@@ -45,7 +45,7 @@ Work too large for one step 3 goes group by group: items that share files, a pat
 
 ## Waiting
 
-A command that can run past 3 minutes runs in the background, `rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc`, `{log}` a name no earlier run used. Wait with `mcp__flights__wait-4-min` and their logs, alone in its message, again while one is RUNNING; without that tool: `timeout 170 bash -c 'until [ -s "$1" ]; do sleep 5; done; cat "$1"; tail -n 15 "$2"' _ {log}.rc {log}` (Bash `timeout` 175000). Never end your turn while a command of yours runs.
+A command that can run past 3 minutes runs in the background, `rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc`, `{log}` a name no earlier run used. Keep the form exact: inside `bash -c "…"` its `$?` is filled in before the run, and a failure reads as passed. Wait with `mcp__flights__wait-4-min` and their logs, alone in its message, again while one is RUNNING or UNKNOWN; at a run's second UNKNOWN never call it passed from its log: a run passed only when its `{log}.rc` holds 0; with no such file, wait again, and once no process of the run lives report it ended with no exit code; without that tool: `timeout 170 bash -c 'until [ -s "$1" ]; do sleep 5; done; cat "$1"; tail -n 15 "$2"' _ {log}.rc {log}` (Bash `timeout` 175000). Never end your turn while a command of yours runs.
 
 ## Law
 

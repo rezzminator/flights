@@ -12,7 +12,7 @@ const STEPS = 'wait-4-min/wait-4-min.py';
 const WAITERS = ['flights:lander', 'flights:foreman', 'flights:foreman-sonnet']; // the agents that are offered it; every other loop never sees it
 const SECONDS = 240; // the 4 minutes of the name: the wait ends inside the agent's 5-minute prompt cache
 
-const DESCRIPTION = 'Waits for commands you started in the background as rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc, each {log} a name no earlier run used. Give their logs: it returns when all end, within 4 minutes of your message, with each exit code and last lines. Call it again, alone in its message, while one is RUNNING.';
+const DESCRIPTION = 'Waits for commands you started in the background as rm -f {log}.rc; ({command}) > {log} 2>&1; echo $? > {log}.rc, each {log} a name no earlier run used. Give their logs: it returns when all end, within 4 minutes of your message, with each exit code and last lines. A run started in another form ends the wait too, but its exit code may be unknown. Call it again, alone in its message, while one is RUNNING or UNKNOWN; at the second UNKNOWN of one run never call it passed from its log: a run passed only when its {log}.rc holds 0; with no such file, wait again, and once no process of the run lives report it ended with no exit code.';
 const INPUT = {
   type: 'object', additionalProperties: false, required: ['logs'],
   properties: {
