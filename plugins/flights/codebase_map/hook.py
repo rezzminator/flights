@@ -48,7 +48,7 @@ def flight_paths(top: str, env: dict[str, str], deadline: float, log: PluginLog,
 
     try:
         untracked = Beside(repo.untracked_paths, top, env, timeout())
-        base = repo.merge_base(top, repo.main_worktree_head(top, env, timeout()), env, timeout())
+        base = repo.merge_base(top, "main-worktree/HEAD", env, timeout())
         return repo.changed_paths(top, base, env, timeout()) + untracked.result()
     except Unavailable as error:
         log.record("info", "flight-folders-unread", f"the folders this worktree changed could not be read, so it gets the"
@@ -56,20 +56,22 @@ def flight_paths(top: str, env: dict[str, str], deadline: float, log: PluginLog,
         return None
 
 
-def map_text(cwd: str, env: dict[str, str], deadline: float, log: PluginLog, session: str | None = None) -> str | None:
+def map_text(cwd: str, env: dict[str, str], deadline: float, log: PluginLog, session: str | None = None,
+             wait: bool = True) -> str | None:
     """The map for the repository holding cwd: a linked worktree's changed folders, else every folder. None outside a
     git repository, which is no failure: there is no codebase to map; None when no tracked source file names anything,
-    where ponytail too adds no map."""
+    where ponytail too adds no map. While HEAD's map is not cached an earlier commit's is served, its header saying so;
+    with none, a build is waited for only when wait."""
     # The question every answer needs gets GIT_TIMEOUT whatever the deadline: a spent one still says why.
     place = repo.place(cwd, env, GIT_TIMEOUT)
     if place is None:
         return None
-    top, head, linked = place
+    top, head, linked, common = place
     paths = flight_paths(top, env, deadline, log, session) if linked else None
-    lines = cache.map_for(top, head, env, deadline, log)
+    lines, note = cache.map_for(top, head, common, env, deadline, log, wait)
     # A worktree whose changes reach no folder with a line (fresh, or only non-source files) gets the full map.
-    flight = render.flight_map(lines, paths) if paths is not None else ""
-    return flight or render.full_map(lines) or None
+    flight = render.flight_map(lines, paths, note) if paths is not None else ""
+    return flight or render.full_map(lines, note) or None
 
 
 def is_claude_main_chat(payload: dict, env: dict[str, str]) -> bool:
@@ -114,7 +116,8 @@ def respond(payload: dict, env: dict[str, str], deadline: float, log: PluginLog)
     # Claude Code runs the hook in the session's folder; a payload without cwd means that one.
     cwd = payload.get("cwd") or os.getcwd()
     try:
-        text = map_text(cwd, env, deadline, log, payload.get("session_id"))
+        # After a compaction the user sits before the spinner: no build is waited for then.
+        text = map_text(cwd, env, deadline, log, payload.get("session_id"), payload.get("source") != "compact")
     except Unavailable as error:
         text = f"{UNAVAILABLE}{error}"
         level, event = (("info", "map-late") if isinstance(error, Late) else ("info", "map-no-commit")

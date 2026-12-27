@@ -4,6 +4,10 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ## [Unreleased]
 
+### Changed
+
+- the codebase map makes no session start wait where the repository already has one (after this upgrade, from the first start or build that names it): while HEAD's map builds, the newest earlier one is given, its header saying `from an earlier commit`. After a compaction no build is waited for at all.
+
 ### Added
 
 - OpenCode installs flights (README § OpenCode): one command places the agents, the commands and the life-cycle rule for it, each new release is fetched in the background at an OpenCode start, and `uninstall` removes every file it placed. Files of engine-sync's or the user's are left as they are, and the rule is not given twice where engine-sync gives it.

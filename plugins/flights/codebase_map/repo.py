@@ -14,9 +14,10 @@ def git_env(env: dict[str, str]) -> dict[str, str]:
     return {**env, "LC_ALL": "C", "GIT_OPTIONAL_LOCKS": "0"}
 
 
-def place(cwd: str, env: dict[str, str], timeout: float) -> tuple[str, str, bool] | None:
+def place(cwd: str, env: dict[str, str], timeout: float) -> tuple[str, str, bool, str] | None:
     """Where cwd stands, asked in one git call: the real path of its work tree, the commit HEAD names (the cache key), and
-    whether the work tree is a linked one, its git directory not the repository's common one. None when cwd is in no git
+    whether the work tree is a linked one, its git directory not the repository's common one; and that common directory,
+    one name for every work tree of the repository. None when cwd is in no git
     repository. A HEAD the call cannot name is asked again alone, within timeout too, for its reason."""
     result = run(["git", "rev-parse", "--show-toplevel", "--git-dir", "--git-common-dir", "HEAD^0"], cwd, git_env(env), timeout)
     if result.code == 128 and "not a git repository" in result.stderr:
@@ -25,12 +26,14 @@ def place(cwd: str, env: dict[str, str], timeout: float) -> tuple[str, str, bool
     if not lines or not os.path.isabs(lines[0]):
         raise Unavailable(f"git rev-parse --show-toplevel failed (exit {result.code}): {result.last_error_line()}")
     top = os.path.realpath(lines[0])
+    dirs = [os.path.realpath(os.path.join(cwd, line)) for line in lines[1:3]]
     if result.code != 0:
-        return top, head(top, env, timeout), False
+        commit = head(top, env, timeout)  # raises NoCommit, or says why HEAD has no name
+        return top, commit, False, dirs[-1] if len(dirs) == 2 else os.path.join(top, ".git")
     if len(lines) != 4:
         raise Unavailable(f"git rev-parse printed {len(lines)} lines for a work tree's place, not 4")
-    git_dir, common_dir = (os.path.realpath(os.path.join(cwd, line)) for line in lines[1:3])
-    return top, lines[3], git_dir != common_dir
+    git_dir, common_dir = dirs
+    return top, lines[3], git_dir != common_dir, common_dir
 
 
 def head(top: str, env: dict[str, str], timeout: float) -> str:
@@ -59,24 +62,12 @@ def git_lines(argv: list[str], top: str, env: dict[str, str], timeout: float, en
     return [line for line in result.stdout.split(end) if line]
 
 
-def main_worktree_head(top: str, env: dict[str, str], timeout: float) -> str:
-    """The commit the main worktree's HEAD names: the first entry `git worktree list --porcelain` prints."""
-    first: list[str] = []
-    for line in git_lines(["git", "worktree", "list", "--porcelain"], top, env, timeout):
-        if line.startswith("worktree ") and first:
-            break
-        first.append(line)
-    for line in first:
-        if line.startswith("HEAD "):
-            return line[len("HEAD "):]
-    raise Unavailable("git worktree list names no HEAD for the main worktree (a bare repository has none)")
-
-
 def merge_base(top: str, other: str, env: dict[str, str], timeout: float) -> str:
-    """The best common ancestor of HEAD and other."""
+    """The best common ancestor of HEAD and other, a commit or a ref: `main-worktree/HEAD` is the main worktree's HEAD,
+    read in this one call."""
     result = run(["git", "merge-base", "HEAD", other], top, git_env(env), timeout)
     if result.code == 1 and not result.stdout.strip():
-        raise Unavailable(f"HEAD and the main worktree's {other[:12]} share no commit")
+        raise Unavailable("HEAD and the main worktree's HEAD share no commit")
     if result.code != 0:
         raise Unavailable(f"git merge-base failed (exit {result.code}): {result.last_error_line()}")
     return result.stdout.strip()
