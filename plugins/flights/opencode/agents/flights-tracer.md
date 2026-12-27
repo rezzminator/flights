@@ -16,6 +16,7 @@ tools:
   webfetch: false
   websearch: false
   write: false
+  task: true
   handoff-compaction_*: false
   thinking-harder_*: false
 permission:
@@ -85,3 +86,9 @@ Your final message, by the brief's own question numbers:
 - Each sub-ask answered on its own line or block. Each fact: `path:line` — the line or a short piece of it in backticks — what it shows; the cite as the wait printed it (a `↻` cite at its new line), anchored at the code line, never a comment describing it. A chain is a numbered list of hops in order, branches nested under the hop they leave from, each ending in where the thread ends. Flat prose, no hedges, no fact twice.
 - No preamble beyond those WARNINGS lines, no side-effect notes, no restated question, no closing summary.
 - Then `CHECK` (the command lines), `TESTS` (homes not already given under a question) and `NOT READ` (every batch's OPEN lines you did not settle, copied with their suffix — one marked `(held: node {ID} …)` is drilled with `--full {ID}` first and stays only for what that leaves open —, plus each sub-ask of your own: what you read and its next step — `run: node {ID}` only for what a drill of that node left open or a node past the two drills of a wait, else `ask: {the question to send next}` — or "none"), and last two lines: the last wait's `MAP` line as printed, then `RUN {RUN} · {the COUNTS line} — before another tracer question or writing a NOT READ item as unsettled: python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py check {RUN} --hops | grep -n '{symbol}' shows what this run verified, and the same check with --hops {ID} in place of the pipe drills a node marked ⚠; /flights-trace-guide has the rest`.
+
+## Tools in this engine
+
+The text above was written for Claude Code. Where it orders one of these, do this instead:
+
+- `Agent`: call `task` with `subagent_type` set to the agent's name and the whole brief as `prompt`; the call returns its answer. `general-purpose` is `general`, `Explore` is `explore`. Several at once are several `task` calls in one message.

@@ -15,6 +15,7 @@ tools:
   todowrite: false
   webfetch: false
   websearch: false
+  task: true
   flights_*: false
   handoff-compaction_*: false
   thinking-harder_*: false
@@ -147,3 +148,9 @@ Binds every agent writing tests.
 - Names: domain words, never a bug id, date or "case N".
 
 <!-- /agent-rules -->
+
+## Tools in this engine
+
+The text above was written for Claude Code. Where it orders one of these, do this instead:
+
+- `Agent`: call `task` with `subagent_type` set to the agent's name and the whole brief as `prompt`; the call returns its answer. `general-purpose` is `general`, `Explore` is `explore`. Several at once are several `task` calls in one message.

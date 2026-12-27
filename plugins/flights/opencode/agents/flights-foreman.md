@@ -12,6 +12,7 @@ tools:
   plan_exit: false
   question: false
   skill: false
+  task: false
   todowrite: false
   webfetch: false
   websearch: false
@@ -119,3 +120,9 @@ Binds every agent writing tests.
 - Names: domain words, never a bug id, date or "case N".
 
 <!-- /agent-rules -->
+
+## Tools in this engine
+
+The text above was written for Claude Code. Where it orders one of these, do this instead:
+
+- `SendMessage`: no agent can be messaged while it runs. What your parent must hear goes into your final message; go on with the choice you made.

@@ -16,6 +16,7 @@ tools:
   webfetch: false
   websearch: false
   write: false
+  task: true
   handoff-compaction_*: false
   thinking-harder_*: false
 permission:
@@ -70,3 +71,9 @@ NOT READ {what, and why}
 ## Return
 
 Your final message is exactly one line: `{ID} done: {n} hops, END {kind} — {RUN}/{ID}.hops`, adding `· children {IDs}` when you spawned any. When a child's return wakes you after your file is written, answer with that line again. Never open a child's file.
+
+## Tools in this engine
+
+The text above was written for Claude Code. Where it orders one of these, do this instead:
+
+- `Agent`: call `task` with `subagent_type` set to the agent's name and the whole brief as `prompt`; the call returns its answer. `general-purpose` is `general`, `Explore` is `explore`. Several at once are several `task` calls in one message.

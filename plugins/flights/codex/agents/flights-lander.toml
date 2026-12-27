@@ -130,4 +130,10 @@ Binds every agent writing tests.
 - Names: domain words, never a bug id, date or "case N".
 
 <!-- /agent-rules -->
+
+## Tools in this engine
+
+The text above was written for Claude Code. Where it orders one of these, do this instead:
+
+- `Agent`: call `spawn_agent` with `agent_type` set to the agent's name, `fork_turns` set to "none" and the whole brief as `message`, then `wait_agent` for its answer. `general-purpose` is `default`, `Explore` is `explorer`. Several at once are several `spawn_agent` calls before the first wait.
 """
