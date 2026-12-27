@@ -69,7 +69,7 @@ Where Vocabulary, Runtime or On demand disagrees with the code on a path, comman
 - **Nothing identifying ships:** NEVER a machine-absolute path (`/home/…`, `/Users/…`), personal data or a private project name in a tracked file, a commit message or a pull request body.
 - **`main` is release-only:** it moves only by merging the `develop → main` pull request with a merge commit, after `ci` passes; NEVER a direct push, a squash or an admin override.
 - **`develop` keeps its history:** NEVER force-push or delete it.
-- **Code is pushed, and a release cut, only on the owner's ask.**
+- **Every commit on `develop` or a work branch is pushed at once, unasked; a release is cut only on the owner's ask.**
 
 ## Code
 
