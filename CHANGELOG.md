@@ -10,6 +10,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Added
 
+- `flights:lander` takes `LOW: fix` in its brief: the LOW findings are judged and fixed with the rest, before the full gate. Without it they stay counted and unjudged, as before.
 - OpenCode installs flights (README § OpenCode): one command places the agents, the commands and the life-cycle rule for it, each new release is fetched in the background at an OpenCode start, and `uninstall` removes every file it placed. Files of engine-sync's or the user's are left as they are, and the rule is not given twice where engine-sync gives it.
 - On a Claude Code older than 2.1.334 the chat's start says so in one line and names the fix, `claude update`.
 - The README has a section for agents, and `llms.txt` points at it: the command, the minimum version, what the plugin runs, writes and sends, how to check it and how to remove it.
