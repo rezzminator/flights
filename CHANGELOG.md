@@ -43,6 +43,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Fixed
 
+- a scout asked for in a folder of no repository, on a disk mounted apart from its parent, reads the folder's plain files as it does anywhere else; it failed with git's `Stopping at filesystem boundary` line.
 - A session that leaves while its start is still running no longer fails to offer the tools with `no session is bound`: what was not offered is offered at the next prompt, and one `registration-waits` warning says so.
 - A git marker on a folder that is no repository, such as an empty `/tmp/.git`, no longer fails the language kits (`kits-unchecked`, `git ls-files` exit 128): the folder reads as plain files, and `scout` and `show` search it without git's index.
 

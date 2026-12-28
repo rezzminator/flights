@@ -117,6 +117,15 @@ class ScoutTest(GoldenCase, unittest.TestCase):
             shutil.rmtree(os.path.join(repo.root, ".git"))
             self.assertIn("app/calc.py", gitread.grep(repo.root, "-l", "-w", "scale"))
 
+    def test_git_below_a_mount_point_still_says_there_is_no_repository(self):
+        said = (b"fatal: not a git repository (or any parent up to mount point /)\n"
+                b"Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n")
+        done = find.subprocess.CompletedProcess([], 128, b"", said)
+        with mock.patch.object(find.subprocess, "run", return_value=done), self.assertRaises(find.NoRepository) as refused:
+            find.git("/nowhere", "rev-parse")
+        self.assertEqual(str(refused.exception), "git rev-parse failed (exit 128): "
+                         "Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).")
+
     def test_from_the_brief_to_the_lines(self):
         repo = self.repository()
         repo.run("scout/scout.py", "seek", repo.root, repo.out, f"{repo.folder}/brief.md")

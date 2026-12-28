@@ -24,7 +24,7 @@ env:
   NODE_VERSION: "22"
   # engine-sync renders the Codex and OpenCode files `make codex-check` and
   # `make opencode-check` compare against, and the Go that builds it.
-  ENGINE_SYNC_REF: "1ad6ea13bacf48563a4894285552ca389c5c1864"
+  ENGINE_SYNC_REF: "3a6a2367faad3f7804113cc251fe3b7c8b604d01"
   GO_VERSION: "1.27.5"
 
 jobs:

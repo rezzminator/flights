@@ -38,7 +38,7 @@ def git(root, *args, timeout=60, raw=False, feed=b"", env=None):
         raise ValueError(f"git could not start: {error.strerror}") from None
     if done.returncode:
         said = done.stderr.decode("utf-8", "replace").strip().split("\n")[-1]
-        kind = NoRepository if "not a git repository" in said else ValueError
+        kind = NoRepository if b"not a git repository" in done.stderr else ValueError
         raise kind(f"git {args[0]} failed (exit {done.returncode}): {said[:200]}")
     return done.stdout if raw else done.stdout.decode("utf-8", "replace")
 
