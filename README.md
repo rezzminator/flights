@@ -46,7 +46,7 @@ codex plugin add flights@professor
 Codex runs a plugin's hooks only once you trust them: start `codex`, open `/hooks` and trust the flights hooks. Needs `python3` (3.9 or later) and `git`.
 
 - **The roles.** Codex loads no roles from a plugin, so the plugin ships them pre-rendered (`codex/agents/flights-*.toml`, one per agent: `flights-foreman`, `flights-lander`, `flights-speccer`, …) and its `SessionStart` hook copies them into `$CODEX_HOME/agents` (else `~/.codex/agents`). It writes only a file that is missing or carries its own `# managed-by: flights` header, removes its own roles the plugin no longer ships, and leaves every other file there untouched, engine-sync's twins on a Professor host included. Codex reads roles when a session starts: they appear from the next session.
-- **The rules.** Codex has no plugin tools, so the same hook hands the life-cycle rule to the main chat at each start (startup, resume, clear and compact) as session context, agent names in their Codex spelling (`flights-lander`); it is left out when `$CODEX_HOME/AGENTS.md` already carries it, as engine-sync writes it on a Professor host. The coding and testing rules come inside the roles.
+- **The rules.** Codex has no plugin tools, so the same hook hands the life-cycle rule to the main chat at each start (startup, resume, clear and compact) as session context, agent names in their Codex spelling (`flights-lander`); it is left out when `$CODEX_HOME/AGENTS.md` already carries it, as engine-sync writes it on a Professor host. The code rule comes inside the builder roles.
 - **The skills.** The plugin's skills, plus `$flights:spec` and `$flights:doctor` (the two commands, as skills). `$flights:doctor` reads runs through Professor's `pfm`.
 - **The map.** The main chat at each start, and the `flights-foreman`, `flights-foreman-sonnet` and `flights-lander` roles at theirs.
 - **Not in Codex.** The `open-flights` and reading tools, the rule link cleanup, the `/flights` panel and the install count are Claude Code's alone.
@@ -206,7 +206,7 @@ Claude Code has no plugin component for rules, so flights places each rule where
 
 - **The life-cycle rule** (`rules/life-cycle.md`: how work is built and landed) is the description of the tool `open-flights`, read from that file at each session start. A tool description sits at the front of the request and is read from the prompt cache by every chat offered the tool (about 4,000 characters). The tool is offered to the main chat and `flights:speccer`, to no other sub-agent. A rule file that cannot be read leaves the tool with what a call does alone, and an error in the log.
 - **What a call does.** `open-flights` lists every linked worktree of the repository holding `repo` (default: the working directory): path, branch, commits ahead of and behind the main checkout, uncommitted files (submodules' included), lock reason, age of the last commit. It changes nothing.
-- **The coding, observability and testing rules** (`agent-rules/persona.md`, `agent-rules/observability.md`, `agent-rules/testing.md`) stand in the definitions of `flights:foreman`, `flights:foreman-sonnet`, `flights:lander` and `flights:speccer`, and no other chat gets them.
+- **The code rule** (`agent-rules/code.md`: how code is written, what it records about itself, how tests are written) stands in the definitions of `flights:foreman`, `flights:foreman-sonnet` and `flights:lander`, and no other chat gets it.
 - **Upgrading.** Earlier versions linked rules into `$CLAUDE_CONFIG_DIR/rules`, else `~/.claude/rules`, as `flights-{stem}.md`. At each main-chat `SessionStart` every symlink of such a name directly in that folder that points at a `rules/{stem}.md` is removed; any other link, a regular file or a folder is never touched. A link still there when the plugin is uninstalled stays: remove it by hand. The chat hears one line when a link went, `Flights rule links not removed: {reason}` when it could not, and nothing otherwise.
 
 ## The flights panel
@@ -264,4 +264,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## License
 
-[MIT](./LICENSE). The map is ported from ponytail and the coding rule's opening paragraph is quoted from it, MIT, Copyright (c) 2026 DietrichGebert: see [THIRD_PARTY_NOTICES.md](./plugins/flights/THIRD_PARTY_NOTICES.md). Built and maintained with [Professor](https://github.com/rezzminator/professor).
+[MIT](./LICENSE). The map is ported from ponytail and the code rule's opening line is adapted from it, MIT, Copyright (c) 2026 DietrichGebert: see [THIRD_PARTY_NOTICES.md](./plugins/flights/THIRD_PARTY_NOTICES.md). Built and maintained with [Professor](https://github.com/rezzminator/professor).

@@ -10,7 +10,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Added
 
-- an observability rule, `agent-rules/observability.md`, stands beside the coding and testing rules in the definitions of both foremen, the lander and the speccer: the code they write records what it does through the project's own logs and metrics, by fields that join, as part of every task, and the return names each place left without a signal.
+- one code rule, `agent-rules/code.md`, stands in the definitions of both foremen and the lander: how code is written, what it records about itself and how tests are written. Every piece of work the code does ends in one row of the project's own log, and a corner left without one is named under OPEN. A copy of a rule a foreman changes is changed with it, in files the request never named too. `flights:speccer` holds no code rule; it weighs signals where it weighs operability.
 - `flights:lander` takes `LOW: fix` in its brief: the LOW findings are judged and fixed with the rest, before the full gate. Without it they stay counted and unjudged, as before.
 - OpenCode installs flights (README § OpenCode): one command places the agents, the commands and the life-cycle rule for it, each new release is fetched in the background at an OpenCode start, and `uninstall` removes every file it placed. Files of engine-sync's or the user's are left as they are, and the rule is not given twice where engine-sync gives it.
 - On a Claude Code older than 2.1.334 the chat's start says so in one line and names the fix, `claude update`.
@@ -26,7 +26,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Removed
 
-- the plugin links no rule into the user's rules folder. A session start removes the `flights-*.md` symlinks earlier versions made there, those pointing at a `rules/` file of the same stem, and leaves every other link, regular file and folder. The coding and testing rules moved to `agent-rules/` and stand in the definitions of the two foremen, the lander and the speccer: the main chat and other sub-agents no longer get them. In Codex the hook gives the main chat the life-cycle rule alone.
+- the plugin links no rule into the user's rules folder. A session start removes the `flights-*.md` symlinks earlier versions made there, those pointing at a `rules/` file of the same stem, and leaves every other link, regular file and folder. The coding and testing rules are gone, the code rule in `agent-rules/code.md` replacing them in the two foremen and the lander alone: the main chat and other sub-agents get no code rule. In Codex the hook gives the main chat the life-cycle rule alone.
 
 ### Changed
 
@@ -37,7 +37,7 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 - `wait-4-min` ends 4 minutes after the calling agent's request went out, not after the call began (never under 15 s; 170 s after the call, and saying so, when that moment is unknown), so calls before it in the same message no longer push the next request past the 5-minute prompt cache; it also reads the `[exited with code N]` line closing a Claude Code background log.
 - `wait-4-min` no longer calls a finished run `RUNNING`: it also reads `{stem}.rc` beside `{stem}.log`, ends the wait with `exit code unknown` once no live process is found that writes the log, takes no exit code an earlier run left, waits for a run that has not made its log yet, and answers `UNKNOWN`, with the reason, where it cannot tell.
 - `flights:lander` skips the separate affected-test run where the testing manual says the full gate keeps the verdicts of steps whose files did not change.
-- code moved or ported to a new home takes its old copy with it in the same flight: a builder that may not edit the old copy or a caller returns `PARTIAL` naming it, and the life-cycle rule has the main chat put that deletion into the open flight.
+- code moved or ported to a new home leaves no old copy behind, and the life-cycle rule has the main chat put a move's deletion into the open flight.
 - the life-cycle rule yields to the project's own rule on where work is built: a project that works in its one checkout, or wants small code in a worktree, is followed instead of the flight worktree.
 - the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it. Beyond `commit` and `list` the script needs the project's committed `.claude/scripts/worktree.conf`, and refuses without it.
 
