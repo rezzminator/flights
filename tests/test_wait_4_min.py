@@ -59,6 +59,16 @@ FILLED = ("exit code unknown: this run's start stood in double quotes, where `$?
           "in {} is not its code")
 
 
+# Beside a helper, outside its group: stdin reports EOF once the test process is gone, however it died.
+WATCH = """import os, signal, sys
+sys.stdin.read()
+try:
+    os.killpg(int(sys.argv[1]), signal.SIGKILL)
+except (ProcessLookupError, PermissionError):  # it ended by itself; macOS refuses a group of zombies alone
+    pass
+"""
+
+
 def wait_alone(seconds, *logs, proc="/proc", tools=""):
     return subprocess.run([sys.executable, "-I", "-B", "-c", ALONE, str(KIT), proc, tools, os.path.dirname(logs[0]), seconds,
                            "0", *logs], capture_output=True, text=True, encoding="utf-8", timeout=600)
@@ -98,6 +108,12 @@ class WaitTest(unittest.TestCase):
                 os.utime(file, (time.time() - old, time.time() - old))
         return path
 
+    def tie(self, group):
+        """Ends the process group at the test's end, or once this runner is gone."""
+        watcher = subprocess.Popen([sys.executable, "-I", "-B", "-c", WATCH, str(group)], stdin=subprocess.PIPE,
+                                   start_new_session=True)
+        self.addCleanup(watcher.communicate)
+
     def hold(self, path):
         """A live process that has the log open for writing and prints nothing."""
         touched = os.stat(path)
@@ -106,6 +122,7 @@ class WaitTest(unittest.TestCase):
         os.utime(path, (touched.st_atime, touched.st_mtime))
         self.addCleanup(child.wait)
         self.addCleanup(child.kill)
+        self.tie(child.pid)
         return child
 
     def script(self, name, text):
@@ -118,13 +135,7 @@ class WaitTest(unittest.TestCase):
         shell = subprocess.Popen(["bash", "-c", command], cwd=self.root, start_new_session=True, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-        def stop():
-            try:
-                os.killpg(shell.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-
-        self.addCleanup(stop)
+        self.tie(shell.pid)
         self.assertEqual(shell.wait(30), 0)
         return shell.pid
 
