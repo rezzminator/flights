@@ -20,7 +20,7 @@ SEATS caps a role's complete simultaneous active subtree, including itself; rese
    - ✓ `1. Where does install replace an entry under ~/.claude/skills/, and what happens to a real directory already there? 2. Which test pins that replacement, and which fixture does it build?`
    - ✗ `How does the installer work?` — a survey: every thread, none deep.
    - ✗ `Every place that writes ~/.claude/`, when your change must hold at each — a closed-world list is your own chained `grep`; a run is evidence of what it walked, never proof that nothing else exists.
-4. While it walks, do the work its questions leave untouched — the testing manual, a base check, a doc; a file it is walking, read now, is paid for twice. The tracer's final is your answer: it drills the readers' threads, fills their gaps and names what they leave unsafe, so a verdict, a SAFE or a closing claim waits for it.
+4. While it walks, do the work its questions leave untouched — the testing rule, a base check, a doc; a file it is walking, read now, is paid for twice. The tracer's final is your answer: it drills the readers' threads, fills their gaps and names what they leave unsafe, so a verdict, a SAFE or a closing claim waits for it.
 
 ## The run
 

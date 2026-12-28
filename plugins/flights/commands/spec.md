@@ -42,12 +42,12 @@ Write `requirements.md`:
 - `## Rulings`: the confirmed decisions, numbered, binding; a delegated one marked `delegated`.
 - `## Requirements`: numbered rows, each testable, each naming the build unit that owns it, each with a concrete example in real values: `call(args) → result` for a unit, `given … / when … / then …` at the project's real entry and exit for an integration. A row states what must be true, never how the code does it; a shape seen in one sample is no row.
 - `## Boundaries`: out of scope, files another owner holds.
-- `## Standing rules`: the fence, the child `CLAUDE.md` paths the work touches, each touched unit's testing manual path.
+- `## Standing rules`: the fence, the child `CLAUDE.md` paths the work touches, each touched unit's testing rule path, where it has one.
 - `## Evidence`: the path of each tracer `RUN` you received, never its content.
 
 ## S4 — Hand off to the speccer
 
-Spawn one `Agent(subagent_type: "flights:speccer")` whose prompt names `requirements.md`, the flight directory, the tracer `RUN` paths, each touched unit's testing manual path, and never god speed: its questions come back to you. End your message; the return arrives on its own.
+Spawn one `Agent(subagent_type: "flights:speccer")` whose prompt names `requirements.md`, the flight directory, the tracer `RUN` paths, each touched unit's testing rule path, where it has one, and never god speed: its questions come back to you. End your message; the return arrives on its own.
 
 ## S5 — Close every gap
 

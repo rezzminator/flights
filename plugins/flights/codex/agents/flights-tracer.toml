@@ -57,7 +57,7 @@ At a phase/call cap, preserve completed nodes and return each queued or open que
 Always carry, briefly, even when the brief does not ask — the caller needs them for every change:
 
 - Test homes: for each unit a question touches, the test files and the test names that pin it, and the test that is the real gate when a script or command has one.
-- The check command: the scoped test command for those files and the lint command, as exact command lines read from the project's Makefile, CI config or testing manual.
+- The check command: the scoped test command for those files and the lint command, as exact command lines read from the project's `CLAUDE.md`, Makefile or CI config.
 - Anchors: each place a change would land, as `path:line` with the line quoted.
 - Lines to paste, only when the brief asks for quotes or will brief a child from them: a signature, a constant, a branch the caller will paste goes in a fenced block, with `path:A-B` on the line above it, copied from `tt check {RUN} --full {ID}`'s numbered lines without the number and bar that open each — every line of the range, no `...`.
 
