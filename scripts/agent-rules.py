@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The coding and testing rules inside the definitions of the agents that write code: each of plugins/flights/agent-rules/,
+"""The coding, observability and testing rules inside the definitions of the agents that write code: each of plugins/flights/agent-rules/,
 verbatim, between two marker lines at the end of the definition.
   scripts/agent-rules.py         writes them
   scripts/agent-rules.py check   writes nothing; prints one FAIL line per definition that differs, exits 1
@@ -8,7 +8,7 @@ Exits 2 when a rule or a definition cannot be read, or a definition's markers ar
 import sys
 from pathlib import Path
 
-RULES = ["persona", "testing"]
+RULES = ["persona", "observability", "testing"]
 AGENTS = ["foreman", "foreman-sonnet", "lander", "speccer"]
 BEGIN = "<!-- agent-rules: rendered by scripts/agent-rules.py from agent-rules/; edit there -->\n"
 END = "<!-- /agent-rules -->\n"
