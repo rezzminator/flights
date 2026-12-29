@@ -17,7 +17,7 @@ import unittest
 from unittest import mock
 
 import codebase_map
-from codebase_map import cache, command, hook
+from codebase_map import builder, cache, command, hook
 from codebase_map.plugin_log import PluginLog
 from tests import PACKAGE_DIR, PLUGIN_DIR
 
@@ -99,6 +99,16 @@ def cache_key(head):
     return hashlib.sha256(f"5\0{head}".encode()).hexdigest()[:40] + ".json"
 
 
+def pointer_name(repo):
+    # The file naming a repository's newest map, keyed by its git common directory.
+    return hashlib.sha256(os.path.join(repo, ".git").encode()).hexdigest()[:40] + ".latest"
+
+
+def earlier(header, failed=""):
+    # A header of a map served while HEAD's is not there yet.
+    return header.replace(" (what", f", from an earlier commit{failed} (what")
+
+
 def write_tree(root, files):
     for path, text in files.items():
         os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
@@ -157,8 +167,8 @@ class HookTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 
-    def respond(self, cwd, env=None, deadline=None):
-        payload = {"hook_event_name": "SessionStart", "source": "startup", "cwd": cwd}
+    def respond(self, cwd, env=None, deadline=None, source="startup"):
+        payload = {"hook_event_name": "SessionStart", "source": source, "cwd": cwd}
         log = PluginLog("flights", "1.2.3", os.path.join(self.root, "logs", "flights"))
         out = hook.respond(payload, env or self.env, time.monotonic() + 30 if deadline is None else deadline, log)
         return None if out is None else json.loads(out)["hookSpecificOutput"]["additionalContext"]
@@ -208,7 +218,7 @@ class HookTest(unittest.TestCase):
 
     def test_the_sub_agent_hook_starts_for_the_loops_that_receive_the_map_alone(self):
         with open(os.path.join(PLUGIN_DIR, "hooks", "hooks.json"), encoding="utf-8") as source:
-            entry, = json.load(source)["hooks"]["SubagentStart"]
+            entry, = [one for one in json.load(source)["hooks"]["SubagentStart"] if "codebase_map" in one["hooks"][0]["command"]]
         for agent_type in hook.MAP_AGENT_TYPES:
             self.assertIsNotNone(re.search(entry["matcher"], agent_type), agent_type)
         for agent_type in ("general-purpose", "flights:tracer", "flights:foreman", "flights:lander", "flights-foreman-haiku",
@@ -286,6 +296,166 @@ class HookTest(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(self.respond(self.repo), MAP)
 
+    def add(self, repo, name):
+        # One more commit, each naming one more function in lib/.
+        write_tree(repo, {f"lib/{name}.py": f"def {name}():\n    pass\n"})
+        self.commit(repo)
+        return self.git(repo, "rev-parse", "HEAD")
+
+    def mapped(self, *names):
+        # A folder's names follow its files' order; load is store.py's.
+        ordered = sorted(names, key=lambda one: "store" if one == "load" else one)
+        return "\n".join([FULL_HEADER, "lib/: " + ", ".join(ordered), "app/: Run", "web/: render"])
+
+    def stale(self, text, failed=""):
+        return text.replace(FULL_HEADER, earlier(FULL_HEADER, failed))
+
+    def building(self, repo):
+        head = self.git(repo, "rev-parse", "HEAD")
+        return (f"Codebase map unavailable: the map for commit {head[:12]} is still building;"
+                " it goes on in the background and is ready at the next start")
+
+    def test_an_earlier_commits_map_answers_at_once_while_heads_builds(self):
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        self.assertEqual(self.respond(main), self.mapped("load"))
+        for source, name, before in (("startup", "one", ["load"]), ("resume", "two", ["load", "one"]),
+                                     ("clear", "three", ["load", "one", "two"]),
+                                     ("compact", "four", ["load", "one", "three", "two"])):
+            with self.subTest(source):
+                self.add(main, name)
+                # The newest map of the repository, not HEAD's: nothing waited for the build.
+                self.assertEqual(self.respond(main, source=source), self.stale(self.mapped(*before)))
+                self.wait_for_builds()
+                self.assertEqual(self.respond(main, source=source), self.mapped(*before, name))
+
+    def test_a_repository_with_no_map_waits_at_a_start_and_not_after_a_compaction(self):
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        other = self.make_repo("other", {"lib/b.py": "def other():\n    pass\n"})
+        self.assertEqual(self.respond(other), f"{FULL_HEADER}\nlib/: other")
+        # Another repository's map is never this one's; a compaction answers at once, the build goes on.
+        self.assertEqual(self.respond(main, source="compact"), self.building(main))
+        self.wait_for_builds()
+        self.assertEqual(self.respond(main, source="compact"), self.mapped("load"))
+        for source in ("startup", "resume", "clear"):
+            with self.subTest(source):
+                repo = self.make_repo(source, FLIGHT_FIXTURE | {f"{source}.txt": ""})
+                self.assertEqual(self.respond(repo, source=source), self.mapped("load"))
+
+    def test_an_unusable_earlier_map_is_no_answer(self):
+        # A map naming nothing, a pointer that is no JSON, of another shape, and naming a commit with no entry.
+        docs = self.make_repo("docs", {"README.md": "# docs\n"})
+        self.assertIsNone(self.respond(docs))
+        self.add(docs, "fresh")
+        self.assertEqual(self.respond(docs), f"{FULL_HEADER}\nlib/: fresh")
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        self.assertEqual(self.respond(main), self.mapped("load"))
+        pointer = os.path.join(self.root, "cache", "flights", "map", pointer_name(main))
+        for n, text in enumerate(("", "[1]", '{"repo": 1}', '{"repo": "x", "head": "0000"}')):
+            with self.subTest(text):
+                self.add(main, f"n{n}")
+                with open(pointer, "w") as handle:
+                    handle.write(text)
+                self.assertEqual(self.respond(main, source="compact"), self.building(main))
+                self.wait_for_builds()
+
+    def test_an_unreadable_pointer_or_earlier_map_is_said_and_costs_nothing_else(self):
+        directory = os.path.join(self.root, "cache", "flights", "map")
+        for what, event in (("pointer", "cache-pointer-unread"), ("entry", "cache-entry-unread")):
+            with self.subTest(what):
+                main = self.make_repo(what, FLIGHT_FIXTURE | {f"{what}.txt": ""})
+                self.assertEqual(self.respond(main), self.mapped("load"))
+                path = os.path.join(directory, pointer_name(main) if what == "pointer" else cache_key(self.git(main, "rev-parse", "HEAD")))
+                os.unlink(path)
+                os.mkdir(path)  # reads as no file that can be opened
+                old = os.path.join(directory, "stale.json")
+                with open(old, "w"):
+                    os.utime(old, (0, 0))
+                self.add(main, "one")
+                self.assertEqual(self.respond(main, source="compact"), self.building(main))
+                self.wait_for_builds()
+                self.assertFalse(os.path.exists(old), "one unreadable file stopped the prune")
+                self.assertIn(event, [row["event"] for row in self.log_rows("warnings.jsonl")])
+                self.assertEqual(self.respond(main, source="compact"), self.mapped("load", "one"))
+
+    def test_an_earlier_map_is_served_when_heads_build_cannot_start(self):
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        self.assertEqual(self.respond(main), self.mapped("load"))
+        self.add(main, "one")
+        with mock.patch.object(command.sys, "executable", "/nonexistent/python3"):
+            self.assertEqual(self.respond(main, source="compact"), self.stale(
+                self.mapped("load"),
+                "; the map build could not start: [Errno 2] No such file or directory: '/nonexistent/python3'"))
+
+    def test_a_failed_build_is_said_with_and_without_an_earlier_map(self):
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        self.assertEqual(self.respond(main), self.mapped("load"))
+        head = self.add(main, "one")
+        error = cache.cache_path(self.env, head)[:-len(".json")] + ".error"
+        for text, source, want in (
+                ("disk\nfull", "startup", self.stale(self.mapped("load"), "; the last build for HEAD failed: disk full")),):
+            with open(error, "w") as handle:
+                handle.write(text)
+            self.assertEqual(self.respond(main, source=source), want)
+            self.wait_for_builds()
+        bare = self.make_repo("bare", {"lib/x.py": "def x():\n    pass\n"})
+        error = cache.cache_path(self.env, self.git(bare, "rev-parse", "HEAD"))[:-len(".json")] + ".error"
+        with open(error, "w") as handle:
+            handle.write("disk full")
+        self.assertEqual(self.respond(bare, source="compact"), "Codebase map unavailable: disk full")
+
+    def test_a_linked_worktree_reads_the_earlier_map_for_its_changed_folders(self):
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        self.assertEqual(self.respond(main), self.mapped("load"))
+        flight = os.path.join(self.root, "flight")
+        self.git(main, "worktree", "add", "-q", "-b", "flight", flight)
+        self.add(flight, "one")
+        self.assertEqual(self.respond(flight, source="compact"), f"{earlier(FLIGHT_HEADER)}\nlib/: load")
+        self.wait_for_builds()
+        self.assertEqual(self.respond(flight, source="compact"), f"{FLIGHT_HEADER}\nlib/: one, load")
+
+    def test_a_worktree_of_a_bare_repository_maps_the_folders_it_changed(self):
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        bare, flight = os.path.join(self.root, "bare.git"), os.path.join(self.root, "flight")
+        self.git(main, "clone", "-q", "--bare", main, bare)
+        self.git(bare, "worktree", "add", "-q", "-b", "flight", flight)
+        self.add(flight, "one")
+        self.assertEqual(self.respond(flight), f"{FLIGHT_HEADER}\nlib/: one, load")
+
+    def test_prune_keeps_each_repositorys_newest_map(self):
+        directory = os.path.join(self.root, "cache", "flights", "map")
+        main, gone, other = (self.make_repo(name, FLIGHT_FIXTURE | {f"{name}.txt": ""}) for name in ("main", "gone", "other"))
+        for repo in (main, gone):
+            self.assertEqual(self.respond(repo), self.mapped("load"))
+        first = cache_key(self.git(main, "rev-parse", "HEAD"))
+        left = [cache_key(self.git(gone, "rev-parse", "HEAD")), pointer_name(gone)]
+        shutil.rmtree(gone)
+        then = time.time() - 8 * 24 * 3600
+        for name in os.listdir(directory):
+            os.utime(os.path.join(directory, name), (then, then))
+        # Another repository's build prunes: main's week-old map is its fallback and stays; a deleted repository's goes.
+        self.assertEqual(self.respond(other), self.mapped("load"))
+        self.wait_for_builds()
+        self.assertEqual([name for name in [first, pointer_name(main), *left] if name in os.listdir(directory)],
+                         [first, pointer_name(main)])
+        # Once a newer map has landed, the old one goes by its age.
+        head = self.add(main, "one")
+        self.assertEqual(self.respond(main), self.stale(self.mapped("load")))
+        self.wait_for_builds()
+        self.assertEqual([name for name in [first, cache_key(head)] if name in os.listdir(directory)], [cache_key(head)])
+
+    def test_a_hit_records_the_repositorys_map_where_none_is(self):
+        main = self.make_repo("main", FLIGHT_FIXTURE)
+        self.assertEqual(self.respond(main), self.mapped("load"))
+        pointer = os.path.join(self.root, "cache", "flights", "map", pointer_name(main))
+        os.unlink(pointer)
+        entry = os.path.join(os.path.dirname(pointer), cache_key(self.git(main, "rev-parse", "HEAD")))
+        os.utime(entry, (0, 0))
+        self.assertEqual(self.respond(main), self.mapped("load"))
+        # Named again, the entry is fresh: a prune running beside keeps it.
+        self.assertGreater(os.stat(entry).st_mtime, time.time() - 3600)
+        self.add(main, "one")
+        self.assertEqual(self.respond(main, source="compact"), self.stale(self.mapped("load")))
+
     def test_linked_worktree_maps_the_folders_it_changed(self):
         main = self.make_repo("main", FLIGHT_FIXTURE)
         flight = os.path.join(self.root, "flight")
@@ -295,12 +465,14 @@ class HookTest(unittest.TestCase):
         self.assertEqual(self.respond(main), full, "the main checkout gets the full map")
         # The main checkout at the worktree's commit reads the worktree's build: one entry, one build.
         cache_files = sorted(os.listdir(os.path.join(self.root, "cache", "flights", "map")))
-        self.assertEqual(cache_files, [cache_key(self.git(main, "rev-parse", "HEAD"))])
+        self.assertEqual(cache_files, sorted([cache_key(self.git(main, "rev-parse", "HEAD")), pointer_name(main)]))
         self.assertEqual([row["event"] for row in self.log_rows("debug.jsonl")], ["cache-miss", "map-built", "cache-hit"])
         # Committed in web/, untracked in app/ and in new/ (no tracked file, so no line), a README edit at the root (no
         # source, no line); lib/ unchanged.
         write_tree(flight, {"web/index.ts": "export function render() {}\nexport function draw() {}\n"})
         self.git(flight, "commit", "-q", "-am", "flight")
+        self.assertEqual(self.respond(flight), "\n".join([earlier(FLIGHT_HEADER), "web/: render"]))
+        self.wait_for_builds()
         write_tree(flight, {"app/extra.go": "package main\n\nfunc Extra() {}\n", "new/fresh.py": "def fresh():\n    pass\n",
                             "README.md": "# flight, edited\n"})
         self.assertEqual(self.respond(flight), "\n".join([FLIGHT_HEADER, "app/: Run", "web/: render, draw"]))
@@ -311,7 +483,7 @@ class HookTest(unittest.TestCase):
         failing = os.path.join(self.root, "bin-failing-worktree")
         os.makedirs(failing)
         with open(os.path.join(failing, "git"), "w") as handle:
-            handle.write(f'#!/bin/sh\n[ "$1" = worktree ] && {{ echo "fatal: worktree list broke" >&2; exit 128; }}\n'
+            handle.write(f'#!/bin/sh\n[ "$1" = merge-base ] && {{ echo "fatal: merge-base broke" >&2; exit 128; }}\n'
                          f'exec "{shutil.which("git")}" "$@"\n')
         os.chmod(os.path.join(failing, "git"), 0o755)
         self.assertEqual(self.respond(flight, {**self.env, "PATH": failing}),
@@ -328,9 +500,9 @@ class HookTest(unittest.TestCase):
                   "detail": {"toplevel": flight}}
         self.assertEqual(rows, [
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
-                              " git worktree list failed (exit 128): fatal: worktree list broke"},
+                              " git merge-base failed (exit 128): fatal: merge-base broke"},
             {**unread, "msg": "the folders this worktree changed could not be read, so it gets the full map:"
-                              " `git worktree` took longer than 0s"},
+                              " `git merge-base` took longer than 0s"},
         ])
 
     def test_slow_git_within_the_deadline_still_maps(self):
@@ -372,7 +544,7 @@ class HookTest(unittest.TestCase):
                 handle.write("{}")
             os.utime(os.path.join(directory, name), (now - age, now - age))
         self.assertEqual(self.respond(self.repo), MAP)
-        self.assertEqual(sorted(os.listdir(directory)), sorted(["notes.txt", "recent.json", cache_key(self.head)]))
+        self.assertEqual(sorted(os.listdir(directory)), sorted(["notes.txt", "recent.json", cache_key(self.head), pointer_name(self.repo)]))
         self.assertEqual([row["event"] for row in self.log_rows("debug.jsonl")],
                          ["cache-miss", "map-built", "cache-pruned"])
         # A prune that fails is a warning; the build it follows has landed.
@@ -382,7 +554,7 @@ class HookTest(unittest.TestCase):
         os.utime(old, (now - week - 60, now - week - 60))
         log = PluginLog("flights", "1.2.3", os.path.join(self.root, "logs", "flights"))
         with mock.patch("os.unlink", side_effect=PermissionError(13, "Permission denied", old)):
-            cache.run_build(self.repo, self.head, self.env, log)
+            builder.run_build(self.repo, self.head, os.path.join(self.repo, ".git"), self.env, log)
         self.assertEqual(self.respond(self.repo), MAP)
         rows = self.log_rows("warnings.jsonl")
         for row in rows:
@@ -415,16 +587,20 @@ class HookTest(unittest.TestCase):
             out = hook.respond(payload, env, time.monotonic() + deadline, log)
             return out and json.loads(out)["hookSpecificOutput"]["additionalContext"]
 
+        stray = os.path.join(self.root, "stray", "work")
+        os.makedirs(os.path.join(self.root, "stray", ".git"))
+        write_tree(stray, {"a.kt": ""})
         rows = [
             ("the main chat", said(repo), f"{mapped}\n\n{notice}"),
             ("the main chat at its next start, from a folder", said(os.path.join(repo, "lib")), f"{mapped}\n\n{notice}"),
             ("a linked worktree names the main checkout", said(tree), f"{mapped}\n\n{notice}"),
             ("no map, the notice alone", said(bare), notice.replace(repo, bare)),
             ("a linked worktree of a checkout with .professor", said(own_tree),
-             notice.replace(repo, own).replace("/.flights/kit/", "/.professor/flights/kit/")),
+             notice.replace(repo, own).replace("/.flights/kit/", "/.professor/.flights/kit/")),
             ("Codex, which has no kit reader", said(repo, {**self.env, "PLUGIN_ROOT": PLUGIN_DIR}), mapped),
             ("a sub-agent", said(repo, agent_id="a1", agent_type="flights-lander"), mapped),
             ("nothing tracked", said(unborn), "Codebase map unavailable: the repository has no commit yet, and the map is kept per commit"),
+            ("a folder under a `.git` that is no repository", said(stray), None),
         ]
         for name, got, want in rows:
             with self.subTest(name):

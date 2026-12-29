@@ -80,7 +80,7 @@ class DoorLanguagesTest(unittest.TestCase):
                              "def top(): Int = {\n  def nested() = 1\n  1\n}\n",
             "My Tools/deploy.sh": "deploy() {\n  inner() { :; }\n}\n",
             "notes/a.md": "class Prose {}\n",
-            ".professor/flights/kit/broken.json": "{",
+            ".professor/.flights/kit/broken.json": "{",
         }
         for path, text in files.items():
             os.makedirs(os.path.dirname(os.path.join(top, path)), exist_ok=True)

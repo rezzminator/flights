@@ -14,7 +14,7 @@
           },
           {
             "type": "command",
-            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/rule_links\"",
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/link_cleanup\"",
             "timeout": 10
           }
         ]
@@ -28,6 +28,15 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/old-claude-code.sh\" flights 2.1.334", "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [
@@ -37,6 +46,16 @@
           {
             "type": "command",
             "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/codebase_map\"",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "^flights[:-](foreman|foreman-sonnet|lander)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I -B \"${CLAUDE_PLUGIN_ROOT}/project_tools\" hook",
             "timeout": 10
           }
         ]

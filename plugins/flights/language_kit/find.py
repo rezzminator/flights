@@ -5,16 +5,26 @@ import os
 import re
 import subprocess
 
+import project_home
+from project_home import main_checkout, top  # noqa: F401  asked here by every reader of kits
+
 from .kit import CHECKED_NAME, KitError, load
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FOLDERS = (os.path.join(".professor", "flights", "kit"), os.path.join(".flights", "kit"))
 MOST_KITS = 40  # files looked at in one folder
+# A folder git knows nothing of has no ignore rules to read: what these hold is nobody's own code.
+SKIPPED = (".git", ".hg", ".svn", "node_modules", "bower_components", ".yarn", "vendor", "third_party", "dist", ".venv",
+           "venv", "__pycache__", ".cache")
+MOST_WALKED = 20_000  # shortcut: a walk has no index to stand on; raise it when a real project folder is refused
 VENDORED = re.compile(r"(^|/)(node_modules|vendor|third_party|bower_components|\.yarn|dist)/")
 
 
 class Late(ValueError):
     """git was slower than its bound: a loaded host, no fault."""
+
+
+class NoRepository(ValueError):
+    """The folder is in no git repository, a `.git` that is none included."""
 
 
 def git(root, *args, timeout=60, raw=False, feed=b"", env=None):
@@ -28,7 +38,8 @@ def git(root, *args, timeout=60, raw=False, feed=b"", env=None):
         raise ValueError(f"git could not start: {error.strerror}") from None
     if done.returncode:
         said = done.stderr.decode("utf-8", "replace").strip().split("\n")[-1]
-        raise ValueError(f"git {args[0]} failed (exit {done.returncode}): {said[:200]}")
+        kind = NoRepository if b"not a git repository" in done.stderr else ValueError
+        raise kind(f"git {args[0]} failed (exit {done.returncode}): {said[:200]}")
     return done.stdout if raw else done.stdout.decode("utf-8", "replace")
 
 
@@ -36,33 +47,35 @@ def tracked(root, timeout=60, env=None):
     return [path for path in git(root, "ls-files", "-z", timeout=timeout, env=env).split("\0") if path]
 
 
-def top(path):
-    """The checkout holding a path: the nearest folder above it with a `.git`; the path's own folder outside one."""
-    start = at = os.path.realpath(path if os.path.isdir(path) else os.path.dirname(os.path.abspath(path)))
-    while not os.path.lexists(os.path.join(at, ".git")):
-        if os.path.dirname(at) == at:
-            return start
-        at = os.path.dirname(at)
-    return at
+def walk(root):
+    """The files of a folder in no repository, relative to it, less the SKIPPED folders; ValueError past MOST_WALKED, a
+    part of a tree never passing for all of it, and where a folder cannot be read."""
+    def unread(error):
+        if isinstance(error, FileNotFoundError) and error.filename != root:
+            return  # removed while the walk ran: no file of the folder any more
+        raise ValueError(f"the folder {error.filename} cannot be read: {error.strerror}")
+
+    found = []
+    for folder, folders, names in os.walk(root, onerror=unread):
+        folders[:] = sorted(name for name in folders if name not in SKIPPED)
+        found += (os.path.relpath(os.path.join(folder, name), root) for name in sorted(names))
+        if len(found) > MOST_WALKED:
+            raise ValueError(f"{root} is no git repository and holds more than {MOST_WALKED} files: give a project folder")
+    return found
 
 
-def main_checkout(root):
-    """The repository's main checkout when root is a linked worktree, else root: read from git's own two files, `.git` and
-    `commondir`, so that no answer waits for a git process."""
+def present(root):
+    """The files of a checkout, tracked or new; of a folder in no repository, what stands in it."""
     try:
-        with open(os.path.join(root, ".git"), encoding="utf-8") as handle:
-            place = os.path.join(root, re.match(r"gitdir: (.*)", handle.read(5000))[1].strip())
-        with open(os.path.join(place, "commondir"), encoding="utf-8") as handle:
-            common = os.path.realpath(os.path.join(place, handle.read(5000).strip()))
-    except (OSError, TypeError, ValueError):  # `.git` is a folder, or a submodule's file: no linked worktree
-        return root
-    return os.path.dirname(common) if os.path.basename(common) == ".git" else root
+        listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", timeout=None)  # a slow host is no fault
+        return [path for path in listed.split("\0") if path]
+    except NoRepository:
+        return walk(root)
 
 
 def new_folder(root):
-    """Where a kit written for this repository goes: into its main checkout, so that every worktree finds it."""
-    main = main_checkout(root)
-    return os.path.join(main, FOLDERS[0 if os.path.isdir(os.path.join(main, ".professor")) else 1])
+    """Where a kit written for this repository goes."""
+    return os.path.join(project_home.folder(root), "kit")
 
 
 def new_file(root, language):
@@ -71,7 +84,8 @@ def new_file(root, language):
 
 
 def folders(root):
-    return [os.path.join(place, folder) for place in dict.fromkeys((root, main_checkout(root))) for folder in FOLDERS]
+    """The checkout's own, whose branch may bring a kit, then the main one's."""
+    return [os.path.join(place, "kit") for place in dict.fromkeys((project_home.tracked(root), project_home.folder(root)))]
 
 
 def kits(root):

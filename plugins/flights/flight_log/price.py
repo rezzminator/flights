@@ -1,9 +1,10 @@
 """The one price table and the one door that prices a model call: USD per million tokens, keyed by model id.
 
 The numbers are Anthropic's first-party list prices as the claude-api skill bundled with Claude Code 2.1.337 states them
-(its Current Models table, cached 2026-11-03, and the per-model cache-read prices it names): Claude Code gives a plugin
-only this session's own total (`$.session` cost), never a model's rates, so the table lives here. Cache writes follow the
-API's multipliers on the input price: 1.25x for a five-minute write, 2x for an hour's. A model the table does not name
+(its Current Models table, cached 2026-11-03, and the per-model cache-read prices it names); Opus 5.6 and Sonnet 5.6 as
+Anthropic's pricing page states them (platform.claude.com/docs/en/about-claude/pricing.md, fetched 2026-12-21). Claude
+Code gives a plugin only this session's own total (`$.session` cost), never a model's rates, so the table lives here. Cache
+writes follow the API's multipliers on the input price: 1.25x for a five-minute write, 2x for an hour's. A model the table does not name
 is unpriced, never $0: `call_usd` answers None and the panel says `unpriced`.
 """
 
@@ -19,11 +20,13 @@ PRICES = {
     "claude-mythos-5-1": (10.00, 50.00, 0.25),
     "claude-fable-5": (10.00, 50.00, 1.00),
     "claude-mythos-5": (10.00, 50.00, 1.00),
+    "claude-opus-5-6": (4.00, 20.00, 0.20),
     "claude-opus-5-5": (4.00, 20.00, 0.20),
     "claude-opus-5": (5.00, 25.00, 0.50),
     "claude-opus-4-8": (5.00, 25.00, 0.50),
     "claude-opus-4-7": (5.00, 25.00, 0.50),
     "claude-opus-4-6": (5.00, 25.00, 0.50),
+    "claude-sonnet-5-6": (2.00, 10.00, 0.10),
     "claude-sonnet-5-5": (2.00, 10.00, 0.10),
     "claude-sonnet-5": (2.00, 10.00, 0.20),
     "claude-sonnet-4-6": (3.00, 15.00, 0.30),

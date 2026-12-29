@@ -30,7 +30,10 @@ def lines(out, seen=None):
     at, over = places(root, edited + extra + rest + spare, SHOWN)
     left = [[*one[:4], one[4] or (held.get((one[0], one[1], one[2])) or [""])[0]] for one in left + over + strangers]
     if seen:
-        before = json.loads(read(seen)) if os.path.exists(seen) else []  # what `show` printed stays on record
+        try:
+            before = json.loads(read(seen))  # what `show` printed stays on record
+        except FileNotFoundError:
+            before = []  # none yet, or runs.py removed it
         write(seen, json.dumps(before + [[path, first, last, show.mark(disk(root, path), first - 1, last - 1)]
                                          for path, first, last, _ in at]))
     return "\f".join(_pages(root, at, held, left, _unread(root, plan, at)))

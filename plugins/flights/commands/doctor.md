@@ -1,6 +1,6 @@
 ---
 name: flights:doctor
-description: 'USER-ONLY — /flights:doctor [session or agent id] [--worktree DIR --base SHA]: measures a flight — landed lines per million input tokens, written / read per agent, the silent share — then where the reading went; routes findings, fixes nothing. flights:lander → main chat → here. Writes /tmp/{project}/doctor/{target}.md.'
+description: 'USER-ONLY — /flights:doctor [session or agent id] [--worktree DIR --base SHA]: measures a flight — landed lines per million input tokens, written / read per agent, the silent share — then where the reading went; routes findings, fixes nothing. flights:lander → main chat → here. Returns the three numbers, top findings and the report path.'
 argument-hint: '[session or agent id] [--worktree DIR --base SHA]'
 disable-model-invocation: true
 ---
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Measure what a flight wrote per token it read, then show where the reading went. Believe transcripts and git, never a return, a recap or your own earlier picture. You find and route; you fix nothing.
 
-Input: $ARGUMENTS — a main-chat session id or a foreman's agent id, and for landed lines the worktree and its base sha; no id given: this chat's own session. The tree is walked from transcripts: each sub-agent's `.meta.json` `toolUseId` links it to its parent's Agent `tool_use`. Load the `chatlog` skill for the transcript verbs. `{project}` is the checkout's directory name minus any leading dot.
+Input: $ARGUMENTS — a main-chat session id or a foreman's agent id, and for landed lines the worktree and its base sha; no id given: this chat's own session. The tree is walked from transcripts: each sub-agent's `.meta.json` `toolUseId` links it to its parent's Agent `tool_use`. Load the `chatlog` skill for the transcript verbs.
 
 ## 1 The measure, first
 
@@ -27,14 +27,14 @@ Each row names its transcript `path:line` (`pfm transcript show {id}`).
 | Re-reads | a file an agent read again after a tracer answer citing it reached that agent |
 | Store hits | tracer questions answered `TRACE Q{n} · none` from the store, and questions walked again whose cited files were unchanged |
 | Full suites outside the lander | any full suite or gate a foreman ran |
-| Gate repeats | a lander full gate run again with no red gate between, or a red gate's fix checked by rerunning the gate instead of its failing tests |
+| Gate repeats | a lander full gate run again with neither a red nor an edit since it began, or a red gate's fix checked by rerunning the gate instead of its failing tests, unless the project says that gate keeps the verdicts of steps whose files did not change |
 | Idle gaps | a gap over 5 minutes between an agent's records, with who waited on what |
 | Reading rounds | a foreman offered `scout` that opened files itself before it answered, called `scout` with `show` more than once for one group of work, or read in single-command requests |
 | Silent agents | agents that wrote nothing, ranked by input tokens |
 
 ## 3 The report
 
-Write `/tmp/{project}/doctor/{target}.md`, overwritten each run: the measure, the checks ranked by the input tokens they cost, and a NOT READ line for every transcript, file or command you could not read. Route each finding: a prompt defect to `pcm`, a code defect named with its file. Your reply is the measure's three numbers, the top findings and the report path.
+Write `{target}.md`, overwritten each run, in the folder that `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home {the checkout} doctor` makes in the main checkout and prints: the measure, the checks ranked by the input tokens they cost, and a NOT READ line for every transcript, file or command you could not read. Route each finding: a prompt defect to `pcm`, a code defect named with its file. Your reply is the measure's three numbers, the top findings and the report path.
 
 ## Rules
 

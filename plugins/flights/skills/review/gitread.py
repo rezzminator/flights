@@ -21,6 +21,21 @@ def git(worktree, *args, ok=(0, 1)):
     return done.stdout
 
 
+def grep(worktree, *args):
+    """`git grep`; in a folder in no repository, over the files that stand in it, less the skipped folders."""
+    try:
+        return git(worktree, "grep", *args)
+    except ValueError:
+        try:  # asked in the C locale: the failure above may be worded in the user's language
+            language_kit.find.git(worktree, "rev-parse", "--git-dir")
+        except language_kit.find.NoRepository:
+            pass
+        else:
+            raise
+    return git(worktree, "grep", "--no-index", *args, "--", ".",
+               *(f":(exclude,glob)**/{name}/**" for name in language_kit.find.SKIPPED))
+
+
 def paths(worktree):
     """Every path of the tree, tracked or new: what decides where a path with a blank in a text begins."""
     listed = git(worktree, "ls-files", "-z", "--cached", "--others", "--exclude-standard", ok=(0,))

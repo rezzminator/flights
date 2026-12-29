@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code';
-import { flightLog, logRow, said } from './plugin-log.ts';
+import { flightLog, logRow, said, unbound } from './plugin-log.ts';
 
 // The `/flights` panel's hooks module: the person's `/flights` opens a full-window pane listing every flight on this
 // machine, newest first, with its price; Enter opens one flight's detail. The scan and every number are the package
@@ -76,13 +76,15 @@ function scan($: EngineInterface, state: State): Promise<void> {
   return state.scanning;
 }
 
-/** Offers `/flights` as the session starts. */
-export async function offerPanel($: EngineInterface): Promise<void> {
+/** Offers `/flights` as the session starts; false where no session is bound, to be offered again. */
+export async function offerPanel($: EngineInterface): Promise<boolean> {
   try {
     await $.command.register({ name: COMMAND, description: 'Every flight on this machine, newest first, with its price', immediate: true, isTerminalOnly: true });
   } catch (error) {
+    if (unbound(error)) return false;
     void logRow($, 'warning', 'flights-panel-command-refused', `Claude Code refused the /${COMMAND} command: ${said(error)}`);
   }
+  return true;
 }
 
 export function registerPanel(on: Parameters<Register>[0]): void {

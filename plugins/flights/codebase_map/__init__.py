@@ -6,14 +6,16 @@ SessionStart and at each sub-agent's SubagentStart, with the hook payload on std
 reaches the main chat and the flights builder agent types only (the SubagentStart matcher starts no process for any
 other type, and MAP_AGENT_TYPES decides). Beside the map the main chat in Claude Code hears which languages of the
 repository have no language kit (`language_kit/`). `main` is the entry point: with
-no argument it answers the hook, with `build {toplevel} {head}` it is the background builder a
+no argument it answers the hook, with `build {toplevel} {head} {git common dir}` it is the background builder a
 cache miss starts.
 
 - __main__.py: puts the package's parent on sys.path, which `python3 -I` leaves out, and calls main.
 - hook.py: the hook payload in, the hook JSON out; which loops receive the map (MAP_AGENT_TYPES); a linked worktree's
   changed paths; the languages without a kit, beside the map.
 - cache.py: the per-commit cache of a repository's folder lines, one per HEAD; a miss starts the background build and
-  waits for it; a landed build prunes week-old files.
+  serves the repository's newest earlier map, else waits for the build (not after a compaction); a landed build prunes
+  week-old files, each repository's newest map kept.
+- builder.py: the background build a miss starts: the folder lines into the cache, its map named newest, the cache pruned.
 - build.py: the folder lines, ponytail's buildMap ported: the names each tracked source file defines, one line per folder.
 - render.py: the map text: every folder line inside the budget, or the changed folders' lines alone.
 - repo.py: the git questions: where a folder stands (top level, HEAD, linked or not, in one call), the paths git tracks; a linked worktree's base and
@@ -39,14 +41,14 @@ CAP_SECONDS = 4.5
 
 def main(argv: list[str]) -> int:
     """Answer one hook call from stdin, or run the background build; always exit 0, never blocking the session."""
-    # Imported here: rule_links takes plugin_log alone from this package.
-    from . import cache, hook
+    # Imported here: link_cleanup takes plugin_log alone from this package.
+    from . import builder, hook
     from .command import UNAVAILABLE
 
     env = dict(os.environ)
     log = PluginLog(PLUGIN, lambda: plugin_version(env), log_dir(env.get("PLUGIN_LOG_DIR"), env.get("HOME"), PLUGIN))
-    if len(argv) == 3 and argv[0] == "build":
-        cache.run_build(argv[1], argv[2], env, log)
+    if len(argv) == 4 and argv[0] == "build":
+        builder.run_build(argv[1], argv[2], argv[3], env, log)
         return 0
     deadline = time.monotonic() + CAP_SECONDS
     # Bytes: json.loads decodes them inside the try, so a payload that is not UTF-8 is said, not a traceback.

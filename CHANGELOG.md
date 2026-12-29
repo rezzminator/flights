@@ -2,6 +2,54 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [4.0.0] — 2026-12-29
+
+### Changed
+
+- an order to a foreman or the lander carries two lists: `ASKED`, what the user said or decided, and `GUESSED`, what the chat chose for them without seeing the code. The builder overturns a guess the code or an ask contradicts and names it first under DECISIONS; the lander and the review hold the work to `ASKED` alone.
+- the codebase map makes no session start wait where the repository already has one (after this upgrade, from the first start or build that names it): while HEAD's map builds, the newest earlier one is given, its header saying `from an earlier commit`. After a compaction no build is waited for at all.
+- the `review` and `scout` tools remove their own run folders under `/tmp/flights-review` and `/tmp/flights-scout`, and the records of what `scout` has shown, once unchanged for a day. Nothing waits for the removal and it fails no call; one that fails is a warning in the plugin log, which `/flights:doctor` names.
+- settings files (`.rc`, `.cnf`, `.prefs`, `.settings`, `.pylintrc` and their like) are no code: no language kit is asked for them. A repository whose `.rc` files are Windows resource scripts gets no kit line for them either.
+
+### Added
+
+- one code rule, `agent-rules/code.md`, stands in the definitions of both foremen and the lander: how code is written, what it records about itself and how tests are written. Every piece of work the code does ends in one row of the project's own log, and a corner left without one is named under OPEN. A copy of a rule a foreman changes is changed with it, in files the request never named too. `flights:speccer` holds no code rule; it weighs signals where it weighs operability.
+- `flights:lander` takes `LOW: fix` in its brief: the LOW findings are judged and fixed with the rest, before the full gate. Without it they stay counted and unjudged, as before.
+- OpenCode installs flights (README § OpenCode): one command places the agents, the commands and the life-cycle rule for it, each new release is fetched in the background at an OpenCode start, and `uninstall` removes every file it placed. Files of engine-sync's or the user's are left as they are, and the rule is not given twice where engine-sync gives it.
+- On a Claude Code older than 2.1.334 the chat's start says so in one line and names the fix, `claude update`.
+- The README has a section for agents, and `llms.txt` points at it: the command, the minimum version, what the plugin runs, writes and sends, how to check it and how to remove it.
+- Codex: `.agents/plugins/marketplace.json` names the marketplace `professor`, as Codex installs already have it, so `codex plugin marketplace upgrade` keeps working.
+- `/flights:tailor`: reads how this project's past agents worked, prices the small jobs they did by hand, and gets a script built for each one that pays. Two agents of its own, `flights:toil-reader` and `flights:toil-judge`.
+- project tools: a script of the project answers only through the guard, `.professor/.flights/run` (`.flights/run` without a `.professor/` folder), one Python file that works with no plugin present. A tool that is unproven, changed, late, killed or silent about what it covered is `REFUSED`, with the way by hand. `python3 -I -B {plugin}/project_tools prove {repository} {name}` proves one on cases from the project's past, whole and with one thing spoiled at a time.
+- a held case a tool answers otherwise is `DISPUTED`: `prove` proves nothing until a witness, a script that works the answer out by hand, says whether the case or the tool is wrong; a disputed case cannot be changed or removed.
+- without `strace`, as on macOS, `prove` cannot see what a tool reads: it spoils every kind of file a case holds instead and ends its verdict with `UNOBSERVED {n}`.
+- at their start `flights:foreman`, `flights:foreman-sonnet`, `flights:lander` and their Codex roles hear which proven tools the project has.
+- the plugin's doctor names a project's guard that is missing, older or edited, when it runs in a project with tools.
+- the tool `open-flights`, offered to the main chat and `flights:speccer`: its description is the life-cycle rule, so each chat offered it reads it from the prompt cache, and a call lists the repository's open worktrees. It needs Claude Code's plugin tools.
+
+### Removed
+
+- the plugin links no rule into the user's rules folder. A session start removes the `flights-*.md` symlinks earlier versions made there, those pointing at a `rules/` file of the same stem, and leaves every other link, regular file and folder. The coding and testing rules are gone, the code rule in `agent-rules/code.md` replacing them in the two foremen and the lander alone: the main chat and other sub-agents get no code rule. In Codex the hook gives the main chat the life-cycle rule alone.
+
+### Changed
+
+- One command installs the plugin: `claude plugin install flights --marketplace rezzminator/professor`. This repository's own marketplace is now named `flights` (was `professor`), so it no longer blocks the `professor` one, or the other way round. An install made from this repository's address keeps updating. A machine that added this repository as `professor` earlier is still refused when it adds the family: `claude plugin marketplace remove professor` clears it, removing those plugins and their saved options, then install again.
+- everything flights keeps for a project stands in one folder, `.professor/.flights/` where the main checkout has a `.professor/` folder, else `.flights/`: kits and tools for git, and flights, reports, studies and state ignored by a `.gitignore` flights writes there.
+- **To do in a project with a `.professor/` folder and a language kit of its own:** move the kits, `mkdir -p .professor/.flights && git mv .professor/flights/kit .professor/.flights/kit`; kits in `.flights/kit/` of such a project move there too. The old places are no longer read. A project without `.professor/` moves nothing. Specs and reviews of earlier flights stay under `$HOME/.local/state/pfm/flights/` and are not looked for there: move a flight you still work on into `flights/` of the new folder.
+- `review` puts only HIGH, MEDIUM and OPEN findings to its caller: LOW ones are counted in one line and stand in the report as `waived — LOW, not judged`.
+- `wait-4-min` ends 4 minutes after the calling agent's request went out, not after the call began (never under 15 s; 170 s after the call, and saying so, when that moment is unknown), so calls before it in the same message no longer push the next request past the 5-minute prompt cache; it also reads the `[exited with code N]` line closing a Claude Code background log.
+- `wait-4-min` no longer calls a finished run `RUNNING`: it also reads `{stem}.rc` beside `{stem}.log`, ends the wait with `exit code unknown` once no live process is found that writes the log, takes no exit code an earlier run left, waits for a run that has not made its log yet, and answers `UNKNOWN`, with the reason, where it cannot tell.
+- `flights:lander` skips the separate affected-test run where the testing manual says the full gate keeps the verdicts of steps whose files did not change.
+- code moved or ported to a new home leaves no old copy behind, and the life-cycle rule has the main chat put a move's deletion into the open flight.
+- the life-cycle rule yields to the project's own rule on where work is built: a project that works in its one checkout, or wants small code in a worktree, is followed instead of the flight worktree.
+- the life-cycle rule and the Codex lander name one git script for the whole machine, `~/.claude/scripts/worktree.sh`, instead of a copy in each repository. A red project check is fixed in the worktree and the script rerun; `gitter` takes its other refusals, and the whole job on a host without it. Beyond `commit` and `list` the script needs the project's committed `.claude/scripts/worktree.conf`, and refuses without it.
+
+### Fixed
+
+- a scout asked for in a folder of no repository, on a disk mounted apart from its parent, reads the folder's plain files as it does anywhere else; it failed with git's `Stopping at filesystem boundary` line.
+- A session that leaves while its start is still running no longer fails to offer the tools with `no session is bound`: what was not offered is offered at the next prompt, and one `registration-waits` warning says so.
+- A git marker on a folder that is no repository, such as an empty `/tmp/.git`, no longer fails the language kits (`kits-unchecked`, `git ls-files` exit 128): the folder reads as plain files, and `scout` and `show` search it without git's index.
+
 ## [3.0.0] — 2026-12-24
 
 - The tracer's map reads every programming language through its language kit (Makefiles and markdown keep their own patterns), and the codebase map every one but Python, JavaScript, TypeScript, Go, Rust and Ruby; a language without a kit is read by the general patterns.

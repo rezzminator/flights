@@ -1,0 +1,20 @@
+{
+  "name": "professor",
+  "interface": {
+    "displayName": "Flights"
+  },
+  "plugins": [
+    {
+      "name": "flights",
+      "source": {
+        "source": "local",
+        "path": "./plugins/flights"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

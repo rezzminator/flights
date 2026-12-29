@@ -243,6 +243,8 @@ class PriceTest(unittest.TestCase):
         for model, tokens, fast, expected in [
             (OPUS, [MILLION, MILLION, MILLION, MILLION, MILLION], False, 4 + 20 + 0.2 + 5 + 8),
             (OPUS + "[1m]", [MILLION, 0, 0, 0, 0], False, 4.0),
+            ("claude-opus-5-6", [MILLION] * 5, False, 4 + 20 + 0.2 + 5 + 8),
+            ("claude-sonnet-5-6", [MILLION] * 5, False, 2 + 10 + 0.1 + 2.5 + 4),
             ("claude-fable-5-1", [0, 0, MILLION, 0, 0], False, 0.25),
             ("claude-mythos-5", [0, 0, MILLION, 0, 0], False, 1.0),
             (HAIKU, [40_000, MILLION, 50_000, 5_000, 5_000], False, 0.506125),

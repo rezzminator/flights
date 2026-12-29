@@ -18,8 +18,9 @@ SKILLS = PLUGIN / "skills"
 
 # Claude Code names a plugin agent `flights:{frontmatter name}`, a command `flights:{file name}` shown as its
 # frontmatter name when that already starts with `flights:`, a skill `flights:{folder}`.
-AGENT_NAMES = ["foreman", "foreman-sonnet", "kit-writer", "lander", "reviewer", "speccer", "sub-tracer", "tracer"]
-COMMAND_NAMES = {"doctor": "flights:doctor", "spec": "flights:spec"}
+AGENT_NAMES = ["foreman", "foreman-sonnet", "kit-writer", "lander", "reviewer", "speccer", "sub-tracer", "toil-judge", "toil-reader",
+               "tracer"]
+COMMAND_NAMES = {"doctor": "flights:doctor", "spec": "flights:spec", "tailor": "flights:tailor"}
 SKILL_NAMES = {"trace-guide": "trace-guide", "tracetree": "tracetree"}
 
 # The frontmatter lines in which the Sonnet foreman differs from the foreman, whole.
@@ -38,12 +39,13 @@ SONNET_FOREMAN_LINES = {
 # The one body line that differs, the foreman's and the Sonnet foreman's ending of it.
 CRITICAL_ENDING = (", or that others will build on, goes to `SendMessage(to: \"main\")` with the choice you go on with; "
                    "an answer that differs is adopted when it comes.", " is the first of DECISIONS.")
-FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools"]
+FOREMAN_KEYS = ["name", "description", "model", "effort", "effortControl", "tools", "engines"]
 EFFORT_CONTROL = "effortControl:\n  floor: medium\n  ceiling: high\n  parentTag: ignore\n"
 FOREMAN_TOOLS = ("tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, SendMessage, "
                  "mcp__handoff-compaction__handoff_compaction, mcp__handoff-compaction__look_back, "
                  "mcp__thinking-harder__effort_ask\n")
 MARK_CALL = "python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/review/review.py mark {REPORT_PATH}"
+PROJECT_HOME_CALL = "python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home"
 TRACETREE_CALL = "python3 ${CLAUDE_PLUGIN_ROOT}/skills/tracetree/tracetree.py"
 EFFORT_ASK = "mcp__thinking-harder__effort_ask"
 
@@ -106,12 +108,39 @@ class ShippedNamesTest(unittest.TestCase):
         self.assertEqual(hook.MAP_AGENT_TYPES - shipped, set(), f"{AGENTS}: a map agent type no agent carries")
 
 
+class OpenCodeRenderTest(unittest.TestCase):
+    def test_every_agent_is_a_subagent_and_only_the_spawning_ones_may_spawn(self):
+        rendered = {p.stem: p.read_text(encoding="utf-8").split("\n---\n")[0] for p in
+                    (AGENTS.parent / "opencode" / "agents").glob("flights-*.md")}
+        self.assertEqual(sorted(f"flights-{p.stem}" for p in AGENTS.glob("*.md")), sorted(rendered))
+        self.assertTrue(rendered, f"no render beside {AGENTS}")
+        self.assertEqual([], [name for name, front in rendered.items() if "\nmode: subagent\n" not in front])
+        self.assertEqual(["flights-lander", "flights-speccer", "flights-sub-tracer", "flights-tracer"],
+                         sorted(name for name, front in rendered.items() if "\npermission:\n  task: allow" in front))
+
+    def test_an_agent_that_writes_files_is_not_denied_edit(self):
+        # OpenCode's `edit: false` takes its write tool too.
+        writers = [p.stem for p in AGENTS.glob("*.md") if re.search(r"^tools:.*\bWrite\b", p.read_text(encoding="utf-8"), re.M)]
+        self.assertTrue(writers, f"no agent under {AGENTS} writes")
+        renders = AGENTS.parent / "opencode" / "agents"
+        self.assertEqual([], [name for name in writers
+                              if "\n  edit: false\n" in (renders / f"flights-{name}.md").read_text(encoding="utf-8")])
+
+    def test_no_render_names_what_opencode_would_not_read_as_meant(self):
+        renders = list((AGENTS.parent / "opencode").glob("*/flights-*.md"))
+        self.assertTrue(renders, f"no render beside {AGENTS}")
+        self.assertEqual([], [p.name for p in renders if "/flights:" in p.read_text(encoding="utf-8")])
+        commands = [p for p in renders if p.parent.name == "command"]
+        self.assertEqual([], [p.name for p in commands if re.search(r"\$\d", p.read_text(encoding="utf-8"))])
+
+
 class FlightContractsTest(unittest.TestCase):
     def test_cast_tiers(self):
         cast = {
             "foreman": ("opus", "medium"), "foreman-sonnet": ("sonnet", "medium"), "lander": ("sonnet", "medium"),
             "speccer": ("opus", "xhigh"), "reviewer": ("sonnet", "medium"), "kit-writer": ("sonnet", "medium"),
-            "tracer": ("sonnet", "high"), "sub-tracer": ("haiku", "low"),
+            "tracer": ("sonnet", "high"), "sub-tracer": ("haiku", "low"), "toil-reader": ("sonnet", "medium"),
+            "toil-judge": ("opus", "high"),
         }
         self.assertEqual(sorted(cast), AGENT_NAMES, "every shipped agent has its tier")
         for name, (model, effort) in cast.items():
@@ -157,7 +186,8 @@ class FlightContractsTest(unittest.TestCase):
             with self.subTest(name):
                 body = text(name)
                 self.assertIn("Wait with `mcp__flights__wait-4-min` and their logs, alone in its message, again while one is "
-                              "RUNNING; without that tool: `timeout 170 bash -c 'until [ -s \"$1\" ]; do sleep 5; done; "
+                              "RUNNING or UNKNOWN; at a run's second UNKNOWN never call it passed from its log: a run passed only when its `{log}.rc` holds 0; with no such file, wait again, and once no process of the run lives report it ended with no exit code; "
+                              "without that tool: `timeout 170 bash -c 'until [ -s \"$1\" ]; do sleep 5; done; "
                               "cat \"$1\"; tail -n 15 \"$2\"' _ {log}.rc {log}` (Bash `timeout` 175000).", body,
                               f"{agent(name)}: the tool wait, and a Bash wait ending before the harness backgrounds it")
 
@@ -174,10 +204,21 @@ class FlightContractsTest(unittest.TestCase):
                 self.assertNotRegex(body, r"/(Users|home)/", f"{agent(name)}: no machine-absolute path")
 
     def test_lander_report_lives_in_the_flight_directory(self):
-        review = "`$HOME/.local/state/pfm/flights/{project}/{flight}/review.md`"
-        lander = text("lander")
-        self.assertIn(f"- REPORT_PATH (optional): default {review}, ", lander,
+        self.assertIn("- REPORT_PATH (optional): default `review.md` in the folder that `" + PROJECT_HOME_CALL
+                      + " {WORKTREE} flights/{flight}` makes in the main checkout and prints, ", text("lander"),
                       f"{agent('lander')}: the review defaults into the flight directory")
+
+    def test_prompts_make_the_flight_and_doctor_folders_through_the_project_home(self):
+        for path, part in ((agent("speccer"), "flights/{flight}"), (COMMANDS / "spec.md", "flights/{flight}"),
+                           (COMMANDS / "doctor.md", "doctor")):
+            with self.subTest(path.name):
+                self.assertIn(f"`{PROJECT_HOME_CALL} {{the checkout}} {part}`", path.read_text(encoding="utf-8"),
+                              f"{path}: its folder comes from the project home")
+        for path in sorted([*AGENTS.glob("*.md"), *COMMANDS.glob("*.md"), *(PLUGIN / "rules").glob("*.md")]):
+            with self.subTest(path.name):
+                self.assertNotRegex(path.read_text(encoding="utf-8"),
+                                    r"state/pfm/flights|/tmp/\{project\}/doctor|\.professor/flights",
+                                    f"{path}: a folder flights no longer writes")
 
     def test_tracer_runs_the_plugin_kit(self):
         kit = Path(TRACETREE_CALL.split()[1].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))

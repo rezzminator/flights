@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 import language_kit
 from common import USABLE, found, tree
 from far import Far
-from gitread import git
+from gitread import grep
 from prompts import PICKER, STOP
 from textfile import Paths, disk, read, write
 
@@ -64,7 +64,7 @@ def _score(root, files, asked, names):
 
     def holds(name):
         flags = ["-i"] if name in words else []
-        listed = git(root, "grep", "-l", "-I", "-w", "-F", *flags, "-e", name).split("\n")
+        listed = grep(root, "-l", "-I", "-w", "-F", *flags, "-e", name).split("\n")
         return name, [path for path in listed if path in have]
 
     with ThreadPoolExecutor(8) as pool:

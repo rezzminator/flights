@@ -34,14 +34,20 @@ def _render(header: str, lines: list[str]) -> str:
     return "\n".join([header, *kept]) + (f"\n({skipped} more folders not listed)" if skipped else "")
 
 
-def full_map(lines: list[tuple[str, str]]) -> str:
-    """buildMap's text from its folder lines: every folder inside the budget, '' when no file names anything."""
-    return _render(HEADER, [line for _, line in lines])
+def _noted(header: str, note: str) -> str:
+    """header saying note about the map before its bracket."""
+    return header.replace(" (", f"{note} (", 1)
 
 
-def flight_map(lines: list[tuple[str, str]], paths: list[str]) -> str:
+def full_map(lines: list[tuple[str, str]], note: str = "") -> str:
+    """buildMap's text from its folder lines: every folder inside the budget, '' when no file names anything. note is
+    what the header says of a map that is not HEAD's."""
+    return _render(_noted(HEADER, note), [line for _, line in lines])
+
+
+def flight_map(lines: list[tuple[str, str]], paths: list[str], note: str = "") -> str:
     """The lines of the folders holding the changed paths alone, each path's own folder as folder_of names it, in
     buildMap's order, under FLIGHT_HEADER and inside the same budget, the count after them only of changed folders left
     out; '' when no changed folder has a line."""
     changed = {folder_of(path) for path in paths}
-    return _render(FLIGHT_HEADER, [line for folder, line in lines if folder in changed])
+    return _render(_noted(FLIGHT_HEADER, note), [line for folder, line in lines if folder in changed])

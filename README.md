@@ -2,15 +2,15 @@
 
 # flights
 
-**Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, a kit writer, /flights:spec and /flights:doctor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit**
+**Claude Code plugin for the flights agents that build and land work — two foremen, a lander, a speccer, a kit writer, /flights:spec, /flights:doctor and /flights:tailor — and a codebase map, ponytail's symbol map ported: one line per source folder naming its exported functions, classes and types, within 2,000 characters, given to the main chat at its start and, in Codex, to the flights builder roles, cached per commit**
 
 [![CI](https://github.com/rezzminator/flights/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/rezzminator/flights/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/version-3.0.0-blue)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-4.0.0-blue)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)](https://code.claude.com/docs/en/plugins)
 [![Built with Professor](https://img.shields.io/badge/built%20with-Professor-8A2BE2)](https://github.com/rezzminator/professor)
 
-**Contents:** [Why](#why) · [Quick start](#quick-start) · [Codex](#codex) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
+**Contents:** [Why](#why) · [Install](#install) · [Codex](#codex) · [OpenCode](#opencode) · [The agents](#the-agents) · [The reading tools](#the-reading-tools) · [Languages](#languages) · [The map](#the-map) · [Project tools](#project-tools) · [How it works](#how-it-works) · [The rules](#the-rules) · [Logs](#logs) · [Install count](#install-count) · [Limits](#limits) · [Help](#help) · [Contributing](#contributing) · [License](#license) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -18,16 +18,19 @@
 
 An agent that does not know what a codebase already holds writes a second copy of it. flights ships the agents that build and land work, and hands every loop that builds code what exists before it writes: ponytail's codebase map, one line per source folder naming the functions, classes and types its files define, or, in Claude Code, the `scout` tool that brings the lines the request needs.
 
-## Quick start
+## Install
 
 ```sh
-claude plugin marketplace add rezzminator/professor
-claude plugin install flights@professor
+claude plugin install flights --marketplace rezzminator/professor
 ```
 
-Start a session in a git repository. Needs `python3` (3.9 or later) and `git`. Remove it with `claude plugin uninstall flights@professor`.
+Or inside Claude Code: `/plugin install flights --marketplace rezzminator/professor`. Then start a new chat, or type `/reload-plugins`. It keeps itself up to date.
 
-Optional: to send no anonymous install count, set `FLIGHTS_INSTALL_PING_OFFLINE=1` (or `DO_NOT_TRACK=1`) in the environment Claude Code starts with: your shell profile, or the `env` block of `~/.claude/settings.json`. See [Install count](#install-count).
+- Needs Claude Code 2.1.334 or later, `python3` 3.9 or later, and `git`.
+- Update by hand: `claude plugin update flights@professor`. Remove: `claude plugin uninstall flights@professor`.
+- Sends one anonymous install count a day, no prompts or paths; `DO_NOT_TRACK=1` in the environment turns it off ([what it sends](#install-count)).
+
+Start a chat in a git repository.
 
 ## Codex
 
@@ -38,13 +41,39 @@ codex plugin marketplace add rezzminator/professor
 codex plugin add flights@professor
 ```
 
+`marketplace 'professor' is already added from a different source`: run `codex plugin marketplace remove professor`, then the two commands again; your installed plugins stay.
+
 Codex runs a plugin's hooks only once you trust them: start `codex`, open `/hooks` and trust the flights hooks. Needs `python3` (3.9 or later) and `git`.
 
 - **The roles.** Codex loads no roles from a plugin, so the plugin ships them pre-rendered (`codex/agents/flights-*.toml`, one per agent: `flights-foreman`, `flights-lander`, `flights-speccer`, …) and its `SessionStart` hook copies them into `$CODEX_HOME/agents` (else `~/.codex/agents`). It writes only a file that is missing or carries its own `# managed-by: flights` header, removes its own roles the plugin no longer ships, and leaves every other file there untouched, engine-sync's twins on a Professor host included. Codex reads roles when a session starts: they appear from the next session.
-- **The rules.** Codex has no always-on plugin instructions, so the same hook hands the persona, testing and life-cycle rules to the main chat at each start (startup, resume, clear and compact) as session context, agent names in their Codex spelling (`flights-lander`); a rule `$CODEX_HOME/AGENTS.md` already carries, as engine-sync writes it on a Professor host, is left out.
+- **The rules.** Codex has no plugin tools, so the same hook hands the life-cycle rule to the main chat at each start (startup, resume, clear and compact) as session context, agent names in their Codex spelling (`flights-lander`); it is left out when `$CODEX_HOME/AGENTS.md` already carries it, as engine-sync writes it on a Professor host. The code rule comes inside the builder roles.
 - **The skills.** The plugin's skills, plus `$flights:spec` and `$flights:doctor` (the two commands, as skills). `$flights:doctor` reads runs through Professor's `pfm`.
 - **The map.** The main chat at each start, and the `flights-foreman`, `flights-foreman-sonnet` and `flights-lander` roles at theirs.
-- **Not in Codex.** The rule links, the `/flights` panel and the install count are Claude Code's alone.
+- **Not in Codex.** The `open-flights` and reading tools, the rule link cleanup, the `/flights` panel and the install count are Claude Code's alone.
+
+## OpenCode
+
+OpenCode (1.19 or later) gets the agents, the commands and the life-cycle rule, with nothing else of Professor or Claude Code installed:
+
+```sh
+d=$(mktemp -d) && git clone -q --depth 1 --branch main https://github.com/rezzminator/flights "$d" && python3 -I -B "$d/plugins/flights/opencode_setup" install; rm -rf "$d"
+```
+
+Needs `python3` (3.9 or later) and `git`. The command asks nothing, exits 0 when flights is in place and is safe to repeat: a repeat brings the newest release, or changes nothing. A new OpenCode session loads what it placed. The first OpenCode start after it takes longer: OpenCode then fetches its own plugin package.
+
+- **What is placed.** The released plugin stands in `${XDG_DATA_HOME:-~/.local/share}/flights/opencode/`. In `${XDG_CONFIG_HOME:-~/.config}/opencode/` it places the agents (`agents/flights-*.md`, spawned as `flights-foreman`, `flights-lander`, …), the commands (`command/flights-*.md`: `/flights-spec`, `/flights-doctor`, `/flights-tailor`, `/flights-trace-guide`, `/flights-tracetree`) and `plugins/flights.js`.
+- **The rule.** `plugins/flights.js` adds the life-cycle rule to OpenCode's instructions, agent names in their OpenCode spelling. OpenCode gives its instructions to sub-agents too. On a Professor host, where engine-sync's instructions file already carries the rule, it is not added a second time.
+- **Updates.** At an OpenCode start the same file looks for a new release in the background, at most once an hour; the next session loads it. A failed look is logged (see [Logs](#logs)) and the installed release stays.
+- **Your files.** Only a file carrying flights' own `managed-by: flights` header is written or removed. engine-sync's twins on a Professor host and a file of yours under the same name stay as they are, and the command names each one it left. A file of flights' that you edit is rewritten by the next update; delete its `managed-by: flights` line to keep your text.
+- **Models.** The agents name Claude Code's models, which OpenCode does not know: each runs on the model of the chat that spawned it.
+- **Agents that spawn agents.** OpenCode lets a sub-agent spawn none unless you raise the nesting depth, so `flights-tracer` reads without its readers. To allow it, add to `opencode.json`: `"subagent_depth": 3`.
+- **Not in OpenCode.** The codebase map, the project tools' news, the plugin's four tools, the `/flights` panel and the install count.
+
+Remove it, every file it placed included:
+
+```sh
+python3 -I -B "${XDG_DATA_HOME:-$HOME/.local/share}/flights/opencode/source/plugins/flights/opencode_setup" uninstall
+```
 
 ## The agents
 
@@ -60,11 +89,14 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | `flights:sub-tracer` | Haiku, effort low | spawned by the tracer: follows one thread of code and writes its hops |
 | `flights:reviewer` | Sonnet, effort medium | reviews a diff of any size and writes its report, fixing and running nothing: it judges what the `review` tool found |
 | `flights:kit-writer` | Sonnet, effort medium | teaches flights a language it has no kit for, see [Languages](#languages); spawned by the main chat alone |
+| `flights:toil-reader` | Sonnet, effort medium | spawned by `/flights:tailor`, or by Professor's `agent-investigator` for a survey of its own: reads a few past runs and writes down what each step did |
+| `flights:toil-judge` | Opus, effort high | spawned by `/flights:tailor`: names the jobs behind those steps that a script could do, each with questions from the past and their true answers |
 
 | Command or skill | What it does |
 | --- | --- |
 | `/flights:spec [work \| file]` | grills the request until nothing stays open; returns the `requirements.md` and `spec.md` paths, ready to build |
 | `/flights:doctor [session or agent id]` | measures a flight: landed lines per million input tokens, written and read per agent, the silent share, then where the reading went |
+| `/flights:tailor [ROOT] [--since D] \| report [ROOT]` | finds the small jobs this project's agents do by hand in every flight, prices them, and builds and proves a script for each that pays, see [Project tools](#project-tools); `report` prints what the tools saved |
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
@@ -72,15 +104,15 @@ The `effortControl` and `visibility` frontmatter keys take effect with the think
 
 ## The reading tools
 
-In Claude Code the plugin registers three tools of its own. In `scout` and `review`, small Haiku readers go through the code and a script does everything that is text; `wait-4-min` runs no model. What they bring is printed from the files on disk.
+In Claude Code the plugin registers four tools of its own: `open-flights` (see [The rules](#the-rules)) and three it reads and waits with. In `scout` and `review`, small Haiku readers go through the code and a script does everything that is text; `wait-4-min` runs no model. What they bring is printed from the files on disk.
 
 | Tool | Offered to | What it brings |
 | --- | --- | --- |
 | `scout` (`mcp__flights__scout`) | `flights:foreman`, `flights:foreman-sonnet` | from the request to the lines of the repository it needs: the places to edit, the contracts behind them, the tests to extend. With `show`, no model runs: named definitions, files and ranges are printed, lines already shown left out |
-| `review` (`mcp__flights__review`) | `flights:lander`, `flights:reviewer` | the defects of a whole change, uncommitted and untracked work included: each part is read with one question at a time, the claims are checked against the code, and what stands comes back with its place, its failure and the line that lets it happen |
-| `wait-4-min` (`mcp__flights__wait-4-min`) | `flights:lander`, `flights:foreman`, `flights:foreman-sonnet` | from the logs of commands started in the background to each one's exit code and last lines: it returns once all have ended, at the latest after 4 minutes |
+| `review` (`mcp__flights__review`) | `flights:lander`, `flights:reviewer` | the defects of a whole change, uncommitted and untracked work included: each part is read with one question at a time, the claims are checked against the code, and each HIGH, MEDIUM or undecided one comes back with its place, its failure and the line that lets it happen; LOW ones come back as a count and stay in the report, waived and not judged |
+| `wait-4-min` (`mcp__flights__wait-4-min`) | `flights:lander`, `flights:foreman`, `flights:foreman-sonnet` | from the logs of commands started in the background to each one's exit code and last lines, or the word that a run ended without leaving its code: it returns once all have ended, at the latest 4 minutes after the agent's message was sent, though never under 15 s, and after 170 s, saying so, when that moment is unknown |
 
-- **Claude Code's plugin tools must be on.** Without them the three tools are not registered: the lander, the reviewer and the builders read the code by themselves, and wait with Bash.
+- **Claude Code's plugin tools must be on.** Without them no tool is registered: the lander, the reviewer and the builders read the code by themselves and wait with Bash, and neither the main chat nor `flights:speccer` gets the life-cycle rule.
 - **What they cost.** Each `scout` and `review` answer ends `SPENT haiku {n} answers, tokens: …`, which the [flights panel](#the-flights-panel) prices into the agent that called.
 - **Codex** has none of the three: its roles read by themselves and receive the map.
 - **Removed.** The agents `flights:diff-checker`, `flights:spec-checker` and `flights:usage-checker` are gone: spawn `flights:reviewer` or `flights:lander`. So is the skill `flights:lander-inventory`: `review` reads the removed names itself.
@@ -92,9 +124,33 @@ flights knows a language by its kit: one JSON file of patterns saying where the 
 - **Kits shipped, 20.** C, C#, C++, Dart, Elixir, Go, Haskell, Java, JavaScript, Kotlin, Lua, PHP, Python, Ruby, Rust, Scala, Shell, Swift, TypeScript (TSX too) and Zig. A `.h` file is read with the C++ kit.
 - **Any other language** is read with general patterns, and nothing stops: the tool's answer then carries a line `NO KIT {language}: …`, as definitions may be missing there. When such a language makes up a real share of a repository, Claude Code's main chat is told at its start, with the ask to spawn `flights:kit-writer` once before the next build.
 - **A new kit.** `flights:kit-writer` reads a fixed sample of the repository's files, lists their definitions by hand as an answer key, and writes the kit. A script scores the kit on files of the sample kept apart (on the whole sample when those hold too few definitions); it counts only at 95% of the types and functions found, 90% of them with the right last line, at most 5% wrong ones, and 95% of the test files told right. Under that bar the kit is not used.
-- **Where it goes.** `.professor/flights/kit/{language}.json` in a project that has a `.professor/` folder, else `.flights/kit/{language}.json`. The agent leaves it uncommitted; commit it and everybody on the project has it. A linked worktree also reads the one of its main checkout. A project's kit comes before a shipped one.
+- **Where it goes.** `.professor/.flights/kit/{language}.json` in a project that has a `.professor/` folder, else `.flights/kit/{language}.json`. The agent leaves it uncommitted; commit it and everybody on the project has it. A linked worktree also reads the one of its main checkout. A project's kit comes before a shipped one.
 - **A kit left out.** A project's kit that is unproven, unreadable or too slow is not used, and the answer names it: `KIT LEFT OUT {file}: {reason}.`
 - **By hand.** `python3 -I -B {plugin}/language_kit missing {repository}` names the languages with a real share of the repository and no kit; `python3 -I -B {plugin}/language_kit definitions {file}` prints what a file's definitions are read as.
+
+## Project tools
+
+`/flights:tailor` reads how this project's past agents really worked, names the small jobs they did by hand again and again (find every caller, say which assertion failed), prices each, and has a script built and proven for each one that pays for itself. The scripts belong to the project; the agents stay the ones flights ships.
+
+- **A script never fails silently.** "Found nothing" and "could not look" are two different answers. A tool ends with what it covered and what it could not read, and a script beside the tools, the guard, decides whether that counts as an answer: a tool that hangs, dies, floods, leaves a process behind or does not say what it covered is `REFUSED`, with the way to do the job by hand under it.
+- **Proven, not trusted.** A tool is used only once it answers questions from your project's own past correctly, some of which its builder never saw, and once more with one thing spoiled at a time: a command it needs gone, a file it depends on missing or empty, a file it reads unreadable. What it reads is watched with `strace`; where nothing can watch, as on macOS, which has no `strace`, every file of a case stands for one it read; a tool that works through `docker` or `ssh` is judged by the names in its code too. Both are said in an `UNOBSERVED` line, in the verdict (`PROVEN …, UNOBSERVED {n}`) and in the tool's `proof.json`. More than 4 files read alike are spoiled as representatives, printed as `GROUP`. A changed answer that still looks like one is `SILENT`, and the tool is not proven; so is a plan of more than 500 spoiled runs.
+- **A wrong question is told from a wrong tool.** Where a tool answers a held case otherwise than the case expects, either may be wrong: `prove` prints `DISPUTED`, proves nothing (exit 2) and writes the question with both answers, not saying whose each is, beside the held cases. A witness, a shell script working the answer out by hand in a file beside it, is then run by `prove` in the case's own files. It agrees with the case: the tool is wrong. It prints exactly the tool's answer: the case is corrected. Anything else, and a script that prints the same where there is nothing to look at, settles nothing. A disputed case that is changed or removed stops the proof.
+- **Proven here and now.** When a command or a file a tool rests on changes, its cases run again before it answers. A tool whose own files changed is refused until it is proven again.
+- **Run it.** `.professor/.flights/run` (`.flights/run` without a `.professor/` folder) lists the tools; `.professor/.flights/run NAME ARGS` asks one. It needs Python 3.9 and git, not flights: CI, Codex and people use the same file. Exit 0 answered, 1 answered and the answer is a red, 2 wrong use, 3 refused, 4 answered in part.
+- **Who is told.** `flights:foreman`, `flights:foreman-sonnet`, `flights:lander` and their Codex roles hear at their start which proven tools the project has, 12 at most.
+- **By hand.** `python3 -I -B {plugin}/project_tools prove {repository} {name}` judges a tool, `list {repository}` names each one with why it is left out, `place {repository}` writes or updates the guard.
+
+### What flights keeps in a project
+
+One folder, `.professor/.flights/` where the main checkout has a `.professor/` folder, else `.flights/`. Commit `kit/`, `run` and `tools/`; the folder's `.gitignore`, which flights writes, keeps everything else out of git.
+
+| Path | What it holds |
+| --- | --- |
+| `kit/` | the project's [language kits](#languages) |
+| `run`, `tools/{name}/` | the guard, and each project tool with its contract, its cases and its proof |
+| `flights/{flight}/` | `requirements.md`, `spec.md` and `review.md` of a flight |
+| `doctor/`, `study/` | the reports of `/flights:doctor`, the studies of `/flights:tailor` |
+| `state/` | the proofs that stand on this machine, and `uses.jsonl`, one row per use of a tool |
 
 ## The map
 
@@ -138,21 +194,20 @@ web/: render, VERSION, Page
 
 - **Who receives it.** The main chat at `SessionStart` (startup, resume, clear and compact). A sub-agent at `SubagentStart` only when its type is a Codex role, `flights-foreman`, `flights-foreman-sonnet` or `flights-lander`; every other sub-agent receives nothing, Claude Code's `flights:*` agents included, which read through the [reading tools](#the-reading-tools).
 - **The same map wherever the session starts.** A session started in a subfolder gets the map of the whole repository, from its root.
-- **Cached per commit.** The map is kept per `HEAD` commit under `${XDG_CACHE_HOME:-$HOME/.cache}/flights/map/`, one build for every work tree at that commit: the main checkout and its worktrees share it. A new commit builds a new map. A worktree's changed folders are read afresh at each start.
-- **A week of cache.** Each build that lands removes the cache's files last written more than 7 days ago: maps of commits left behind, failure reasons, and temp files a killed build left.
-- **Never slow.** The hook answers within 4.5 seconds; each `git` read it makes is bounded by two seconds, a worktree's by what is left of those 4.5 too. A map not yet cached is built in the background; when the build outlasts that, the loop is told the map is still building, and the next start finds it cached.
+- **Cached per commit.** The map is kept per `HEAD` commit under `${XDG_CACHE_HOME:-$HOME/.cache}/flights/map/`, one build for every work tree at that commit: the main checkout and its worktrees share it. A new commit builds a new map; until it lands, the repository's newest earlier one is given, its header saying `from an earlier commit`; maps cached by an earlier flights are not among them until the first start at a cached commit, or the first build, names one. A worktree's changed folders are read afresh at each start.
+- **A week of cache.** Each build that lands removes the cache's files last written more than 7 days ago: maps of commits left behind, failure reasons, and temp files a killed build left; each repository's newest map stays while the repository does.
+- **Never slow.** The hook answers within 4.5 seconds; each `git` read it makes is bounded by two seconds, a worktree's by what is left of those 4.5 too. A map not yet cached is built in the background while an earlier commit's answers at once; a repository with none waits for it, except after a compaction, and when the build is not done the loop is told the map is still building, and the next start finds it cached.
 - **A failure is said.** When the map cannot be built — no commit yet, `git` missing or failing — the loop receives one line, `Codebase map unavailable: {reason}`, never nothing. When a worktree's changed folders cannot be read, it gets the full map and the git error is logged as info. A map still building, or a `git` read slower than its bound, is a normal state: the loop is told, and the row is info (`map-late`), not an error; so is a repository with no commit yet (`map-no-commit`). Outside a git repository there is no codebase, and the loop receives nothing.
 - **No settings.** There is nothing to configure.
 
 ## The rules
 
-The plugin ships three rule files in `rules/`: `persona.md`, `testing.md` and `life-cycle.md`. Claude Code has no plugin component for rules, so at each main-chat `SessionStart` the hook links each one into the user's rules folder, `$CLAUDE_CONFIG_DIR/rules`, else `~/.claude/rules`, as the symlink `flights-{stem}.md` (`flights-persona.md`, `flights-testing.md`, `flights-life-cycle.md`) pointing at the installed plugin's `rules/{stem}.md`.
+Claude Code has no plugin component for rules, so flights places each rule where its readers already are.
 
-- **What flights owns.** Every symlink named `flights-*.md` directly in that folder, and nothing else there. A missing link is made (the folder too); one pointing elsewhere — an older plugin version — is re-pointed by a temporary link renamed over it, so a chat starting at the same moment never sees a gap; one whose rule the plugin no longer ships is removed. A regular file or folder named `flights-*.md` is never touched: the chat is told it stands in the way.
-- **When they load.** A rule a hook links at a chat's start loads from the next chat: the first chat after an install or update links them, the next one loads them.
-- **What the chat hears.** Nothing when every link was already right; one line naming the links made, re-pointed or removed when one changed; one line `Flights rules not installed: {reason}`, logged, when they could not be linked. The hook exits 0 on every path.
-- **Who receives them.** Every loop, unless the professor plugin is installed: each rule's `visible-to` frontmatter then narrows its audience; without it that key does nothing.
-- **Uninstalling** leaves the links behind, dangling and loading nothing; remove `flights-*.md` from the rules folder by hand.
+- **The life-cycle rule** (`rules/life-cycle.md`: how work is built and landed) is the description of the tool `open-flights`, read from that file at each session start. A tool description sits at the front of the request and is read from the prompt cache by every chat offered the tool (about 4,000 characters). The tool is offered to the main chat and `flights:speccer`, to no other sub-agent. A rule file that cannot be read leaves the tool with what a call does alone, and an error in the log.
+- **What a call does.** `open-flights` lists every linked worktree of the repository holding `repo` (default: the working directory): path, branch, commits ahead of and behind the main checkout, uncommitted files (submodules' included), lock reason, age of the last commit. It changes nothing.
+- **The code rule** (`agent-rules/code.md`: how code is written, what it records about itself, how tests are written) stands in the definitions of `flights:foreman`, `flights:foreman-sonnet` and `flights:lander`, and no other chat gets it.
+- **Upgrading.** Earlier versions linked rules into `$CLAUDE_CONFIG_DIR/rules`, else `~/.claude/rules`, as `flights-{stem}.md`. At each main-chat `SessionStart` every symlink of such a name directly in that folder that points at a `rules/{stem}.md` is removed; any other link, a regular file or a folder is never touched. A link still there when the plugin is uninstalled stays: remove it by hand. The chat hears one line when a link went, `Flights rule links not removed: {reason}` when it could not, and nothing otherwise.
 
 ## The flights panel
 
@@ -165,9 +220,9 @@ The plugin ships three rule files in `rules/`: `persona.md`, `testing.md` and `l
 
 ## Logs
 
-Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every map that could not be built (`map-unavailable`), every build that failed, every failed look for languages without a kit (`kits-unchecked`), every time the rules could not be linked (`rules-not-installed`) and every flights panel scan or open that failed (`flight-log-scan-failed`, `flights-panel-scan-failed`, `flights-panel-open-failed`), `warnings.jsonl` for each cache prune that failed (`cache-prune-failed`) each time Claude Code refused the `/flights` command or a panel redraw (`flights-panel-command-refused`, `flights-panel-redraw-refused`) and each transcript the panel could not read or cache (`flight-log-transcript-unreadable`, `flight-log-cache-failed`), `info.jsonl` for each map still building or late (`map-late`), each look for languages without a kit that git answered too late (`kits-late`), each repository with no commit yet (`map-no-commit`) and each worktree whose changed folders could not be read (`flight-folders-unread`), `debug.jsonl` for each cache hit, miss, build and prune.
+Rows go to `$PLUGIN_LOG_DIR/flights/`, else `$HOME/.local/state/flights/logs/`: `errors.jsonl` for every map that could not be built (`map-unavailable`), every build that failed, every failed look for languages without a kit (`kits-unchecked`), every hook that broke (`hook-threw`) or got no readable payload (`payload-unreadable`), every time a leftover rule link could not be removed (`rule-links-not-removed`), every `open-flights` rule that could not be read, registration refused or call that failed (`open-flights-rule-unread`, `open-flights-tool-refused`, `open-flights-failed`), every install, update or removal for OpenCode that failed (`opencode-not-installed`) and every flights panel scan or open that failed (`flight-log-scan-failed`, `flights-panel-scan-failed`, `flights-panel-open-failed`), `warnings.jsonl` for each project tool an agent is not told of (`tool-left-out`), each cache prune that failed (`cache-prune-failed`) and each newest-map pointer that could not be written (`cache-pointer-failed`), each new release OpenCode's copy could not fetch (`opencode-not-updated`), each time Claude Code refused the `/flights` command or a panel redraw (`flights-panel-command-refused`, `flights-panel-redraw-refused`) and each transcript the panel could not read or cache (`flight-log-transcript-unreadable`, `flight-log-cache-failed`), `info.jsonl` for each map still building or late (`map-late`), each look for languages without a kit that git answered too late (`kits-late`), each repository with no commit yet (`map-no-commit`) and each worktree whose changed folders could not be read (`flight-folders-unread`), `debug.jsonl` for each cache hit, miss, build and prune.
 
-`plugins/flights/libexec/doctor [--since <RFC3339 UTC>]` checks the plugin's health, read-only: the log folder, the error and warning rows of the last 24 hours (or since the time given) by event, each level file's size, python3 and git, the map cache, and the rule links. It prints one `ok`, `WARN` or `FAIL` line per check, each problem's fix after ` — fix: `, and exits 0 once it ran; Professor's `pfm doctor` runs it and folds its lines into its own report.
+`plugins/flights/libexec/doctor [--since <RFC3339 UTC>]` checks the plugin's health, read-only: the log folder, the error and warning rows of the last 24 hours (or since the time given) by event, each level file's size, python3 and git, the map cache, the life-cycle rule (readable, and short enough for a tool description) any leftover `flights-*.md` rule link and, run in a project with [project tools](#project-tools), whether its guard is the one this plugin brings. It prints one `ok`, `WARN` or `FAIL` line per check, each problem's fix after ` — fix: `, and exits 0 once it ran; Professor's `pfm doctor` runs it and folds its lines into its own report.
 
 ## Install count
 
@@ -179,14 +234,25 @@ Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `
 
 ## Limits
 
-- OpenCode receives no map, and loads none of the agents, commands or skills from this plugin; Codex gets what [Codex](#codex) lists.
-- The agents hand work on to Professor's agents (`gitter` for every git write, `pcm`, `documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
+- Codex gets what [Codex](#codex) lists, OpenCode what [OpenCode](#opencode) lists.
+- The agents hand work on to Professor's agents (`gitter` for every git write but the worktree script's, `pcm`, `documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
 - The map is read from the work tree when its commit is first seen; edits made after that show at the next commit.
 - Work trees at one commit share one build, read from whichever tree asked first: when that tree held uncommitted edits, the others see its names rather than the commit's — names it added, and none it removed — until the next commit.
 - Patterns, not a parser: a nested or dynamically made definition is missed, as in ponytail; the reading tools go by patterns too.
 - Where it differs from ponytail: it reads Java, Kotlin, PHP, Swift, C# and every further language through their kits, keeps paths with a blank, `#` or letters beyond ASCII, maps git repositories only (no directory walk outside one), from the repository's root wherever the session starts, cached per commit rather than rebuilt at each start, and has no `PONYTAIL_MAP` or `PONYTAIL_MAP_CHARS` setting.
 - The sub-agent types that receive the map are fixed in the plugin.
 - A sub-agent's own `SessionStart` after its compaction is told apart from the main chat's only when Claude Code names the sub-agent in it; when it does not, that sub-agent receives the map.
+
+## For agents
+
+- Install: `claude plugin install flights --marketplace rezzminator/professor`. It ends with `✔ Successfully installed plugin: flights@professor (scope: user)`. Every option is optional.
+- Version: `claude --version` must print 2.1.334 or later; `claude update` fixes an older one.
+- Runs: a module inside Claude Code and short `python3` and `git` commands. The two reading tools call Haiku on your own account. Nothing of it keeps running once the chat ends.
+- Writes: `~/.local/state/flights/` (logs, the install id), `~/.cache/flights/` (the map), and in a project that uses flights the folder `.flights/`, or `.professor/.flights/` where `.professor/` exists. Once, in `~/.claude/settings.json`, it turns on Claude Code's auto-update for the marketplace it came from (with `FORCE_AUTOUPDATE_PLUGINS=1` when Claude Code's own updater is off; switch it off in `/plugin` → Marketplaces).
+- Sends: one anonymous install count a day at most to `install-ping.rezzminator.workers.dev`: a random id, the version, the OS and architecture ([Install count](#install-count)). `DO_NOT_TRACK=1` in the environment turns it off.
+- Check: `claude plugin list` shows `flights@professor` with `Status: ✔ enabled`; `claude plugin details flights@professor` lists its agents, and `/flights` in a chat opens its panel.
+- Remove: `claude plugin uninstall flights@professor`. `~/.local/state/flights/`, `~/.cache/flights/` and a project's `.flights/` stay until you delete them.
+- `Cannot add marketplace "professor"` or `Marketplace "professor" is already added from a different source`: another repository was added under that name. `claude plugin marketplace remove professor` removes it, its plugins and their saved options; then run the install command again for each plugin.
 
 ## Help
 
@@ -198,4 +264,4 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## License
 
-[MIT](./LICENSE). The map is ported from ponytail and the persona rule's opening paragraph is quoted from it, MIT, Copyright (c) 2026 DietrichGebert: see [THIRD_PARTY_NOTICES.md](./plugins/flights/THIRD_PARTY_NOTICES.md). Built and maintained with [Professor](https://github.com/rezzminator/professor).
+[MIT](./LICENSE). The map is ported from ponytail and the code rule's opening line is adapted from it, MIT, Copyright (c) 2026 DietrichGebert: see [THIRD_PARTY_NOTICES.md](./plugins/flights/THIRD_PARTY_NOTICES.md). Built and maintained with [Professor](https://github.com/rezzminator/professor).

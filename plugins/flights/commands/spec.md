@@ -6,7 +6,7 @@ argument-hint: '[work | file holding it]'
 
 # Spec — settle the work, then spec it
 
-Two deliverables in the flight directory `$HOME/.local/state/pfm/flights/{project}/{flight}/`: `requirements.md`, written by you once the grill leaves no decision open, and `spec.md`, written from it by `flights:speccer`. You walk, grill, write and hand off; you build nothing, and the spec waits for the user's go. Input: $ARGUMENTS — the work inline, a file holding it, or nothing (then ask what the work is for). `{project}` is the checkout's directory name minus any leading dot; `{flight}` is short kebab-case, with `-v2` appended on a collision under `$HOME/.local/state/pfm/flights/{project}/`.
+Two deliverables in the flight directory: `requirements.md`, written by you once the grill leaves no decision open, and `spec.md`, written from it by `flights:speccer`. You walk, grill, write and hand off; you build nothing, and the spec waits for the user's go. Input: $ARGUMENTS — the work inline, a file holding it, or nothing (then ask what the work is for). `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home {the checkout} flights/{flight}` makes that directory in the main checkout and prints its path; `{flight}` is short kebab-case, with `-v2` appended when `ls` of the folder the same call prints for `flights` already shows it.
 
 ## S1 — Walk only what asking needs
 
@@ -42,12 +42,12 @@ Write `requirements.md`:
 - `## Rulings`: the confirmed decisions, numbered, binding; a delegated one marked `delegated`.
 - `## Requirements`: numbered rows, each testable, each naming the build unit that owns it, each with a concrete example in real values: `call(args) → result` for a unit, `given … / when … / then …` at the project's real entry and exit for an integration. A row states what must be true, never how the code does it; a shape seen in one sample is no row.
 - `## Boundaries`: out of scope, files another owner holds.
-- `## Standing rules`: the fence, the child `CLAUDE.md` paths the work touches, each touched unit's testing manual path.
+- `## Standing rules`: the fence, the child `CLAUDE.md` paths the work touches, each touched unit's testing rule path, where it has one.
 - `## Evidence`: the path of each tracer `RUN` you received, never its content.
 
 ## S4 — Hand off to the speccer
 
-Spawn one `Agent(subagent_type: "flights:speccer")` whose prompt names `requirements.md`, the flight directory, the tracer `RUN` paths, each touched unit's testing manual path, and never god speed: its questions come back to you. End your message; the return arrives on its own.
+Spawn one `Agent(subagent_type: "flights:speccer")` whose prompt names `requirements.md`, the flight directory, the tracer `RUN` paths, each touched unit's testing rule path, where it has one, and never god speed: its questions come back to you. End your message; the return arrives on its own.
 
 ## S5 — Close every gap
 
@@ -55,4 +55,4 @@ A `BLOCKED` return, or a `SPEC` whose `OPEN` holds a question for the user, goes
 
 ## Present
 
-The speccer's last return as it came — its first line (a `PARTIAL` included), `BOLDEST`, `ROWS`, `COST`, `OPEN` — then the absolute paths of `requirements.md` and `spec.md`, the number of S5 rounds and the decision each one closed, and that the spec is ready to build. The build starts only on the user's go: the main chat then runs the flights life cycle (the `flights-life-cycle` rule) with `spec.md` as the request.
+The speccer's last return as it came — its first line (a `PARTIAL` included), `BOLDEST`, `ROWS`, `COST`, `OPEN` — then the absolute paths of `requirements.md` and `spec.md`, the number of S5 rounds and the decision each one closed, and that the spec is ready to build. The build starts only on the user's go: the main chat then runs the flights life cycle (the life-cycle rule) with `spec.md` as the request.

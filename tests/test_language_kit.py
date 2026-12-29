@@ -327,7 +327,7 @@ class ProjectKitTest(KitCase):
         return self.repository({"a.quill": QUILL_TEXT, **dict(files), f"{folder}/{name}": text})
 
     def test_a_proven_kit_reads_its_language(self):
-        for folder in (".flights/kit", ".professor/flights/kit"):
+        for folder in (".flights/kit", ".professor/.flights/kit"):
             with self.subTest(folder):
                 languages = language_kit.Languages(self.with_kit(proven(QUILL), folder=folder).root)
                 self.assertEqual(told(languages.definitions("a.quill", QUILL_TEXT.split("\n"))), QUILL_READ)
@@ -399,6 +399,29 @@ class ProjectKitTest(KitCase):
         languages.definitions("a.quill", QUILL_TEXT.split("\n"))
         self.assertEqual(languages.left_out, [("quill.json", "it is too slow over many files")])
 
+    def test_settings_files_are_no_language(self):
+        endings = [".rc", ".RC", ".cfg", ".conf", ".ini", ".toml", ".properties", ".cnf", ".prefs", ".settings", ".options",
+                   ".opts", ".prop", ".pylintrc"]
+        repo = self.repository({f"d{at}/s{n}{ending}": "def one\nend\n" for at, ending in enumerate(endings) for n in range(20)})
+        languages = language_kit.Languages(repo.root)
+        self.assertEqual([path for path in (f"a{ending}" for ending in endings) if languages.is_code(path)], [])
+        for at, ending in enumerate(endings):
+            languages.definitions(f"d{at}/s0{ending}", ["def one", "end"])
+        self.assertEqual((languages.missing(), languages.notes(), census.notice(languages, 60)), ([], [], []))
+        said = repo.run("show/show.py", repo.root, "one", "d0/s0.rc").stdout
+        self.assertEqual([line for line in said.split("\n") if "KIT" in line], [])
+        self.assertIn("def one", said)
+        # Beside them a real language nobody knows is still named, in both lines.
+        repo.write({f"lib/u{n}.zzl": "def two\nend\n" for n in range(20)})
+        repo.git("add", "-A")
+        languages = language_kit.Languages(repo.root)
+        self.assertEqual(len(languages.definitions("lib/u0.zzl", ["def two", "end"])), 1)
+        self.assertEqual(languages.notes(), ["NO KIT zzl: read with general patterns, definitions may be missing here; tell the main chat to spawn flights:kit-writer."])
+        self.assertEqual(census.notice(languages, 60), [
+            "Flights has no language kit for zzl (20 code files here): its scout and review tools read that code with general patterns"
+            " and miss definitions. Before the first foreman, lander or reviewer of a build here, spawn flights:kit-writer once with"
+            f" ROOT {repo.root} and LANGUAGE zzl (.zzl); it writes {repo.root}/.flights/kit/zzl.json. No build, no kit."])
+
     def test_the_tools_say_what_they_read_without_a_kit(self):
         repo = self.repository({"a.cr": "def one\nend\n", **{f"lib/b{n}.cr": "def two\nend\n" for n in range(4)}})
         said = repo.run("show/show.py", repo.root, "one").stdout.split("\n")
@@ -430,10 +453,10 @@ class ProjectKitTest(KitCase):
         repo.git("worktree", "add", "-q", tree)
         self.assertEqual(find.new_file(tree, "Quill++"), os.path.join(repo.root, ".flights/kit/quillpp.json"))
         os.makedirs(os.path.join(repo.root, ".professor"))
-        self.assertEqual(find.new_file(tree, "C#"), os.path.join(repo.root, ".professor/flights/kit/csharp.json"))
-        repo.write({".professor/flights/kit/quill.json": json.dumps(proven(QUILL))})
+        self.assertEqual(find.new_file(tree, "C#"), os.path.join(repo.root, ".professor/.flights/kit/csharp.json"))
+        repo.write({".professor/.flights/kit/quill.json": json.dumps(proven(QUILL))})
         self.assertEqual(language_kit.Languages(tree).kit("a.quill").language, "Quill")
-        repo.write({".flights/kit/own.json": json.dumps(proven({**QUILL, "language": "Own"}))}, tree)
+        repo.write({".professor/.flights/kit/own.json": json.dumps(proven({**QUILL, "language": "Own"}))}, tree)
         self.assertEqual(language_kit.Languages(tree).kit("a.quill").language, "Own", "the worktree's own comes first")
 
 

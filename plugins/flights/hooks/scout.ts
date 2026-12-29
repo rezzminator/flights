@@ -1,6 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code';
-import { answer, briefOf, keep, nothingSpent, script, spentLine, spentOf, withSpent, type Round } from './ask.ts';
-import { logRow, said } from './plugin-log.ts';
+import { answer, briefOf, keep, nothingSpent, prune, script, spentLine, spentOf, withSpent, type Round } from './ask.ts';
+import { logRow, said, unbound } from './plugin-log.ts';
 
 // The `scout` tool: from a request to the lines of the repository its builder needs, in one call. skills/scout/scout.py does
 // everything that is text (ranks the files, cuts the packs, prints the kept lines); small readers choose the files and the lines.
@@ -9,6 +9,7 @@ import { logRow, said } from './plugin-log.ts';
 const NAME = 'scout';
 const TOOL = `mcp__flights__${NAME}`;
 const STEPS = 'scout/scout.py';
+const RUNS = '/tmp/flights-scout';
 const SHOWN = 46_000; // characters one `show` prints: past 50,000 Claude Code hands the builder a file to open instead
 const SCOUT_MS = 18 * 60_000; // one scouting: Claude Code ends a plugin's tool after 20 minutes and keeps nothing of it
 const BUILDERS = ['flights:foreman', 'flights:foreman-sonnet']; // the agents that are offered it
@@ -31,7 +32,7 @@ const answers = new Map<string, { pages: Promise<string[]>; isRead: boolean }>()
 const showing = new Map<string, Promise<unknown>>(); // the last `show` of each seen file: they run one after another, or one loses the other's record
 
 async function scouting($: EngineInterface, worktree: string, request: string, seen: string, signal: AbortSignal): Promise<string[]> {
-  const began = await $.clock.now(), out = `/tmp/flights-scout/${worktree.split('/').filter(Boolean).pop()}-${began}-${Math.random().toString(36).slice(2, 8)}`, brief = `${out}/brief.txt`;
+  const began = await $.clock.now(), out = `${RUNS}/${worktree.split('/').filter(Boolean).pop()}-${began}-${Math.random().toString(36).slice(2, 8)}`, brief = `${out}/brief.txt`;
   await $.fs.write(brief, request);
   const spent = nothingSpent(), lost: string[] = [], done: string[] = [];
   try {
@@ -60,7 +61,7 @@ async function untilSettled(answer: Promise<unknown>, $: EngineInterface, signal
 
 async function scout($: EngineInterface, e: Call, signal: AbortSignal): Promise<string> {
   if (typeof e.worktree !== 'string') throw new Error('it needs `worktree`');
-  const party = e.agentId ?? (await $.session.id()), worktree = e.worktree, seen = `/tmp/flights-scout/seen/${party}-${worktree.replace(/[^A-Za-z0-9.-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}.json`; // every other character spelled out: no two paths share a record
+  const party = e.agentId ?? (await $.session.id()), worktree = e.worktree, seen = `${RUNS}/seen/${party}-${worktree.replace(/[^A-Za-z0-9.-]/g, (c) => `_${c.charCodeAt(0).toString(16)}_`)}.json`; // every other character spelled out: no two paths share a record
   if (Array.isArray(e.show) && e.show.length > 0) {
     const asks = e.show.map(String), before = (showing.get(seen) ?? Promise.resolve()).catch(() => undefined);
     const mine = before.then(async () => {
@@ -87,13 +88,15 @@ async function scout($: EngineInterface, e: Call, signal: AbortSignal): Promise<
   }
 }
 
-/** Offers the tool as the session starts; refused, the builder opens the files itself. */
-export async function offerScout($: EngineInterface): Promise<void> {
+/** Offers the tool as the session starts; refused, the builder opens the files itself. False where no session is bound. */
+export async function offerScout($: EngineInterface): Promise<boolean> {
   try {
     await $.tool.register({ name: NAME, description: DESCRIPTION, inputSchema: INPUT, isDeferred: false, isConcurrencySafe: true, title: 'Scout a request' });
   } catch (error) {
+    if (unbound(error)) return false;
     void logRow($, 'warning', 'scout-tool-refused', `Claude Code refused the ${NAME} tool: ${said(error)}; the builder opens the files itself`);
   }
+  return true;
 }
 
 export function registerScout(on: Parameters<Register>[0]): void {
@@ -103,6 +106,7 @@ export function registerScout(on: Parameters<Register>[0]): void {
   });
 
   on('tool.run', { tool: TOOL }, async ($, e, next) => {
+    prune($, RUNS);
     try {
       return { result: await scout($, e as Parameters<typeof scout>[1], next.signal) };
     } catch (error) {

@@ -8,7 +8,7 @@ reads them. `of(root)` gives the languages of a checkout; what they answer:
 - comments(path, lines)            the lines that are a comment and nothing else
 - notes()                          the lines an answer carries: each kit left out and why, each language read without one
 
-A kit is found in the checkout, then in its main checkout, then in `kits/`; a language without one is read with
+A kit is found in the checkout's flights folder (`project_home`), then in its main checkout's, then in `kits/`; a language without one is read with
 `kits/general.json`. A project's kit is untrusted: checked, timed, and used only with the score `score` wrote into it.
 
 - __main__.py: the commands a shell runs: definitions, paths, missing, sample, score.
@@ -21,7 +21,9 @@ A kit is found in the checkout, then in its main checkout, then in `kits/`; a la
 - score.py: a kit held against the key an agent wrote by reading that sample.
 - survey.py: what a proven kit reads in all the repository's files of its language, shown for faults the sample misses.
 - kits/: the shipped kits, one per language, and general.json; `.h` is C++'s on purpose: its kit reads C headers, C's reads C++'s badly.
-- languages.json: the names of the languages no kit is shipped for, and the endings that are no code.
+- languages.json: the names of the languages no kit is shipped for, and the endings that are no code. Settings files are
+  no code (`.rc`, `.cfg` and their like): a repository whose `.rc` files really are code, Windows resource scripts, gets
+  no kit line for them, which is accepted.
 """
 import os
 import re
