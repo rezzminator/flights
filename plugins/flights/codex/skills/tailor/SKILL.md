@@ -42,7 +42,7 @@ Judge each order, not each file:
 
 In doubt it stays, and the reply names it. A line that holds two of these is split, and only its first part changes. Nothing else in the file is touched: no tidying, no new structure. A generated file (`AGENTS.md` beside an engine-sync, a render) is changed in its source, then rendered by the project's own command. A script's printed order changes in its text alone.
 
-Is there a `pcm` agent, one `pcm` makes all changes to prompt files, given each file with its exact old and new text; else you make them yourself. Read each changed line from disk before you report it.
+Is there a `pcm` agent, one `pcm` makes all changes to prompt files, given each file with its exact old and new text; else you make them yourself. Read each changed line from disk before you report it. Where the project has a check that its rendered prompt files (`AGENTS.md`, `.codex/`, `.opencode/`) match their sources, it passes before this section's commit, faults that stood before included.
 
 ## 3 Tests
 
@@ -122,7 +122,7 @@ READY {ROOT}: home {HOME}, guard {n} · commits {hashes}
 OLD {file}: {text as it stood}
 NEW {the text now, or "gone"} · {which of flights' decisions it met}
 KEPT {file}: {a guard, or an order left in doubt} · {why} | none
-TESTS {n} suites · before {n}s, everything {n}s, a change {n}s ({n} of {n} tests), one test {n}s | NO TESTS | OWN RUNNER {its three commands}
+TESTS {n} suites · before {n}s, everything {n}s, a change {n}s ({n} of {n} tests){, or "its whole suites" where no suite has an `affected` command}, one test {n}s | NO TESTS | OWN RUNNER {its three commands}
 SLOWEST {seconds} {suite} {test}
 REPAIRED {tool}: {what had broken or gone stale, what was added} | none
 BROKEN {tool}: {the fault that stands} | none
