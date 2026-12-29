@@ -31,6 +31,7 @@ ERROR_EVENTS = {
     "rule-links-not-removed": ("WARN", "the reason names the cause: make the rules folder writable, or remove its"
                                        " flights-*.md links by hand"),
     "open-flights-rule-unread": ("FAIL", "the reason names the cause: reinstall the flights plugin"),
+    "open-flights-persona-unread": ("FAIL", "the reason names the cause: reinstall the flights plugin"),
     "open-flights-tool-refused": ("FAIL", "the reason says why Claude Code refused the tool: report it to the flights"
                                           " plugin"),
     "open-flights-failed": ("WARN", "the reason names the git command that failed"),
@@ -41,6 +42,7 @@ ERROR_EVENTS = {
     "opencode-not-removed": ("WARN", "the reason names the cause: make what it names writable, then run the uninstall"
                                      " command again"),
     "rules-not-given": ("FAIL", "the reason names the cause: reinstall the flights plugin"),
+    "persona-not-given": ("FAIL", "the reason names the cause: reinstall the flights plugin"),
     "hook-threw": ("FAIL", "a bug in the hook: report the traceback in errors.jsonl to the flights plugin"),
     "plugin-log-rows-dropped": ("FAIL", "rows were lost: make the log folder writable"),
 }

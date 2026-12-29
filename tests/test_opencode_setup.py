@@ -57,10 +57,12 @@ class OpenCodeSetupTest(unittest.TestCase):
             "opencode/agents/flights-lander.md": rendered("agents/lander.md", "run ${CLAUDE_PLUGIN_ROOT}/k.py"),
             "opencode/agents/flights-foreman.md": rendered("agents/foreman.md", "build"),
             "opencode/command/flights-spec.md": rendered("commands/spec.md", "grill", verb="build"),
+            "agent-rules/persona.md": "Persona.\n",
             "rules/life-cycle.md": "---\nvisible-to:\n  include: [\"main\"]\n---\n\n# Life\n\nAsk flights:lander, never flights:lander-x.\n"})
         self.lander = rendered("agents/lander.md", f"run {self.plugin}/k.py")
         self.placed = {"agents/flights-lander.md": self.lander, "agents/flights-foreman.md": rendered("agents/foreman.md", "build"),
                        "command/flights-spec.md": rendered("commands/spec.md", "grill", verb="build")}
+        self.persona = os.path.join(self.data, "rules", "persona.md")
         self.rule = os.path.join(self.data, "rules", "life-cycle.md")
 
     def git(self, *args):
@@ -107,7 +109,7 @@ class OpenCodeSetupTest(unittest.TestCase):
     def test_install_repeats_updates_to_a_release_and_uninstalls_whole(self):
         self.assertEqual((0, self.installed("1.0.0", 4), ""), self.run_setup("install"))
         self.assertEqual(self.placed, self.without_plugin())
-        self.assertEqual({"life-cycle.md": "<!-- rule: flights/life-cycle.md -->\n# Life\n\nAsk flights-lander, never flights:lander-x.\n"},
+        self.assertEqual({"persona.md": "Persona.\n", "life-cycle.md": "<!-- rule: flights/life-cycle.md -->\n# Life\n\nAsk flights-lander, never flights:lander-x.\n"},
                          self.files(os.path.join(self.data, "rules")))
         before = self.files()
         self.assertEqual((0, self.current("1.0.0"), ""), self.run_setup("install"))
@@ -226,10 +228,11 @@ class OpenCodeSetupTest(unittest.TestCase):
     def test_the_plugin_file_gives_the_rule_once_and_starts_the_update(self):
         self.assertEqual(0, self.run_setup("install")[0])
         compiled = os.path.join(self.root, "global-always-on.md")
-        rows = ((None, {}, [self.rule]), ("nothing of flights", {"instructions": ["*.md", compiled]}, ["*.md", compiled, self.rule]),
-                (CARRIED.format("flights/rules/life-cycle.md"), {"instructions": [compiled]}, [compiled]),
-                (CARRIED.format("/h/.claude/rules/flights-life-cycle.md"), {"instructions": [compiled]}, [compiled]),
-                (CARRIED.format("other/rules/life-cycle.md"), {"instructions": [compiled]}, [compiled, self.rule]))
+        rows = ((None, {}, [self.persona, self.rule]),
+                ("nothing of flights", {"instructions": ["*.md", compiled]}, ["*.md", compiled, self.persona, self.rule]),
+                (CARRIED.format("flights/rules/life-cycle.md"), {"instructions": [compiled]}, [compiled, self.persona]),
+                (CARRIED.format("/h/.claude/rules/flights-life-cycle.md"), {"instructions": [compiled]}, [compiled, self.persona]),
+                (CARRIED.format("other/rules/life-cycle.md"), {"instructions": [compiled]}, [compiled, self.persona, self.rule]))
         looked = os.path.join(self.source, ".git", "FETCH_HEAD")
         for text, config, want in rows:
             with self.subTest(text):
@@ -264,6 +267,11 @@ class OpenCodeSetupTest(unittest.TestCase):
         self.assertTrue(stems("agents") and stems("commands") and skills, f"the shipped plugin {PLUGIN_DIR} lacks a kind")
         code, out, err = self.run_setup("sync")
         self.assertEqual((0, ""), (code, err))
+        persona = ("You are a lazy senior developer. The best code is the code ne"
+                   "ver written. You solve the whole problem with the least new code. End your reply with one"
+                   " or two lines: what you skipped or did not check, and any risk the user must know.")
+        given = "".join(self.files(os.path.join(self.data, "rules")).values())
+        self.assertEqual(1, given.count(persona), "the persona, once in what OpenCode is instructed with")
         found = self.without_plugin()
         self.assertEqual(want, sorted(found))
         self.assertEqual([], [rel for rel, text in found.items() if "${CLAUDE_PLUGIN_ROOT}" in text], "a file left unfilled")

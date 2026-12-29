@@ -1,8 +1,8 @@
 import type { EngineInterface, Register } from 'claude-code';
 import { logRow, said, unbound } from './plugin-log.ts';
 
-// The `open-flights` tool: its description carries the build-and-land rule (rules/life-cycle.md) to the main chat and the
-// speccer, and a call lists the repository's open worktrees. The package open_flights composes both; nothing is written.
+// The `open-flights` tool: its description carries the persona (agent-rules/persona.md), then the build-and-land rule
+// (rules/life-cycle.md), to the main chat and the speccer, and a call lists the repository's open worktrees. The package open_flights composes both; nothing is written.
 
 const NAME = 'open-flights';
 const TOOL = `mcp__flights__${NAME}`;
@@ -24,15 +24,20 @@ async function openFlights($: EngineInterface, args: string[], timeoutMs = TIMEO
   return ran.stdout;
 }
 
-/** Offers the tool as the session starts, described by the rule as it stands on disk then; false where no session is bound. */
+/** Offers the tool as the session starts, described by the persona and the rule as they stand on disk then; false where no session is bound. */
 export async function offerOpenFlights($: EngineInterface): Promise<boolean> {
-  let description = UNDESCRIBED, fault: string | null = null;
+  let description = UNDESCRIBED, fault: string | null = null, personaFault: string | null = null;
   try {
-    ({ description, fault } = JSON.parse(await openFlights($, ['describe'], DESCRIBE_TIMEOUT_MS)) as { description: string; fault: string | null });
-  } catch (error) { fault = said(error); }
+    ({ description, fault, personaFault } = JSON.parse(await openFlights($, ['describe'], DESCRIBE_TIMEOUT_MS)) as
+      { description: string; fault: string | null; personaFault: string | null });
+  } catch (error) { fault = personaFault = said(error); } // neither was read
   if (fault !== null) {
     await logRow($, 'error', 'open-flights-rule-unread', `the ${NAME} tool is offered without the build-and-land rule: ${fault}`);
-    description = `The build-and-land rule could not be loaded (${fault}): tell the user.\n\n${description}`;
+    description = `${description}\n\nThe build-and-land rule could not be loaded (${fault}): tell the user.`; // after the persona
+  }
+  if (personaFault !== null) {
+    await logRow($, 'error', 'open-flights-persona-unread', `the ${NAME} tool is offered without the persona: ${personaFault}`);
+    description = `The persona could not be loaded (${personaFault}): tell the user.\n\n${description}`; // nothing to displace
   }
   try {
     await $.tool.register({ name: NAME, description, inputSchema: INPUT, isDeferred: false, isConcurrencySafe: true, title: 'Open flights' });

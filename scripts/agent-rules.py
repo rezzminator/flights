@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The code rule inside the definitions of the agents that write code: plugins/flights/agent-rules/code.md,
-verbatim, between two marker lines at the end of the definition.
+"""The persona and the code rule inside the definitions of the agents that write code: plugins/flights/agent-rules/
+persona.md then code.md, verbatim, between two marker lines at the end of the definition.
   scripts/agent-rules.py         writes them
   scripts/agent-rules.py check   writes nothing; prints one FAIL line per definition that differs, exits 1
 Exits 2 when a rule or a definition cannot be read, or a definition's markers are not one pair."""
@@ -8,7 +8,7 @@ Exits 2 when a rule or a definition cannot be read, or a definition's markers ar
 import sys
 from pathlib import Path
 
-RULES = ["code"]
+RULES = ["persona", "code"]
 AGENTS = ["foreman", "foreman-sonnet", "lander"]
 BEGIN = "<!-- agent-rules: rendered by scripts/agent-rules.py from agent-rules/; edit there -->\n"
 END = "<!-- /agent-rules -->\n"

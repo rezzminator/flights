@@ -37,7 +37,7 @@ def open_call():
 
 
 RULE_OK = ("ok rule: rules/life-cycle.md readable, the open-flights description "
-           f"{len('# rule') + 2 + len(open_call())} of at most 4095 characters")
+           f"{len('persona') + 2 + len('# rule') + 2 + len(open_call())} of at most 4095 characters")
 
 
 def row(ts, event, msg, level="error"):
@@ -56,6 +56,10 @@ class DoctorTest(unittest.TestCase):
         self.rule = os.path.join(self.plugin, "rules", "life-cycle.md")
         with open(self.rule, "w") as out:
             out.write("# rule\n")
+        os.makedirs(os.path.join(self.plugin, "agent-rules"))
+        self.persona = os.path.join(self.plugin, "agent-rules", "persona.md")
+        with open(self.persona, "w") as out:
+            out.write("persona\n")
         self.bin = os.path.join(self.root, "bin")
         os.makedirs(self.bin)
         os.symlink(sys.executable, os.path.join(self.bin, "python3"))
@@ -215,7 +219,7 @@ class DoctorTest(unittest.TestCase):
 
     def test_a_rule_that_is_missing_or_too_long_fails(self):
         self.with_git()
-        room = 4095 - len(open_call()) - 2
+        room = 4095 - len(open_call()) - 2 - len('persona') - 2
         rows = [
             ("fits exactly", "x" * room,
              "ok rule: rules/life-cycle.md readable, the open-flights description 4095 of at most 4095 characters"),
@@ -236,6 +240,16 @@ class DoctorTest(unittest.TestCase):
                         out.write(text)
                 lines, _ = self.run_doctor("--since", SINCE)
                 self.assertEqual([want], [line for line in lines if line.split(":")[0].endswith(" rule")])
+
+    def test_a_persona_that_is_missing_fails_and_the_rule_is_still_measured(self):
+        self.with_git()
+        os.unlink(self.persona)
+        lines, _ = self.run_doctor("--since", SINCE)
+        self.assertEqual([f"FAIL persona: {self.persona} cannot be read: No such file or directory: the chat has no persona"
+                          " — fix: reinstall the flights plugin",
+                          "ok rule: rules/life-cycle.md readable, the open-flights description "
+                          f"{len('# rule') + 2 + len(open_call())} of at most 4095 characters"],
+                         [line for line in lines if line.split(":")[0].endswith((" rule", " persona"))])
 
     def test_a_file_where_a_folder_belongs_fails_and_is_never_read_as_empty(self):
         self.with_git()

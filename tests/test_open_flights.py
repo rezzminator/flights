@@ -60,6 +60,12 @@ console.log(JSON.stringify({ registered, commands, atStart, logged, offered, res
 """
 
 
+# The persona, word for word as the user gave it.
+PERSONA = ("You are a lazy senior developer. The best code is the code ne"
+           "ver written. You solve the whole problem with the least new code. End your reply with one"
+           " or two lines: what you skipped or did not check, and any risk the user must know.")
+
+
 def rule_body(plugin=PLUGIN_DIR):
     with open(os.path.join(plugin, "rules", "life-cycle.md"), encoding="utf-8") as f:
         text = f.read()
@@ -77,8 +83,8 @@ class Case(unittest.TestCase):
                     "GIT_COMMITTER_NAME": "a", "GIT_COMMITTER_EMAIL": "a@example.com"}
         os.makedirs(self.env["HOME"])
 
-    def plugin(self, rule):
-        """A copy of the shipped package and hooks beside a rule of this test's own; None leaves the rule out."""
+    def plugin(self, rule, persona="Persona.\n"):
+        """A copy of the shipped package and hooks beside a rule and a persona of this test's own; None leaves one out."""
         root = tempfile.mkdtemp(prefix="plugin-", dir=self.root)
         for folder in ("open_flights", "codebase_map", "hooks"):
             shutil.copytree(os.path.join(PLUGIN_DIR, folder), os.path.join(root, folder))
@@ -86,6 +92,8 @@ class Case(unittest.TestCase):
             os.makedirs(os.path.join(root, "rules"))
             with open(os.path.join(root, "rules", "life-cycle.md"), "w", encoding="utf-8") as out:
                 out.write(rule)
+        if persona is not None:
+            self.write(os.path.join(root, "agent-rules", "persona.md"), persona)
         return root
 
     def write(self, path, text="x\n"):
@@ -101,16 +109,19 @@ class DescriptionTest(Case):
         self.assertEqual(0, done.returncode, done.stderr)
         return json.loads(done.stdout)
 
-    def test_the_shipped_description_is_the_rule_then_what_a_call_does_and_is_not_cut(self):
+    def test_the_shipped_description_is_the_persona_the_rule_then_what_a_call_does_and_is_not_cut(self):
         told = self.describe(PLUGIN_DIR)
-        self.assertEqual({"description": f"{rule_body()}\n\n{description.CALL}", "fault": None}, told)
+        self.assertEqual({"description": f"{PERSONA}\n\n{rule_body()}\n\n{description.CALL}", "fault": None,
+                          "personaFault": None}, told)
+        with open(os.path.join(PLUGIN_DIR, "agent-rules", "persona.md"), "rb") as f:
+            self.assertEqual(PERSONA.encode() + b"\n", f.read())
         size = description.length(told["description"])
         self.assertLess(size, 4096, f"the open-flights description is {size} characters, {size - 4095} too many:"
                                     f" shorten {PLUGIN_DIR}/rules/life-cycle.md")
 
     def test_the_rule_is_read_from_disk_less_its_frontmatter_and_is_the_same_from_every_folder(self):
         rule = "---\nvisible-to:\n  include: [main]\n---\n\n# A rule\n\nBody → here.\n"
-        want = {"description": f"# A rule\n\nBody → here.\n\n{description.CALL}", "fault": None}
+        want = {"description": f"Persona.\n\n# A rule\n\nBody → here.\n\n{description.CALL}", "fault": None, "personaFault": None}
         self.assertEqual([want, want], [self.describe(self.plugin(rule)), self.describe(self.plugin(rule))])
 
     def test_a_rule_that_cannot_be_read_or_is_empty_leaves_the_call_paragraph_and_says_why(self):
@@ -118,8 +129,16 @@ class DescriptionTest(Case):
                                 ("only frontmatter", "---\na: b\n---\n", "is empty"), ("blank", " \n\n", "is empty")):
             with self.subTest(name):
                 plugin = self.plugin(rule)
-                self.assertEqual({"description": description.CALL,
+                self.assertEqual({"description": f"Persona.\n\n{description.CALL}", "personaFault": None,
                                   "fault": f"{plugin}/rules/life-cycle.md {why}"}, self.describe(plugin))
+
+    def test_a_persona_that_cannot_be_read_or_is_empty_still_gives_the_rule_and_says_why(self):
+        for name, persona, why in (("missing", None, "cannot be read: No such file or directory"), ("empty", "", "is empty"),
+                                   ("blank", " \n", "is empty")):
+            with self.subTest(name):
+                plugin = self.plugin("# A rule\n", persona)
+                self.assertEqual({"description": f"# A rule\n\n{description.CALL}", "fault": None,
+                                  "personaFault": f"{plugin}/agent-rules/persona.md {why}"}, self.describe(plugin))
 
     def test_length_counts_as_claude_code_does(self):
         self.assertEqual(4, description.length("a→\U0001F600"))
@@ -267,18 +286,36 @@ class HooksModuleTest(Case):
         self.assertEqual(["open-flights", "review", "scout", "wait-4-min"],
                          sorted(tool["name"] for tool in said["registered"]))
         tool = next(t for t in said["registered"] if t["name"] == "open-flights")
-        self.assertEqual((f"{rule_body()}\n\n{description.CALL}", False, ["repo"], []),
+        self.assertEqual((f"{PERSONA}\n\n{rule_body()}\n\n{description.CALL}", False, ["repo"], []),
                          (tool["description"], tool["isDeferred"], list(tool["inputSchema"]["properties"]), said["logged"]))
 
     def test_an_unreadable_rule_still_registers_the_tool_and_logs_an_error(self):
         plugin = self.plugin(None)
         said = self.session(plugin)
-        told = (f"The build-and-land rule could not be loaded ({plugin}/rules/life-cycle.md cannot be read: No such file or"
-                f" directory): tell the user.\n\n{description.CALL}")
+        told = (f"Persona.\n\n{description.CALL}\n\nThe build-and-land rule could not be loaded ({plugin}/rules/life-cycle.md"
+                " cannot be read: No such file or directory): tell the user.")
         self.assertEqual([told], [t["description"] for t in said["registered"] if t["name"] == "open-flights"])
         self.assertEqual([["error", "open-flights-rule-unread",
                            "the open-flights tool is offered without the build-and-land rule: "
                            f"{plugin}/rules/life-cycle.md cannot be read: No such file or directory"]], said["logged"])
+
+    def test_an_unreadable_persona_still_registers_the_rule_and_logs_an_error(self):
+        plugin = self.plugin("# A rule\n", None)
+        said = self.session(plugin)
+        why = f"{plugin}/agent-rules/persona.md cannot be read: No such file or directory"
+        told = f"The persona could not be loaded ({why}): tell the user.\n\n# A rule\n\n{description.CALL}"
+        self.assertEqual([told], [t["description"] for t in said["registered"] if t["name"] == "open-flights"])
+        self.assertEqual([["error", "open-flights-persona-unread",
+                           f"the open-flights tool is offered without the persona: {why}"]], said["logged"])
+
+    def test_a_package_that_cannot_run_says_both_the_persona_and_the_rule_are_missing(self):
+        plugin = self.plugin("# A rule\n")
+        self.write(os.path.join(plugin, "open_flights", "__main__.py"), "raise SystemExit('boom')\n")
+        said = self.session(plugin)
+        told = ("The persona could not be loaded (boom): tell the user.\n\nLists the open worktrees of a repository."
+                "\n\nThe build-and-land rule could not be loaded (boom): tell the user.")
+        self.assertEqual([told], [t["description"] for t in said["registered"] if t["name"] == "open-flights"])
+        self.assertEqual(["open-flights-rule-unread", "open-flights-persona-unread"], [row[1] for row in said["logged"]])
 
     def test_a_refused_registration_is_logged(self):
         said = self.session(refuse="open-flights")

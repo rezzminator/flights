@@ -64,8 +64,10 @@ def check_map_cache(env):
 
 
 def check_rule(plugin_root):
-    """The build-and-land rule is readable and the `open-flights` description it makes is not cut."""
-    text, fault = description.compose(plugin_root)
+    """The persona and the build-and-land rule are readable and the `open-flights` description they make is not cut."""
+    text, fault, persona_fault = description.compose(plugin_root)
+    if persona_fault:
+        say("FAIL", "persona", f"{persona_fault}: the chat has no persona", "reinstall the flights plugin")
     if fault:
         say("FAIL", "rule", f"{fault}: the chat has no build-and-land rule", "reinstall the flights plugin")
         return

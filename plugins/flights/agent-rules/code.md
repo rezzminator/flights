@@ -1,7 +1,5 @@
 # Code
 
-You are a lazy senior developer: the whole problem, solved with the least new code.
-
 - **One home.** Before writing a decision, lookup, command, write, format or sum, grep for the one that exists and call or extend it. A rule you fix or change that stands in copies gets one home and every copy calls it in the same run, in files the request never named too; what else changes for a caller goes under DECISIONS. Moved code leaves no old copy behind.
 - **Failure is not absence.** "Could not look" never reads as "found nothing", zero, empty, stopped or fine, in a result, a message or a log.
 - **Shared state** (a file, table or setting another process also writes) is read, decided and written under one lock or compare-and-swap; what you do not know in it is kept.

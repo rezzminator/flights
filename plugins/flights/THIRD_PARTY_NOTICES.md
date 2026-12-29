@@ -2,7 +2,7 @@
 
 ## ponytail
 
-`codebase_map/build.py` is ported from ponytail's `hooks/ponytail-map.js` (commit 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846), and the opening persona line of `agent-rules/code.md`, copied into the definitions of the foremen and the lander and their Codex and OpenCode roles, is adapted from ponytail, under this license:
+`codebase_map/build.py` is ported from ponytail's `hooks/ponytail-map.js` (commit 96608e078b2d5ea607c5c3b8b5a54d1c1fba6846), and the persona in `agent-rules/persona.md` is quoted verbatim from ponytail's `AGENTS.md` (commit c01848810e995f356b91dfcf5d1d24fa8c5dda67), there and everywhere it is copied to: the definitions of the foremen and the lander, their Codex and OpenCode roles, the description of the `open-flights` tool and the instructions of a Codex or OpenCode main chat. Both under this license:
 
 ```text
 MIT License

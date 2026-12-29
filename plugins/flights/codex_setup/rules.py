@@ -1,4 +1,4 @@
-"""The rules for Codex: each shipped `{plugin root}/rules/{stem}.md` as session context, its frontmatter dropped and each
+"""The rules for Codex: the persona as it stands, and each shipped `{plugin root}/rules/{stem}.md` as session context, its frontmatter dropped and each
 `flights:{agent}` written as the Codex role `flights-{agent}`, unless the Codex home's AGENTS.md already carries it."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import re
 
-from open_flights.description import FRONTMATTER
+from open_flights.description import FRONTMATTER, PERSONA, read
 
 # engine-sync's global rules, in {codex home}/AGENTS.md and in OpenCode's instructions file, label each rule `<!-- rule: flights/rules/{stem}.md -->`;
 # a fence compiled while the rules were linked labels it `<!-- rule: {rules dir}/flights-{stem}.md -->`.
@@ -56,6 +56,14 @@ def text(folder: str, stem: str, agents: list[str]) -> str:
     except OSError as error:
         raise Unreadable(f"{path} cannot be read: {error.strerror}") from None
     return f"<!-- rule: flights/{stem}.md -->\n{dashed(body, agents).strip()}"
+
+
+def persona(plugin_root: str) -> str:
+    """The persona, given whatever AGENTS.md holds: engine-sync does not carry it."""
+    text, why = read(plugin_root, PERSONA)
+    if why:
+        raise Unreadable(why)
+    return text
 
 
 def context(plugin_root: str, home: str | None) -> tuple[str | None, str | None]:

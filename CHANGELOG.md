@@ -2,6 +2,13 @@
 
 Every release of flights. Versions follow [semantic versioning](https://semver.org); each release is the `main` commit tagged `flights--v<version>`, with a GitHub release carrying the section below.
 
+## [Unreleased]
+
+### Changed
+
+- the persona is ponytail's words, verbatim, in its own file, `agent-rules/persona.md`, in place of the adapted opening line of the code rule. The two foremen and the lander hold it in their definitions, and the main chat now holds it too: it opens the description of `open-flights`, and in Codex and OpenCode the main chat gets it just before the life-cycle rule; where engine-sync delivers that rule, flights still gives the persona, which then stands apart from it. The Codex start hook puts persona and rules ahead of its role lines and is now listed before the codebase map; because the two start hooks swapped places, Codex may ask you to trust them again.
+- the life-cycle rule and the call text of `open-flights` are shorter, so the persona fits the description; what they ask is unchanged.
+
 ## [4.0.0] — 2026-12-29
 
 ### Changed

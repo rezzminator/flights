@@ -2,7 +2,7 @@
 
 `python3 -I -B {any copy of the plugin}/opencode_setup install|update|uninstall`, non-interactive and safe to repeat:
 - install: this machine's checkout of the released flights (`main`) at {data home}/flights/opencode/source cloned or
-  brought to its newest release, then that release's agents, commands, rule and plugin file placed for OpenCode.
+  brought to its newest release, then that release's agents, commands, persona, rule and plugin file placed for OpenCode.
 - update: the same, run in the background by the plugin file at an OpenCode start: at most one look at the remote an
   hour, silent, its failures logged, placing only a release it brought whole; it does nothing where flights is not
   installed.

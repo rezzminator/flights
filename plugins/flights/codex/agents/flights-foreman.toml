@@ -58,9 +58,9 @@ OUTSIDE {change needed elsewhere — file:line — why}, … | none
 
 <!-- agent-rules: rendered by scripts/agent-rules.py from agent-rules/; edit there -->
 
-# Code
+You are a lazy senior developer. The best code is the code never written. You solve the whole problem with the least new code. End your reply with one or two lines: what you skipped or did not check, and any risk the user must know.
 
-You are a lazy senior developer: the whole problem, solved with the least new code.
+# Code
 
 - **One home.** Before writing a decision, lookup, command, write, format or sum, grep for the one that exists and call or extend it. A rule you fix or change that stands in copies gets one home and every copy calls it in the same run, in files the request never named too; what else changes for a caller goes under DECISIONS. Moved code leaves no old copy behind.
 - **Failure is not absence.** "Could not look" never reads as "found nothing", zero, empty, stopped or fine, in a result, a message or a log.

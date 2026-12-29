@@ -3,13 +3,14 @@
 Codex runs `python3 -I -B {plugin}/codex_setup` (codex/hooks.json, named by .codex-plugin/plugin.json) at SessionStart,
 with the hook payload on stdin and PLUGIN_ROOT set; Claude Code never reads that hooks file nor sets PLUGIN_ROOT, and
 without it the package does nothing. It installs the shipped roles into {codex home}/agents (roles load from the next
-session) and answers with one context: the rules the Codex home's AGENTS.md lacks, the plugin-root line every flights
-skill needs, and one line per role change or failure, logged. `main` is the entry point; it exits 0 on every path.
+session) and answers with one context: the persona, the rules the Codex home's AGENTS.md lacks, one line per role change
+or failure, logged, and the plugin-root line every flights skill needs. The persona and the rules come first: nothing that
+varies between chats stands before them. `main` is the entry point; it exits 0 on every path.
 
 - __main__.py: puts the package's parent on sys.path, which `python3 -I` leaves out, and calls main.
 - roles.py: the roles: the Codex home, the ownership marker, the atomic write, the sync and its line; opencode_setup
   installs its files by them.
-- rules.py: the rules in rules/: AGENTS.md's compiled-rule labels, the frontmatter cut, the flights:{agent} → flights-{agent} rename.
+- rules.py: the persona, and the rules in rules/: AGENTS.md's compiled-rule labels, the frontmatter cut, the flights:{agent} → flights-{agent} rename.
 
 The hook's JSON answer and the logging library are codebase_map's (hook.response, plugin_log), shared, not copied.
 """
@@ -25,10 +26,11 @@ from codebase_map.hook import response
 from codebase_map.plugin_log import PluginLog, log_dir, plugin_version
 
 from .roles import NOT_INSTALLED, NotInstalled, codex_home, sync
-from .rules import Unreadable, context
+from .rules import Unreadable, context, persona
 
 PLUGIN = "flights"
 RULES_NOT_GIVEN = "Flights rules not given: "
+PERSONA_NOT_GIVEN = "Flights persona not given: "
 
 
 def root_line(root: str) -> str:
@@ -85,12 +87,18 @@ def run(env: dict[str, str]) -> int:
             traceback.print_exc(file=sys.stderr)
             parts.append(f"{NOT_INSTALLED}internal error: {type(error).__name__}: {error}")
             log.record("error", "roles-not-installed", parts[-1], "__init__.py#main", session, {"traceback": traceback.format_exc()})
+    law = []  # the persona, then the rules: first in the context, the same in every chat
+    try:
+        law.append(persona(root))
+    except Unreadable as error:
+        parts.append(f"{PERSONA_NOT_GIVEN}{error}")
+        log.record("error", "persona-not-given", parts[-1], "__init__.py#main", session, {"plugin": root})
     try:
         rules, unread = context(root, home)
         if unread:
             log.record("error", "agents-md-unread", f"{unread}; every rule given", "__init__.py#main", session, {"home": home})
         if rules:
-            parts.append(rules)
+            law.append(rules)
     except Unreadable as error:
         parts.append(f"{RULES_NOT_GIVEN}{error}")
         log.record("error", "rules-not-given", parts[-1], "__init__.py#main", session, {"plugin": root})
@@ -99,5 +107,5 @@ def run(env: dict[str, str]) -> int:
         parts.append(f"{RULES_NOT_GIVEN}internal error: {type(error).__name__}: {error}")
         log.record("error", "rules-not-given", parts[-1], "__init__.py#main", session, {"traceback": traceback.format_exc()})
     parts.append(root_line(root))
-    print(response(str(payload.get("hook_event_name") or "SessionStart"), "\n\n".join(parts)))
+    print(response(str(payload.get("hook_event_name") or "SessionStart"), "\n\n".join(law + parts)))
     return 0

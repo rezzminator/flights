@@ -43,6 +43,7 @@ class CodexSetupTest(unittest.TestCase):
             "agents/lander.md": "x", "agents/foreman.md": "x",
             "codex/agents/flights-lander.toml": OURS.format(a="lander") + 'name = "flights-lander"\nkit = "${CLAUDE_PLUGIN_ROOT}/k.py"\n',
             "codex/agents/flights-foreman.toml": OURS.format(a="foreman") + 'name = "flights-foreman"\n',
+            "agent-rules/persona.md": "Persona.\n",
             "rules/life-cycle.md": "---\nvisible-to:\n  include: [\"main\"]\n---\n\n# Life\n\nAsk flights:lander, never flights:lander-x.\n",
         }
         for rel, text in files.items():
@@ -52,7 +53,7 @@ class CodexSetupTest(unittest.TestCase):
         self.env = {"PATH": os.environ.get("PATH", ""), "HOME": os.path.join(self.root, "home"), "CODEX_HOME": self.home,
                     "PLUGIN_ROOT": self.plugin, "CLAUDE_PLUGIN_ROOT": self.plugin,
                     "PLUGIN_LOG_DIR": os.path.join(self.root, "logs")}
-        self.rule = "<!-- rule: flights/life-cycle.md -->\n# Life\n\nAsk flights-lander, never flights:lander-x."
+        self.rule = "Persona.\n\n<!-- rule: flights/life-cycle.md -->\n# Life\n\nAsk flights-lander, never flights:lander-x."
         self.root_line = (f"Flights plugin root: {self.plugin}. In a flights skill, ${{CLAUDE_PLUGIN_ROOT}} is this path,"
                           " and flights:{agent} names the Codex role flights-{agent}.")
 
@@ -83,8 +84,8 @@ class CodexSetupTest(unittest.TestCase):
         lander = OURS.format(a="lander") + f'name = "flights-lander"\nkit = "{self.plugin}/k.py"\n'
         foreman = OURS.format(a="foreman") + 'name = "flights-foreman"\n'
         want = [f"flights-foreman.toml: {foreman}", f"flights-lander.toml: {lander}"]
-        self.assertEqual(context("\n\n".join([self.installed("flights-foreman.toml", "flights-lander.toml"),
-                                              self.rule, self.root_line])), self.run_hook())
+        self.assertEqual(context("\n\n".join([self.rule, self.installed("flights-foreman.toml", "flights-lander.toml"),
+                                              self.root_line])), self.run_hook())
         self.assertEqual(want, self.roles())
         self.assertEqual(context("\n\n".join([self.rule, self.root_line])), self.run_hook())
         self.assertEqual(want, self.roles())
@@ -101,7 +102,7 @@ class CodexSetupTest(unittest.TestCase):
             with self.subTest(label):
                 self.agents_md(f"<!-- BEGIN engine-sync rules — owned -->\n<!-- rule: {label} -->\nx\n"
                                "<!-- END engine-sync rules — owned -->\n")
-                self.assertEqual(context(self.root_line), self.run_hook())
+                self.assertEqual(context("\n\n".join(["Persona.", self.root_line])), self.run_hook())
         self.assertEqual([f"flights-foreman.toml: {TWIN.format(a='foreman')}",
                           f"flights-lander.toml: {TWIN.format(a='lander')}"], self.roles())
 
@@ -121,9 +122,10 @@ class CodexSetupTest(unittest.TestCase):
         self.put("flights-foreman.toml", "# the user's foreman\n")
         out = self.run_hook()
         self.assertEqual(context("\n\n".join([
+            self.rule,
             self.installed("flights-lander.toml")
             + f" Flights roles removed from {self.agents}: flights-old.toml.",
-            self.rule, self.root_line])), out)
+            self.root_line])), out)
         self.assertEqual(["flights-foreman.toml: # the user's foreman\n",
                           f"flights-lander.toml: {OURS.format(a='lander')}name = \"flights-lander\"\nkit = \"{self.plugin}/k.py\"\n",
                           "flights-mine.toml: # my own role\n"], self.roles())
@@ -133,15 +135,26 @@ class CodexSetupTest(unittest.TestCase):
         del env["PLUGIN_ROOT"]
         self.assertEqual("", self.run_hook(env))
         self.assertFalse(os.path.exists(self.home), "the hook wrote under Claude Code: " + self.home)
-        self.assertEqual(context("\n\n".join([self.installed("flights-foreman.toml", "flights-lander.toml"),
-                                              self.rule, self.root_line])), self.run_hook())
+        self.assertEqual(context("\n\n".join([self.rule, self.installed("flights-foreman.toml", "flights-lander.toml"),
+                                              self.root_line])), self.run_hook())
 
     def test_a_plugin_without_its_roles_is_said_and_the_rules_still_given(self):
         shutil.rmtree(os.path.join(self.plugin, "codex"))
         folder = os.path.join(self.plugin, "codex", "agents")
         self.assertEqual(context("\n\n".join([
+            self.rule,
             f"Flights roles not installed: the plugin's role folder {folder} cannot be read: No such file or directory",
-            self.rule, self.root_line])), self.run_hook())
+            self.root_line])), self.run_hook())
+
+    def test_a_persona_that_cannot_be_read_is_said_and_the_rules_still_given(self):
+        path = os.path.join(self.plugin, "agent-rules", "persona.md")
+        os.unlink(path)
+        self.put("flights-lander.toml", TWIN.format(a="lander"))
+        self.put("flights-foreman.toml", TWIN.format(a="foreman"))
+        self.assertEqual(context("\n\n".join([
+            self.rule.split("\n\n", 1)[1],
+            f"Flights persona not given: {path} cannot be read: No such file or directory",
+            self.root_line])), self.run_hook())
 
     def run_in_process(self, env, **patches):
         """main() run here with env, the payload on stdin and each name in patches replaced; its exit code and stdout."""
@@ -168,8 +181,9 @@ class CodexSetupTest(unittest.TestCase):
         foreman = os.path.join(self.agents, "flights-foreman.toml")
         self.assertEqual(0, code)
         self.assertEqual(context("\n\n".join([
+            self.rule,
             self.installed("flights-lander.toml") + f" Flights roles not installed: could not write {foreman}: Permission denied.",
-            self.rule, self.root_line])), out)
+            self.root_line])), out)
         self.assertEqual(["flights-lander.toml"], [r.split(":")[0] for r in self.roles()])
 
     def test_an_unknown_home_reads_no_agents_md_and_gives_every_rule(self):
@@ -182,8 +196,9 @@ class CodexSetupTest(unittest.TestCase):
         code, out = self.run_in_process(env)
         self.assertEqual(0, code)
         self.assertEqual(context("\n\n".join([
+            self.rule,
             "Flights roles not installed: neither CODEX_HOME nor HOME is set",
-            self.rule, self.root_line])), out)
+            self.root_line])), out)
 
     def test_a_raise_in_logger_setup_still_exits_zero_with_hook_json(self):
         def boom(*args):
@@ -201,7 +216,11 @@ class CodexSetupTest(unittest.TestCase):
         self.assertEqual(["life-cycle"], rules, "Codex gives what is in rules/")
         text = json.loads(self.run_hook(env))["hookSpecificOutput"]["additionalContext"]
         names = sorted(f"flights-{a}.toml" for a in agents)
-        self.assertEqual(self.installed(*names), text.split("\n\n")[0])
+        persona = ("You are a lazy senior developer. The best code is the code ne"
+                   "ver written. You solve the whole problem with the least new code. End your reply with one"
+                   " or two lines: what you skipped or did not check, and any risk the user must know.")
+        self.assertEqual((persona, 1), (text.split("\n\n")[0], text.count(persona)))
+        self.assertIn(self.installed(*names), text.split("\n\n"))
         roles = self.roles()
         self.assertEqual(names, [r.split(":")[0] for r in roles])
         self.assertEqual([], [r.split(":")[0] for r in roles if "${CLAUDE_PLUGIN_ROOT}" in r], "a role left unfilled")

@@ -1,6 +1,6 @@
 """What flights places for OpenCode, by the ownership law of codex_setup.roles: the agents and the commands engine-sync
 rendered (opencode/agents, opencode/command), in the folders engine-sync itself writes on a Professor host so that a
-twin of its is met there and kept; the life-cycle rule beside the checkout; and the plugin file that adds the rule to
+twin of its is met there and kept; the persona and the life-cycle rule beside the checkout; and the plugin file that adds them to
 OpenCode's instructions and starts the background update."""
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import re
 
 from codex_setup import rules
 from codex_setup.roles import HEADER, OWNER, Kind, NotInstalled, Outcome, place, shipped, write
+from open_flights.description import PERSONA
 
 from . import checkout
 
@@ -51,19 +52,21 @@ def sync(root: str, env: dict[str, str]) -> list[Outcome]:
 
 
 def place_rules(root: str, env: dict[str, str]) -> list[dict[str, str]]:
-    """Each rule written beside the checkout, in a folder that is flights' alone: its path, and the label under which
-    engine-sync's own instructions file carries it."""
+    """The persona, then each rule, written beside the checkout, in a folder that is flights' alone: its path, and the
+    pattern under which engine-sync's own instructions file carries it."""
     folder = os.path.join(checkout.home(env), "rules")
     os.makedirs(folder, exist_ok=True)
     source = os.path.join(root, "rules")
     agents = rules.stems(os.path.join(root, "agents"))
     stems = rules.stems(source)
-    placed = []
+    path = os.path.join(folder, os.path.basename(PERSONA))
+    write(path, rules.persona(root) + "\n")
+    placed = [{"path": path, "carried": "(?!)"}]  # matches nothing: engine-sync carries no persona
     for stem in stems:
         path = os.path.join(folder, stem + ".md")
         write(path, rules.text(source, stem, agents) + "\n")
         placed.append({"path": path, "carried": rules.COMPILED.format(stem=re.escape(stem))})
-    for name in set(os.listdir(folder)) - {stem + ".md" for stem in stems}:
+    for name in set(os.listdir(folder)) - {os.path.basename(entry["path"]) for entry in placed}:
         if not os.path.isdir(os.path.join(folder, name)):
             os.unlink(os.path.join(folder, name))
     return placed
