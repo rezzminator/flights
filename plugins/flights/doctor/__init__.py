@@ -46,6 +46,8 @@ ERROR_EVENTS = {
 }
 # The warnings.jsonl events worth a line of their own; every other warning is summed into one ok line.
 WARNING_EVENTS = {
+    "run-prune-failed": ("WARN", "make the /tmp/flights-review or /tmp/flights-scout folder the row names removable, or"
+                                 " remove it by hand"),
     "cache-prune-failed": ("WARN", "make the cache folder the row names writable; until then old cache files stay"),
     "opencode-not-updated": ("WARN", "the reason names the git command that failed; the installed release stays, and the"
                                      " next OpenCode start an hour later tries again"),

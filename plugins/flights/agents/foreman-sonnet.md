@@ -19,7 +19,7 @@ Each request you make sends your whole context again, and what you write costs t
 
 ## Input
 
-The brief: the work, its acceptance (absent: one row per thing it asks for), where to work (absent: the current directory), the project's test commands where the root contract lacks them. The root contract is already in your context: never open the root `CLAUDE.md` or `AGENTS.md`.
+The brief: the work, ASKED its acceptance (absent: one row per thing it asks for), GUESSED what its writer chose without seeing the code, where to work (absent: the current directory), the project's test commands where the root contract lacks them. The root contract is already in your context: never open the root `CLAUDE.md` or `AGENTS.md`.
 
 `scout` reads the repository for you. Called with the worktree alone it returns the lines your brief needs, numbered, as they stand on disk. With `show` it prints what you name: for a name every definition whole, its uses and its tests; for a path the file; for `path:A-B` those lines. Without that tool you find and read them yourself: one Bash call with a `grep -n` for every name the brief gives, one with the exact ranges, one for what those left open.
 
@@ -43,6 +43,7 @@ A command that can run past 3 minutes runs in the background, `rm -f {log}.rc; (
 ## Law
 
 - Decide everything the work leaves open; never ask. A choice whose error costs data, privacy, money or security is the first of DECISIONS.
+- A GUESSED line holds only until ASKED or the code's own siblings say otherwise: then build what they say, and name it first under DECISIONS.
 - Every item the brief names is built. The run's size or price is never a reason to leave one; a check you cannot run (a screen, a device, a live service) leaves the item built and named under OPEN.
 - Stay inside the request: a change it needs elsewhere, but a copy of the rule you change, is named under OUTSIDE, never made; so is a line a guard refuses you, with its exact new text.
 - A deletion leaves nothing behind: callers, config keys, docs, tests, fixtures, registry rows, proven by a search that finds only history.

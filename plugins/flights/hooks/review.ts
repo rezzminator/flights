@@ -1,5 +1,5 @@
 import type { EngineInterface, Register } from 'claude-code';
-import { answer, briefOf, nothingSpent, script, spentLine, spentOf, withSpent, type Effort, type Round } from './ask.ts';
+import { answer, briefOf, nothingSpent, prune, script, spentLine, spentOf, withSpent, type Effort, type Round } from './ask.ts';
 import { logRow, said, unbound } from './plugin-log.ts';
 
 // The `review` tool: one call reads a whole change. skills/review/review.py does everything that is text (cuts the change
@@ -9,6 +9,7 @@ import { logRow, said, unbound } from './plugin-log.ts';
 const NAME = 'review';
 const TOOL = `mcp__flights__${NAME}`;
 const STEPS = 'review/review.py';
+const RUNS = '/tmp/flights-review';
 const READERS = ['flights:lander', 'flights:reviewer']; // the agents that are offered it; every other loop never sees it
 const READ_EFFORT = 'high';
 const SETTLE_EFFORT = 'low';
@@ -29,7 +30,7 @@ const INPUT = {
 async function review($: EngineInterface, e: { agentId?: string; worktree?: unknown; base?: unknown; intent_files?: unknown; report_path?: unknown }, signal: AbortSignal): Promise<string> {
   if (typeof e.worktree !== 'string' || typeof e.base !== 'string') throw new Error('it needs `worktree` and `base`');
   const files = Array.isArray(e.intent_files) ? e.intent_files.filter((f): f is string => typeof f === 'string') : [];
-  const began = await $.clock.now(), out = `/tmp/flights-review/${e.worktree.split('/').filter(Boolean).pop()}-${began}-${Math.random().toString(36).slice(2, 8)}`, brief = `${out}/brief.txt`;
+  const began = await $.clock.now(), out = `${RUNS}/${e.worktree.split('/').filter(Boolean).pop()}-${began}-${Math.random().toString(36).slice(2, 8)}`, brief = `${out}/brief.txt`;
   await $.fs.write(brief, await briefOf($, e.agentId));
   const spent = nothingSpent();
   const round = async (effort: Effort, args: string[]): Promise<Round> => ({ ...(JSON.parse(await script($, STEPS, args)) as Round), effort });
@@ -84,6 +85,7 @@ export function registerReview(on: Parameters<Register>[0]): void {
 
   on('tool.run', { tool: TOOL }, async ($, e, next) => {
     const input = e as Input, key = JSON.stringify([input.agentId, input.worktree, input.base, input.report_path, input.intent_files]);
+    prune($, RUNS);
     try {
       const now = await $.clock.now();
       for (const [other, done] of jobs) if (done.over && now - done.ended > KEPT_MS) jobs.delete(other);

@@ -18,7 +18,7 @@ You land one worktree's change. One tool reads the whole change for you and brin
 - WORKTREE: the checkout holding the change. BASE: the sha it is measured against.
 - TARGET: the branch or sha it lands on; absent → `develop`.
 - COMMANDS: each touched project's affected-test command and full gate, where the root contract lacks them; a child project's stand in its own `CLAUDE.md`, read in the call of § 0.
-- INTENT: the request and the builders' returns, claims to test: text, or the paths of the files that hold them.
+- INTENT: the request and the builders' returns, claims to test: text, or the paths of the files that hold them. Under it only ASKED is the request; a GUESSED line, or a builder's decision, is a choice made for the user and never makes a finding `out`.
 - STOP_AT (optional): `review` → after § Judge return.
 - LOW (optional): `fix` → the LOW findings are judged and fixed like the others (§ 1).
 - REPORT_PATH (optional): default `review.md` in the folder that `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home {WORKTREE} flights/{flight}` makes in the main checkout and prints, run in the call of § 0; `{flight}` is WORKTREE's directory name.

@@ -1,4 +1,5 @@
 import type { EngineInterface, ModelUsage } from 'claude-code';
+import { logRow, said } from './plugin-log.ts';
 
 // What the plugin's reading tools share: a Python step that prints questions, and the small model that answers them, one
 // tool-less completion each. The agent that called the tool never meets a pack or a raw answer.
@@ -64,6 +65,12 @@ export async function script($: EngineInterface, file: string, args: string[]): 
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim() || `${file} ${args[0]} exited ${ran.exitCode}`);
   if (ran.isStdoutTruncated) throw new Error(`${file} ${args[0]} printed more than Claude Code hands a plugin`);
   return ran.stdout;
+}
+
+/** Starts the removal of a tool's runs over a day old (skills/runs.py, the rule). Nothing waits for it, and no failure of it reaches the call. */
+export function prune($: EngineInterface, root: string): void {
+  void (async () => { await script($, 'runs.py', [root, await $.session.id()]); })()
+    .catch((error: unknown) => logRow($, 'warning', 'run-prune-failed', `old runs under ${root} were not removed: ${said(error)}`));
 }
 
 /** What `work` gives, or undefined once `ms` are over or the caller is gone: then `work` is told to stop. */

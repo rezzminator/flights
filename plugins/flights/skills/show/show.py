@@ -176,9 +176,12 @@ def main():
     tree = files(root)
     held = set(tree)
     before = []
-    if seen and os.path.exists(seen):
-        with open(seen, encoding="utf-8") as handle:
-            before = json.load(handle)
+    if seen:
+        try:
+            with open(seen, encoding="utf-8") as handle:
+                before = json.load(handle)
+        except FileNotFoundError:
+            pass  # none yet, or runs.py removed it
     for path, first, last, was in before:
         if mark(disk(root, path), first - 1, last - 1) == was:
             answer.shown.setdefault(path, []).append((first - 1, last - 1))

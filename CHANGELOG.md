@@ -6,7 +6,10 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 
 ### Changed
 
+- an order to a foreman or the lander carries two lists: `ASKED`, what the user said or decided, and `GUESSED`, what the chat chose for them without seeing the code. The builder overturns a guess the code or an ask contradicts and names it first under DECISIONS; the lander and the review hold the work to `ASKED` alone.
 - the codebase map makes no session start wait where the repository already has one (after this upgrade, from the first start or build that names it): while HEAD's map builds, the newest earlier one is given, its header saying `from an earlier commit`. After a compaction no build is waited for at all.
+- the `review` and `scout` tools remove their own run folders under `/tmp/flights-review` and `/tmp/flights-scout`, and the records of what `scout` has shown, once unchanged for a day. Nothing waits for the removal and it fails no call; one that fails is a warning in the plugin log, which `/flights:doctor` names.
+- settings files (`.rc`, `.cnf`, `.prefs`, `.settings`, `.pylintrc` and their like) are no code: no language kit is asked for them. A repository whose `.rc` files are Windows resource scripts gets no kit line for them either.
 
 ### Added
 
