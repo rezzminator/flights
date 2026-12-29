@@ -28,16 +28,33 @@ UNSURE = ("exit code unknown: no process was found that still writes it, and no 
 # The kit among the processes a test started: those working in its folder, and the kit's own ancestors. The machine's others
 # may be runs too, and rightly leave a doubt. A folder that is no /proc makes the kit ask `ps` and `lsof`, as on macOS;
 # TOOLS names others for them, "{lsof}:{ps}".
-ALONE = """import importlib.util, os, sys
+ALONE = """import importlib.util, os, subprocess, sys
 spec = importlib.util.spec_from_file_location("wait_4_min", sys.argv[1])
 kit = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(kit)
 writers, folder = kit.writers, os.path.realpath(sys.argv[4])
-def works_there(pid):
-    try:
-        return os.path.realpath(os.readlink(f"/proc/{pid}/cwd")) == folder
-    except OSError:
-        return not os.path.isdir("/proc/self")
+lsof = writers.LSOF  # the real one: TOOLS names others for the kit, never for this filter
+def cwds(pids):
+    '''{pid: the folder it works in}; one that cannot be read is left out.'''
+    if os.path.isdir("/proc/self"):
+        found = {}
+        for pid in pids:
+            try:
+                found[pid] = os.readlink(f"/proc/{pid}/cwd")
+            except OSError:
+                pass
+        return found
+    out = subprocess.run([lsof, "-w", "-n", "-P", "-d", "cwd", "-F", "pn"], capture_output=True, text=True,
+                         errors="replace", timeout=60).stdout
+    found, pid = {}, None
+    for line in out.splitlines():
+        if line[:1] == "p":
+            pid = int(line[1:])
+        elif line[:1] == "n":
+            found[pid] = line[1:]
+    if os.getpid() not in found:
+        sys.exit("lsof did not tell where this process works, so the test's processes cannot be told apart")
+    return found
 def alone(listed):
     def table():
         found = listed()
@@ -45,7 +62,8 @@ def alone(listed):
         while pid in found and pid not in keep:
             keep.add(pid)
             pid = found[pid].parent
-        return {pid: one for pid, one in found.items() if pid in keep or works_there(pid)}
+        where = cwds(found)
+        return {pid: one for pid, one in found.items() if pid in keep or os.path.realpath(where.get(pid, "/")) == folder}
     return table
 writers._from_proc, writers._from_ps = alone(writers._from_proc), alone(writers._from_ps)
 writers.PROC, writers.LOOK = sys.argv[2], 60  # a loaded machine is no reason to doubt here
@@ -197,7 +215,8 @@ class WaitTest(unittest.TestCase):
     def test_an_rc_appearing_ends_the_wait(self):
         running = self.log("run.log", "go\n")
         self.hold(running)
-        timer = threading.Timer(1.5, self.log, ("run.log", None, "0\n"))
+        # Over 2 s after the holder started: where `ps` tells starts, one closer to the exit file counts as a later run.
+        timer = threading.Timer(2.5, self.log, ("run.log", None, "0\n"))
         timer.start()
         self.addCleanup(timer.cancel)
         began = time.monotonic()
@@ -323,6 +342,18 @@ class WaitTest(unittest.TestCase):
                 self.assertEqual((ran.returncode, ran.stdout, ran.stderr), (2, "", USAGE))
 
 
+    def test_a_process_working_outside_the_test_folder_is_none_of_its_runs(self):
+        """`wait_alone` keeps the rest of the machine out on macOS too: there a child of this runner with a piped stdout,
+        as `tie` starts, would otherwise be a run that may still write the log, for good."""
+        bystander = subprocess.Popen(["sleep", "300"], stdout=subprocess.PIPE, cwd="/", start_new_session=True)
+        self.addCleanup(bystander.communicate)
+        self.addCleanup(bystander.kill)
+        self.tie(bystander.pid)
+        log = self.log("done.log", "run\n")
+        ran = wait_no_proc("5", log)
+        self.assertIsNone(bystander.poll())
+        self.assert_answer(ran, f"ENDED {log} · {UNSURE}\nrun\n")
+
     def test_a_finished_run_ends_the_wait_whatever_its_exit_file_is_called(self):
         self.script("var.sh", 'echo "run $1"; sleep 2; exit $1')
         read = "exit {}, read from {}: not this run's code if its start stood in double quotes, where `$?` is filled in before the run"
@@ -443,13 +474,17 @@ class WaitTest(unittest.TestCase):
         self.start("nohup tail -f d1.log > /dev/null 2>&1 &")
         self.script("var.sh", "sleep 300")
         self.start("nohup bash -c './var.sh > d2.log 2>&1; echo $? > d2.code' &")
-        self.script("other.sh", "sleep 300 & wait")
+        # Python, not bash: macOS's `ps -E` tells nothing of the environment of the system's own programs, as `/bin/bash`.
+        Path(self.root, "other.sh").write_text(f"#!{sys.executable}\nimport subprocess\nsubprocess.run(['sleep', '300'])\n",
+                                               encoding="utf-8")
+        os.chmod(os.path.join(self.root, "other.sh"), 0o755)
         self.start("CLAUDE_PID=999999999 nohup ./other.sh &")  # another agent's run
         # Linux's `ps` lacks the `-E` of macOS, which shows the environment behind the command.
         self.script("ps", """[ "$1" = -Eww ] || exec ps "$@"
 for pid in ${5//,/ }; do echo "$pid x $(tr '\\0' ' ' < /proc/$pid/environ | grep -o 'CLAUDE_PID=[0-9]*')"; done""")
         os.utime(log)  # all were there before the last line
-        for waiting in (wait_alone, lambda *args: wait_no_proc(*args, tools=f":{self.root}/ps")):
+        told = f":{self.root}/ps" if os.path.isdir("/proc/self") else ""  # without /proc the real `ps` has `-E`
+        for waiting in (wait_alone, lambda *args: wait_no_proc(*args, tools=told)):
             with self.subTest(waiting=waiting.__name__):
                 began = time.monotonic()
                 ran = waiting("300", log)
