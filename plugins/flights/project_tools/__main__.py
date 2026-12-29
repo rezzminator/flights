@@ -3,7 +3,10 @@
   prove ROOT NAME [--held FILE]   whether the tool may be used: PROVEN, or its faults and NOT PROVEN; writes its proof.json
                                    on stderr: progress; UNOBSERVED and GROUP lines say what was not seen or not spoiled one by one
                                    DISPUTED: a held case and the tool differ; exit 2 until the witness beside it settles it
-  list ROOT                       the proven tools, each other one with why, the guard when it is not the current one
+                                   a tool with a suites.json (suites.md says how) is the project's test tool: its runner and tool.json are
+                                   written first, then its suites run whole and on code broken on purpose; TIME and SLOWEST lines
+  list ROOT                       the proven tools, each other one with why, the guard when it is not the current one;
+                                   STALE: what in the project the test tool no longer fits
   place ROOT                      writes or updates the guard, says which
   hook                            answers a SubagentStart payload on stdin
 
@@ -17,7 +20,7 @@ import project_home  # noqa: E402
 
 
 def listed(root):
-    from project_tools import place
+    from project_tools import place, suites_contract
     from project_tools.guard import Project, Refused, short
 
     project = Project(project_home.tracked(root))
@@ -28,6 +31,11 @@ def listed(root):
             print(f"- {short(tool.get('use'))}: {short(tool.get('says'))}")
         except Refused as error:
             print(f"LEFT OUT {name}: {error}")
+        if os.path.isfile(os.path.join(project.tools, name, suites_contract.FILE)):
+            try:
+                print("".join(f"STALE {name}: {line}\n" for line in suites_contract.stale(project, name)), end="")
+            except Refused as error:
+                print(f"STALE {name}: {error}")
     print(f"{len(names)} tools in {project.tools}")
     why = place.behind(root)
     if why:

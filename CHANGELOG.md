@@ -7,7 +7,16 @@ Every release of flights. Versions follow [semantic versioning](https://semver.o
 ### Changed
 
 - the persona is ponytail's words, verbatim, in its own file, `agent-rules/persona.md`, in place of the adapted opening line of the code rule. The two foremen and the lander hold it in their definitions, and the main chat now holds it too: it opens the description of `open-flights`, and in Codex and OpenCode the main chat gets it just before the life-cycle rule; where engine-sync delivers that rule, flights still gives the persona, which then stands apart from it. The Codex start hook puts persona and rules ahead of its role lines and is now listed before the codebase map; because the two start hooks swapped places, Codex may ask you to trust them again.
-- the life-cycle rule and the call text of `open-flights` are shorter, so the persona fits the description; what they ask is unchanged.
+- the life-cycle rule and the call text of `open-flights` are shorter, so the persona fits the description; what they ask is unchanged but for the next two points.
+- small work done by hand takes the full gate when it spans layers, no longer because a project's own done-gate says so.
+- a flight that breaks or outdates a project's script, or meets a `REFUSED` line, repairs and re-proves that script itself; a grown project extends its scripts.
+- `/flights:tailor` sets any project up for the flights agents, one without past runs too: the project's flights folder, then its prompts that contradict flights' own (every change shown as old and new text, guards on data, merges, publication, money and secrets left alone), then its tests, then the study of past chores. A rerun repairs and extends all of it, and its own runs are no history to study.
+- the guard is version 2: it asks a tool to stop before it kills it, so a test run that is stopped or too long leaves nothing running. `project_tools place {repository}` updates one that stands.
+
+### Added
+
+- the project tool `test`: `.professor/.flights/run test` runs the tests the change since the base branch needs, `test PATH[::NAME]` a file or one test, `test --all` everything. It uses the project's own runners and their selection, runs suites side by side, and runs a whole suite wherever the selection is not sure. `prove` breaks the code on purpose to see that no red is missed, and prints the time of the old command beside the new ones; `list` names what went stale.
+- the code rule of the foremen and the lander asks for libraries before code: a package that does the job is installed and used, and named under DECISIONS.
 
 ## [4.0.0] — 2026-12-29
 

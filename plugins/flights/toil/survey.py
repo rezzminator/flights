@@ -16,6 +16,7 @@ from .study import Fault, digest_path, shorten, usd, write
 
 ENOUGH = 5
 HELD_EVERY = 5
+SET_UP, SET_UP_BRIEF = ("flights:toil-reader", "flights:toil-judge"), "SET UP BY THE TAILOR COMMAND"  # /flights:tailor's own runs
 SMALL = 0.1  # of its type's median
 BATCH_RUNS, BATCH_BYTES = 4, 170_000
 # The readers' estimated price. shortcut: a fixed shape of a reader's run, fit it to real readers' transcripts when they exist.
@@ -48,7 +49,7 @@ def found(env: dict[str, str], root: str, cutoff: float) -> tuple[list[dict], li
         flight = flights.worktree_of(summary["brief"], cwd)
         out.append({"id": os.path.basename(path)[: -len(".jsonl")].replace("agent-", "", 1), "path": path,
                     "start_ms": summary["first_ms"], "flight": flight[1] if flight else None,
-                    "type": str(meta.get("agentType") or "-"), "usd": total, "own_usd": own,
+                    "type": str(meta.get("agentType") or "-"), "set_up": meta.get("agentType") in SET_UP or SET_UP_BRIEF in summary["brief"][:200], "usd": total, "own_usd": own,
                     "unpriced": sorted(models) or (["a reading tool's model"] if unpriced else []),
                     "calls": len(summary["calls"]), "minutes": (summary["last_ms"] - summary["first_ms"]) / 60000})
     return out, unreadable, gaps, len(projects)
@@ -150,9 +151,11 @@ def run(root: str, since: tuple[int, str], most: int, agents: str, into: str | N
     cutoff = time.time() - since[0]
     every, unreadable, gaps, accounts = found(env, root, cutoff)
     unseen = looked(env, root, cutoff, since[1], every, gaps)
-    main = find.checkouts(root)[0][0]
+    main, seen = find.checkouts(root)[0][0], len(every)
     said = []
     if agents == "flights":
+        chats = {os.path.dirname(one["path"]) for one in every if one["set_up"]}
+        every = [one for one in every if not one["set_up"] and (one["type"].startswith("flights:") or os.path.dirname(one["path"]) not in chats)]
         runs = [one for one in every if one["type"].startswith("flights:")]
         if len(runs) < ENOUGH:
             said.append(f"every sub-agent type counts: {len(runs)} runs of the flights agents, fewer than {ENOUGH}")
@@ -161,7 +164,8 @@ def run(root: str, since: tuple[int, str], most: int, agents: str, into: str | N
         kinds = None if agents == "all" else [kind.strip() for kind in agents.split(",")]
         runs = [one for one in every if kinds is None or one["type"] in kinds]
     holes = ([f"unreadable {len(unreadable)}"] + [f"  {shorten(line, home)}" for line in unreadable] if unreadable else []) \
-        + [f"could not look: {shorten(line, home)}" for line in gaps] + [unseen]
+        + [f"could not look: {shorten(line, home)}" for line in gaps] + [unseen] \
+        + ([f"left out {seen - len(every)}: runs of chats that set the project up"] if len(every) < seen else [])
     if len(runs) < ENOUGH:
         print("\n".join(holes + [f"NO HISTORY {len(runs)} runs"]))
         return 1

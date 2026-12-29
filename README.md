@@ -96,7 +96,7 @@ Claude Code names each plugin agent `flights:{name}`: that is the `subagent_type
 | --- | --- |
 | `/flights:spec [work \| file]` | grills the request until nothing stays open; returns the `requirements.md` and `spec.md` paths, ready to build |
 | `/flights:doctor [session or agent id]` | measures a flight: landed lines per million input tokens, written and read per agent, the silent share, then where the reading went |
-| `/flights:tailor [ROOT] [--since D] \| report [ROOT]` | finds the small jobs this project's agents do by hand in every flight, prices them, and builds and proves a script for each that pays, see [Project tools](#project-tools); `report` prints what the tools saved |
+| `/flights:tailor [ROOT] [--since D] \| report [ROOT]` | sets a project up for the flights agents, and run again repairs and extends what it made: the project's flights folder, the prompts that contradict flights' own, one command for the tests a change needs, and a script for each small job past agents did by hand that pays, see [Set a project up](#set-a-project-up); `report` prints what the tools saved |
 | `flights:tracetree` | the tracer's kit, `skills/tracetree/tracetree.py`: opens a trace run, stores each reader's hops once, checks every quote against its file, waits for the whole tree and maps the components |
 | `/flights:trace-guide` | the manual of a tracer's caller: when to trace, question shapes, drilling a node, the component map |
 
@@ -128,9 +128,33 @@ flights knows a language by its kit: one JSON file of patterns saying where the 
 - **A kit left out.** A project's kit that is unproven, unreadable or too slow is not used, and the answer names it: `KIT LEFT OUT {file}: {reason}.`
 - **By hand.** `python3 -I -B {plugin}/language_kit missing {repository}` names the languages with a real share of the repository and no kit; `python3 -I -B {plugin}/language_kit definitions {file}` prints what a file's definitions are read as.
 
+## Set a project up
+
+`/flights:tailor` makes a project ready for the flights agents, with or without past runs, and asks nothing on the way. Each part ends in one commit of only the files it wrote, on the branch you are on.
+
+1. **Home.** The folder flights keeps in the project, and the guard its scripts answer through.
+2. **Prompts.** Orders in `CLAUDE.md`, `AGENTS.md`, rules, agents, commands and script output that contradict or repeat what flights decides (when to run which tests, who builds, reviews and lands, how code is written) go. Commands stay as facts, and a guard on data, merges, publication, money or secrets stays word for word. Every change is shown as old and new text.
+3. **Tests.** One [test command](#the-test-command), measured and proven. A project whose own runner does the same keeps it.
+4. **Chores.** Where there are enough past runs to learn from, a script for each small job that pays, as [Project tools](#project-tools) says.
+
+Run it again after the project has grown, or when a tool is `REFUSED`: it keeps what still holds, repairs what broke, and takes in new suites.
+
+### The test command
+
+```text
+.professor/.flights/run test                 what the change since the base branch needs
+.professor/.flights/run test PATH[::NAME]    test files, or one test
+.professor/.flights/run test --all [SUITE]   everything, or one suite whole
+```
+
+- **What it runs with.** The project's own runners, their selection (`vitest related`, `jest --findRelatedTests`, `pytest-testmon` and their like), suites side by side unless one must run alone. `tools/test/suites.json` describes the suites; a copy of the runner lies beside it, so it needs no plugin.
+- **Never fewer tests than it is sure of.** A changed file it does not know, a deleted file, a missing base, a changed test config or a selection that failed runs the whole suite. A test file no suite collects is named, and the exit code is 4.
+- **Proven.** `prove` runs everything twice in a throwaway copy, each suite once without the files it does not name, and breaks the code on purpose: the tests picked for that change must show every red the whole run shows. It prints the times of the old command, everything, a change and one test, measured together, and the slowest tests.
+- **Watched.** `project_tools list` names what went stale: a test file no suite collects, a pattern that matches nothing, a config changed since the proof.
+
 ## Project tools
 
-`/flights:tailor` reads how this project's past agents really worked, names the small jobs they did by hand again and again (find every caller, say which assertion failed), prices each, and has a script built and proven for each one that pays for itself. The scripts belong to the project; the agents stay the ones flights ships.
+`/flights:tailor` also reads how this project's past agents really worked, names the small jobs they did by hand again and again (find every caller, say which assertion failed), prices each, and has a script built and proven for each one that pays for itself. The scripts belong to the project; the agents stay the ones flights ships.
 
 - **A script never fails silently.** "Found nothing" and "could not look" are two different answers. A tool ends with what it covered and what it could not read, and a script beside the tools, the guard, decides whether that counts as an answer: a tool that hangs, dies, floods, leaves a process behind or does not say what it covered is `REFUSED`, with the way to do the job by hand under it.
 - **Proven, not trusted.** A tool is used only once it answers questions from your project's own past correctly, some of which its builder never saw, and once more with one thing spoiled at a time: a command it needs gone, a file it depends on missing or empty, a file it reads unreadable. What it reads is watched with `strace`; where nothing can watch, as on macOS, which has no `strace`, every file of a case stands for one it read; a tool that works through `docker` or `ssh` is judged by the names in its code too. Both are said in an `UNOBSERVED` line, in the verdict (`PROVEN …, UNOBSERVED {n}`) and in the tool's `proof.json`. More than 4 files read alike are spoiled as representatives, printed as `GROUP`. A changed answer that still looks like one is `SILENT`, and the tool is not proven; so is a plan of more than 500 spoiled runs.
@@ -150,7 +174,7 @@ One folder, `.professor/.flights/` where the main checkout has a `.professor/` f
 | `run`, `tools/{name}/` | the guard, and each project tool with its contract, its cases and its proof |
 | `flights/{flight}/` | `requirements.md`, `spec.md` and `review.md` of a flight |
 | `doctor/`, `study/` | the reports of `/flights:doctor`, the studies of `/flights:tailor` |
-| `state/` | the proofs that stand on this machine, and `uses.jsonl`, one row per use of a tool |
+| `state/` | the proofs that stand on this machine, `uses.jsonl`, one row per use of a tool, and `tests.jsonl`, one row per run of the test command |
 
 ## The map
 

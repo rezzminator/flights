@@ -11,8 +11,7 @@ RULE = os.path.join("rules", "life-cycle.md")
 FRONTMATTER = re.compile(r"\A---\n.*?\n---\n+", re.S)
 # Claude Code cuts a tool description of this many characters or more with `[truncated]`.
 LIMIT = 4096
-CALL = ("A call changes nothing: it lists `repo`'s open worktrees, each with path, branch, commits ahead/behind the"
-        " main checkout, uncommitted files, lock reason, last commit's age.")
+CALL = "A call only lists `repo`'s open worktrees and their state."
 
 
 def read(plugin_root: str, rel: str) -> tuple[str, str | None]:

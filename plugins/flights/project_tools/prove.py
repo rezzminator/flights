@@ -10,7 +10,7 @@ import time
 
 import project_home
 
-from . import contract, dispute, observe
+from . import contract, dispute, observe, suites_contract, suites_prove
 from .cases import gathered, wrong
 from .guard import Project, Refused, Unlooked, Wrong, fault, inside, matching, read, short
 from .plan import plan
@@ -208,7 +208,12 @@ def prove(root, name, held_file=None):
     """Prints the verdict; 0 proven, 1 not, 2 when it could not judge or a held case is disputed."""
     project = Project(project_home.tracked(root))
     try:
-        notes, lines, is_proven = judge(project, name, held_file)
+        if os.path.isfile(os.path.join(project.tools, name, suites_contract.FILE)):
+            notes, lines, is_proven, held = suites_prove.judge(project, name, held_file, progress)
+            if is_proven:
+                write(project, name, [], held)
+        else:
+            notes, lines, is_proven = judge(project, name, held_file)
         if not is_proven:
             lines.append(f"NOT PROVEN {len(lines)} faults" if is_proven is False else
                          "NOT JUDGED: the tool or a held case is wrong, and nothing here says which: its witness decides")

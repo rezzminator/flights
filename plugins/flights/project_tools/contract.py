@@ -5,6 +5,7 @@ from .guard import Refused, Wrong
 
 NAME, COMMAND, COMMIT = re.compile(r"[a-z][a-z0-9-]{1,31}"), re.compile(r"[\w.+-]+"), re.compile(r"[0-9a-f]{7,64}")
 LINES = {"says": 160, "use": 160, "by_hand": 500, "chore": 160, "built": 40}
+MOST_SUITES = 3600  # seconds a project's tests may take
 SPOILS = ("remove", "empty", "unreadable", "hide")
 
 
@@ -19,13 +20,14 @@ def stays(path):
 def tool(name, raw):
     """The contract, checked; Refused names the first field that is wrong."""
     run, seconds, needs, depends = (raw.get(key) for key in ("run", "seconds", "needs", "depends"))
+    most = MOST_SUITES + 20 if raw.get("suites") else 600  # suites end themselves first, so that what ran is told
     rows = [("name", NAME.fullmatch(name), "of the tool is no word of 2 to 32 small letters, digits and dashes, a letter first")]
-    rows += [(key, isinstance(raw.get(key), str) and raw[key].strip() and len(raw[key]) <= most and raw[key].isprintable(),
-              f"is no line of 1 to {most} characters") for key, most in LINES.items()]
+    rows += [(key, isinstance(raw.get(key), str) and raw[key].strip() and len(raw[key]) <= size and raw[key].isprintable(),
+              f"is no line of 1 to {size} characters") for key, size in LINES.items()]
     rows += [("use", str(raw.get("use")).split()[:1] == [name], "does not start with the tool's name"),
              ("built", re.fullmatch(r"[0-9]{8}-[0-9]{4}", str(raw.get("built"))), "is no time like 20261224-1530"),
              ("run", run and texts(run), "is no list of texts"),
-             ("seconds", type(seconds) is int and 1 <= seconds <= 600, "is no whole number from 1 to 600"),
+             ("seconds", type(seconds) is int and 1 <= seconds <= most, f"is no whole number from 1 to {most}"),
              ("needs", texts(needs) and all(map(COMMAND.fullmatch, needs)), "is no list of command names"),
              ("depends", texts(depends) and all(map(stays, depends)), "is no list of globs inside the checkout")]
     for key, is_right, why in rows:

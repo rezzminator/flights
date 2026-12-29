@@ -90,6 +90,17 @@ class Survey(ToilProject, unittest.TestCase):
                     self.assertEqual((code, out.splitlines()[1] if want else None), (0, want))
                     self.assertEqual(len(self.runs()), 5 if want else 5)
 
+    def test_what_set_the_project_up_is_no_history(self):
+        for at in range(4):
+            self.agent(f"run{at}xxxxx", RUN)
+        self.agent("suitesxx", RUN, brief="SET UP BY THE TAILOR COMMAND\nMake it.", session="tailor")
+        self.agent("readerxx", RUN, kind="flights:toil-reader", session="tailor")
+        self.agent("commitxx", RUN, kind="gitter", session="tailor")
+        code, out = self.survey()
+        self.assertEqual((code, out.splitlines()[-2:]), (1, ["left out 3: runs of chats that set the project up", "NO HISTORY 4 runs"]))
+        self.agent("run4xxxxx", RUN, session="tailor", brief="What does project_tools/suites.md say?")
+        self.assertEqual((self.survey()[0], sorted(self.runs())), (0, [f"run{at}xxxx" for at in range(5)]))
+
     def test_four_picked_hold_none_and_the_limit(self):
         for at in range(6):
             self.agent(f"run{at}xxxxx", [(100000, 0, 1000 + at)])
