@@ -29,6 +29,8 @@ for folder, names in (("agents", stems("agents")), ("command", commands)):
             sys.exit(f"engine-sync rendered no {source} for flights:{name}")
         with open(source) as f:
             text = mention.sub(r"/flights-\1", f.read().replace(plugin, "${CLAUDE_PLUGIN_ROOT}"))
+        # harvester is not enabled in the throwaway home, so its agents' names are respelled here as OpenCode spells them
+        text = re.sub(r"\bharvester:(?=rr)", "harvester-", text)
         if folder == "agents":  # OpenCode's `edit: false` takes its write tool too: an agent that writes keeps both
             with open(os.path.join(plugin, "agents", f"{name}.md")) as f:
                 if re.search(r"^tools:.*\bWrite\b", f.read(), re.M):

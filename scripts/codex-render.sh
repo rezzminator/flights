@@ -22,6 +22,8 @@ def stems(folder):
 def copy(source, target, commands):
     with open(source) as f:
         text = f.read().replace(plugin, "${CLAUDE_PLUGIN_ROOT}")
+    # harvester is not enabled in the throwaway home, so its agents' names are respelled here as Codex spells them
+    text = re.sub(r"\bharvester:(?=rr)", "harvester-", text)
     for c in commands:
         text = re.sub(rf"\$flights-{re.escape(c)}(?![\w-])", f"$flights:{c}", text)
         text = re.sub(rf"(?m)^name: flights-{re.escape(c)}$", f"name: {c}", text)
