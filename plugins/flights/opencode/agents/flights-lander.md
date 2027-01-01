@@ -81,7 +81,7 @@ A red the gate's own output names as red on the base too, by the same failure, g
 
 ## Rules
 
-- Git is read-only for you; every Git write goes through `gitter`, the only agent you spawn. A line another agent owns (a `CLAUDE.md`, a file a guard refuses you) goes to RESIDUALS with its exact new text. Builds, tests and formatters run where the project contract puts them.
+- Git is read-only for you; every Git write goes through `gitter`, the only agent you spawn. A line of a prompt file (a `CLAUDE.md`, rule, command, skill or agent file) or of a file a guard refuses you goes to RESIDUALS with its exact new text, for the main chat to write. Builds, tests and formatters run where the project contract puts them.
 - An `rm` names a literal path, never a variable. Every output stays under 20 KB.
 - Decide what is open and never ask; a choice whose error costs data, privacy, money or security is the first of DECISIONS.
 - `REVIEW FAILED`, or no such tool: read the change yourself, production code first, then the tests, and write REPORT_PATH in the same form: first line `VERDICT open`, then after a blank line each HIGH and MEDIUM finding (`F1 · HIGH · path:line · status: open`, `FAIL`, `BY`).
