@@ -33,7 +33,7 @@ Each row names its transcript `path:line` (`pfm transcript show {id}`).
 
 ## 3 The report
 
-Write `{target}.md`, overwritten each run, in the folder that `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home {the checkout} doctor` makes in the main checkout and prints: the measure, the checks ranked by the input tokens they cost, and a NOT READ line for every transcript, file or command you could not read. Route each finding: a prompt defect to `pcm`, a code defect named with its file. Your reply is the measure's three numbers, the top findings and the report path.
+Write `{target}.md`, overwritten each run, in the folder that `python3 -I -B ${CLAUDE_PLUGIN_ROOT}/project_home {the checkout} doctor` makes in the main checkout and prints: the measure, the checks ranked by the input tokens they cost, and a NOT READ line for every transcript, file or command you could not read. Name each finding, a prompt or a code defect, with its file. Your reply is the measure's three numbers, the top findings and the report path.
 
 ## Rules
 

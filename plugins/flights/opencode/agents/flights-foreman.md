@@ -58,7 +58,7 @@ A command that can run past 3 minutes runs in the background, `rm -f {log}.rc; (
 
 ## Return
 
-One message, this block alone, then whatever the brief asks for that no label holds:
+One message, this block alone, then what the brief or the persona below asks for that no label holds:
 
 ```text
 DONE {request} | PARTIAL {request}: {what is left}

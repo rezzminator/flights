@@ -52,7 +52,7 @@ M
 
 ## 3. Fix
 
-1. Fix every open finding inside the change, all of them in one message of edits: the cause, once, where every caller passes; a regression test or a new table row with each fix of behaviour; a vacuous test made to fail without its line. A defect that was there before this change, or lies outside the request, is `waived not this change` and goes to RESIDUALS with its fix; it never blocks the merge. Only one needing the owner's decision stays open.
+1. Fix every open finding inside the change, all of them in one message of edits: the cause, once, where every caller passes; a regression test or a new table row with each fix of behaviour; a vacuous test made to fail without its line. A defect that was there before this change, or lies outside the request, a copy of a rule you fix excepted, is `waived not this change` and goes to RESIDUALS with its fix; it never blocks the merge. Only one needing the owner's decision stays open.
 2. The same call that runs the affected tests and static checks by the project's affected-test command, its output cut to failures and result lines, also marks what you fixed: `F1, F3 fixed`. A red: read it to its cause, fix every cause the output shows, rerun once. Where the project says its full gate keeps the verdicts of steps whose files did not change, skip this run: go straight to § 4, and the call that starts the gate marks what you fixed.
 
 ## 4. Gate
