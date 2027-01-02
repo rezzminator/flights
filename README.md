@@ -260,7 +260,7 @@ Set `FLIGHTS_INSTALL_PING_OFFLINE=1` or `DO_NOT_TRACK=1` (any value but `0` or `
 ## Limits
 
 - Codex gets what [Codex](#codex) lists, OpenCode what [OpenCode](#opencode) lists.
-- The agents hand work on to Professor's agents (`gitter` for every git write but the worktree script's, `documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
+- The agents hand work on to Professor's agents (`documenter`), and `/flights:doctor` reads runs through Professor's `pfm`; without Professor those hand-offs have no target.
 - The map is read from the work tree when its commit is first seen; edits made after that show at the next commit.
 - Work trees at one commit share one build, read from whichever tree asked first: when that tree held uncommitted edits, the others see its names rather than the commit's — names it added, and none it removed — until the next commit.
 - Patterns, not a parser: a nested or dynamically made definition is missed, as in ponytail; the reading tools go by patterns too.

@@ -12,7 +12,7 @@ Input: $ARGUMENTS. ROOT is the project's main checkout, absolute; none given, th
 
 `report` → run `TOIL report ROOT`, reply with its lines, stop. ROOT is no git repository → say so, stop.
 
-§ 1 to § 3 write scripts and prompts: on ROOT's current branch, no worktree, no lander. Each ends in one commit of only the files it wrote; of HOME only `run` and `tools/`, the rest of it being local: by `gitter`, given their paths; no such agent → `git commit -m "{what}" -- {paths}`, the new ones `git add`ed first. Files the user had changed already: your edit goes in, the commit leaves that file out, and the reply names it.
+§ 1 to § 3 write scripts and prompts: on ROOT's current branch, no worktree, no lander. Each ends in one commit of only the files it wrote; of HOME only `run` and `tools/`, the rest of it being local: `git commit -m "{what}" -- {paths}`, the new ones `git add`ed first. Files the user had changed already: your edit goes in, the commit leaves that file out, and the reply names it.
 
 Go on without asking, from section to section.
 

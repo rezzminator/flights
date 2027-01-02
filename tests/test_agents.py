@@ -29,7 +29,7 @@ SONNET_FOREMAN_LINES = {
     "description": "description: 'The default builder: builds settled work of any size or module count — the requirements "
                    "are decided and the code, a rule or a finished core has the pattern: ports, renames, conversions, "
                    "fixes whose cause is named. Pass what flights:foreman takes. main chat → here → main chat → "
-                   "flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'\n",
+                   "flights:lander. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'\n",
     "model": "model: sonnet\n",
     # It has no SendMessage, so a critical decision leaves in its return.
     "tools": "tools: Read, Write, Edit, Bash, mcp__flights__scout, mcp__flights__wait-4-min, "
@@ -194,7 +194,7 @@ class FlightContractsTest(unittest.TestCase):
     def test_lander_and_reviewer_review_through_the_plugin_kit(self):
         kit = Path(MARK_CALL.split()[2].replace("${CLAUDE_PLUGIN_ROOT}", PLUGIN_DIR))
         self.assertTrue(kit.is_file(), f"{kit}: the review kit ships")
-        for name, tools in (("lander", "tools: Read, Write, Edit, Bash, Agent, mcp__flights__review, mcp__flights__wait-4-min, "),
+        for name, tools in (("lander", "tools: Read, Write, Edit, Bash, mcp__flights__review, mcp__flights__wait-4-min, "),
                             ("reviewer", "tools: Read, Write, Bash, mcp__flights__review, ")):
             with self.subTest(name):
                 head, body = parts(agent(name))

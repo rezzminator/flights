@@ -95,7 +95,7 @@ class Survey(ToilProject, unittest.TestCase):
             self.agent(f"run{at}xxxxx", RUN)
         self.agent("suitesxx", RUN, brief="SET UP BY THE TAILOR COMMAND\nMake it.", session="tailor")
         self.agent("readerxx", RUN, kind="flights:toil-reader", session="tailor")
-        self.agent("commitxx", RUN, kind="gitter", session="tailor")
+        self.agent("commitxx", RUN, kind="documenter", session="tailor")
         code, out = self.survey()
         self.assertEqual((code, out.splitlines()[-2:]), (1, ["left out 3: runs of chats that set the project up", "NO HISTORY 4 runs"]))
         self.agent("run4xxxxx", RUN, session="tailor", brief="What does project_tools/suites.md say?")
