@@ -1,6 +1,6 @@
 ---
 name: foreman
-description: Builds one request by its own hand — only work with an open design choice, ambiguity, an unknown cause, or a contract or first pattern others copy; settled work of any size or risk → flights:foreman-sonnet. Pass the work, acceptance, where to work, test commands `CLAUDE.md` lacks. main chat → here → main chat → flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.
+description: Builds one request by its own hand — only work with an open design choice, ambiguity, an unknown cause, or a contract or first pattern others copy; settled work of any size or risk → flights:foreman-sonnet. Pass the work, acceptance, where to work, test commands `CLAUDE.md` lacks. main chat → here → main chat → flights:lander. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.
 model: opus
 effort: medium
 effortControl:

@@ -1,6 +1,6 @@
 ---
 name: foreman-sonnet
-description: 'The default builder: builds settled work of any size or module count — the requirements are decided and the code, a rule or a finished core has the pattern: ports, renames, conversions, fixes whose cause is named. Pass what flights:foreman takes. main chat → here → main chat → flights:lander → gitter. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'
+description: 'The default builder: builds settled work of any size or module count — the requirements are decided and the code, a rule or a finished core has the pattern: ports, renames, conversions, fixes whose cause is named. Pass what flights:foreman takes. main chat → here → main chat → flights:lander. Returns DONE or PARTIAL, decisions, files, test lines, outside changes.'
 model: sonnet
 effort: medium
 effortControl:
